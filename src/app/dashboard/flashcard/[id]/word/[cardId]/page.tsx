@@ -28,7 +28,7 @@ type DetailTab = "kalimat" | "stroke" | "karakter" | "kata"
 type Card = { id: string; set_id: number | string; hanzi: string; pinyin: string; arti: string; catatan?: string | null; word_class?: string | null; hsk_level?: number | null; badge?: string | null }
 type ExampleSentence = { id: number; hanzi: string | null; pinyin: string | null; arti: string | null; section_label?: string | null; linkedToWord?: boolean }
 type CompoundWord = { id?: string | number; set_id?: number; source?: "hsk" | "compound"; hanzi: string; pinyin: string | null; arti: string | null; badge?: string | null }
-type WordPopoverState = { hanzi: string; pinyin: string; arti: string; badge?: string | null; word_class?: string | null; x: number; y: number }
+type WordPopoverState = { hanzi: string; pinyin: string; arti: string; badge?: string | null; word_class?: string | null; x: number; top?: number; bottom?: number; arrowLeft: number; placeAbove: boolean }
 type DictionaryMap = CharacterDictionary
 type DictionaryEntry = CharacterDictionaryEntry
 type ContentReportState = {
@@ -89,7 +89,7 @@ export default function WordDetailPage() {
   const supa = useSupabase()
   const [tab, setTab] = React.useState<DetailTab>(() => getDetailTab(searchParams.get("tab")))
   const [card, setCard] = React.useState<Card | null>(null)
-  const [deckHanziPinyin, setDeckHanziPinyin] = React.useState<Array<{ hanzi: string; pinyin: string }>>([])
+  const [deckHanziPinyin, setDeckHanziPinyin] = React.useState<Array<{ hanzi: string; pinyin: string; arti?: string }>>([])
   const [examples, setExamples] = React.useState<ExampleSentence[]>([])
   const [compounds, setCompounds] = React.useState<CompoundWord[]>([])
   const [favoriteWords, setFavoriteWords] = React.useState<Set<string>>(new Set())
@@ -185,16 +185,18 @@ export default function WordDetailPage() {
         if (cardRes.data.set_id != null) {
           const [setRes, deckCardsRes] = await Promise.all([
             supa.from("flashcard_sets").select("hsk_level").eq("id", cardRes.data.set_id).maybeSingle(),
-            supa.from("flashcard_cards").select("hanzi, pinyin").eq("set_id", cardRes.data.set_id),
+            supa.from("flashcard_cards").select("hanzi, pinyin, arti").eq("set_id", cardRes.data.set_id),
           ])
           hsk_level = setRes.data?.hsk_level ?? null
           const lookupTerms = getHanziLookupTerms(cardRes.data.catatan)
           const noteCardsRes = lookupTerms.length
-            ? await supa.from("flashcard_cards").select("hanzi, pinyin").in("hanzi", lookupTerms)
+            ? await supa.from("flashcard_cards").select("hanzi, pinyin, arti").in("hanzi", lookupTerms)
             : { data: [] }
-          const lookup = new Map<string, string>()
+          const lookup = new Map<string, { pinyin: string; arti?: string }>()
           for (const item of [...(noteCardsRes.data ?? []), ...(deckCardsRes.data ?? [])]) {
-            if (item.hanzi && item.pinyin) lookup.set(item.hanzi, item.pinyin)
+            if (item.hanzi && item.pinyin) {
+              lookup.set(item.hanzi, { pinyin: item.pinyin, arti: item.arti ?? undefined })
+            }
           }
           // Notes may contain a whole compound (e.g. 美国) with only the
           // first syllable recorded beside it. Fill missing character readings
@@ -206,13 +208,13 @@ export default function WordDetailPage() {
             try {
               const characterEntries = await fetchCharacterEntries(supa, missingCharacters)
               for (const [character, entry] of Object.entries(characterEntries)) {
-                if (entry.pinyin[0]) lookup.set(character, entry.pinyin[0])
+                if (entry.pinyin[0]) lookup.set(character, { pinyin: entry.pinyin[0] })
               }
             } catch {
               // Keep the available flashcard readings if the dictionary is unavailable.
             }
           }
-          if (!cancelled) setDeckHanziPinyin([...lookup].map(([hanzi, pinyin]) => ({ hanzi, pinyin })))
+          if (!cancelled) setDeckHanziPinyin([...lookup].map(([hanzi, value]) => ({ hanzi, pinyin: value.pinyin, arti: value.arti })))
         }
         if (!cancelled) setCard({ ...cardRes.data, hsk_level })
 
@@ -494,6 +496,12 @@ export default function WordDetailPage() {
 
   function openWordPopover(seg: SegmentedWord, e: React.MouseEvent) {
     const rect = (e.target as HTMLElement).getBoundingClientRect()
+    const sidePadding = 16
+    const estimatedWidth = 260
+    const spaceBelow = window.innerHeight - rect.bottom
+    const placeAbove = spaceBelow < 220 && rect.top > spaceBelow
+    const x = Math.min(Math.max(rect.left, sidePadding), Math.max(sidePadding, window.innerWidth - estimatedWidth - sidePadding))
+    const arrowLeft = Math.min(Math.max(rect.left + rect.width / 2 - x, 16), estimatedWidth - 16)
     // pinyin/arti sudah ikut dari hasil segmentText() (cache global), jadi
     // popup langsung tampil tanpa query tambahan. TTS TIDAK diputar di sini
     // — hanya dipicu saat tombol "Dengar" di dalam popup ditekan.
@@ -503,8 +511,11 @@ export default function WordDetailPage() {
       arti: seg.arti || "Tidak ditemukan",
       badge: seg.badge,
       word_class: seg.word_class,
-      x: Math.min(Math.max(rect.left, 12), window.innerWidth - 232),
-      y: rect.bottom + 8,
+      x,
+      top: placeAbove ? undefined : rect.bottom + 10,
+      bottom: placeAbove ? window.innerHeight - rect.top + 10 : undefined,
+      arrowLeft,
+      placeAbove,
     })
   }
 
@@ -525,9 +536,18 @@ export default function WordDetailPage() {
     {wordPopover && (
       <div
         className={styles.wordPopover}
-        style={{ left: wordPopover.x, top: wordPopover.y }}
+        style={{ left: wordPopover.x, top: wordPopover.top, bottom: wordPopover.bottom }}
         onClick={e => e.stopPropagation()}
       >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute h-3 w-3 -translate-x-1/2 rotate-45 bg-[var(--c-surface,#0f172a)] ${
+            wordPopover.placeAbove
+              ? "-bottom-[7px] border-r border-b border-[var(--c-border)]"
+              : "-top-[7px] border-l border-t border-[var(--c-border)]"
+          }`}
+          style={{ left: wordPopover.arrowLeft }}
+        />
         <div className="flex items-start justify-between gap-2 mb-2">
           <div>
             {wordPopover.badge && <Badge variant="secondary" className="text-xs">{wordPopover.badge}</Badge>}
@@ -585,10 +605,10 @@ export default function WordDetailPage() {
   </div>
 }
 
-function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { card: Card; hanziPinyin: Array<{ hanzi: string; pinyin: string }>; favorited: boolean; onToggleFavorite: () => void; onReport: () => void }) {
+function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { card: Card; hanziPinyin: Array<{ hanzi: string; pinyin: string; arti?: string }>; favorited: boolean; onToggleFavorite: () => void; onReport: () => void }) {
   const gesture = useLongPress(() => speakMandarin(card.hanzi), () => speakMandarin(card.hanzi))
   const badge = heroBadgeLabel(card)
-  return <section className={styles.hero}>{badge && <span className={styles.hskBadge}>{badge}</span>}<div className={styles.heroTools}><button type="button" aria-label="Laporkan kesalahan" className={styles.toolButton} onClick={onReport}><Flag className="h-5 w-5" /></button><button type="button" aria-label="Favorit" className={`${styles.toolButton} ${favorited ? styles.toolButtonActive : ""}`} onClick={onToggleFavorite}><Heart className={`h-5 w-5 ${favorited ? "fill-current" : ""}`} /></button></div><div className={styles.heroContent} {...gesture}><div className={styles.hanzi}>{card.hanzi}</div><div className={styles.pinyin}><TonePinyin text={card.pinyin || ""} /></div><div className={styles.meaning}>{card.arti}</div>{card.word_class && <div className={styles.wordClass}>{WORD_CLASS_LABELS[card.word_class] ?? card.word_class}</div>}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} /></p>}</div></section>
+  return <section className={styles.hero}>{badge && <span className={styles.hskBadge}>{badge}</span>}<div className={styles.heroTools}><button type="button" aria-label="Laporkan kesalahan" className={styles.toolButton} onClick={onReport}><Flag className="h-5 w-5" /></button><button type="button" aria-label="Favorit" className={`${styles.toolButton} ${favorited ? styles.toolButtonActive : ""}`} onClick={onToggleFavorite}><Heart className={`h-5 w-5 ${favorited ? "fill-current" : ""}`} /></button></div><div className={styles.heroContent} {...gesture}><div className={styles.hanzi}>{card.hanzi}</div><div className={styles.pinyin}><TonePinyin text={card.pinyin || ""} /></div><div className={styles.meaning}>{card.arti}</div>{card.word_class && <div className={styles.wordClass}>{WORD_CLASS_LABELS[card.word_class] ?? card.word_class}</div>}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} keepPinyinWithMeaningTogether /></p>}</div></section>
 }
 
 function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void }) {
@@ -684,9 +704,25 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport }: { example: 
       <article className={`${styles.sentenceCard} ${activeSegment !== null ? styles.sentenceCardPlaying : ""}`} {...gesture}>
         <div className={styles.sentenceHanzi}>
           {segments.length > 0
-            ? segments.map((segment, index) => isHanzi(segment.hanzi[0] ?? "")
-              ? <SentenceToken key={`${segment.hanzi}-${index}`} segment={segment} active={activeSegment === index} onOpen={onWordOpen} />
-              : <React.Fragment key={`${segment.hanzi}-${index}`}>{segment.hanzi}</React.Fragment>)
+            ? segments.map((segment, index) => {
+              // Attach trailing CJK punctuation (。？！，、；：) to the previous
+              // token so punctuation never wraps to a new line alone.
+              const isCJKPunct = /^[\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\u3002\uFF01\uFF1F]+$/.test(segment.hanzi)
+              if (isCJKPunct) return null // rendered inline with previous token
+
+              const nextSeg = segments[index + 1]
+              const trailing = nextSeg && !isHanzi(nextSeg.hanzi[0] ?? '') && /^[\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\u3002\uFF01\uFF1F]+$/.test(nextSeg.hanzi)
+                ? nextSeg.hanzi : ''
+
+              return isHanzi(segment.hanzi[0] ?? '')
+                ? (
+                  <span key={`${segment.hanzi}-${index}`} className="inline-block whitespace-nowrap">
+                    <SentenceToken segment={segment} active={activeSegment === index} onOpen={onWordOpen} />
+                    {trailing}
+                  </span>
+                )
+                : <React.Fragment key={`${segment.hanzi}-${index}`}>{segment.hanzi}</React.Fragment>
+            })
             : sentence}
         </div>
         {example.pinyin && <div className={styles.sentencePinyin}><TonePinyin text={example.pinyin} /></div>}
