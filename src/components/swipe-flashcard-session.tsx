@@ -76,7 +76,7 @@ export function SwipeFlashcardSession({
   const supa = useSupabase()
   const [noteExpanded, setNoteExpanded] = React.useState(false)
   const [wordClassGuideOpen, setWordClassGuideOpen] = React.useState(false)
-  const [noteHanziPinyin, setNoteHanziPinyin] = React.useState<Array<{ hanzi: string; pinyin: string }>>([])
+  const [noteHanziPinyin, setNoteHanziPinyin] = React.useState<Array<{ hanzi: string; pinyin: string; arti?: string }>>([])
   const session = useFlashcardSession({
     cards, userId, deckCardIds, wordDetailPath, onComplete,
     disableSwipeProp: disableSwipeProp || noteExpanded,
@@ -101,10 +101,12 @@ export function SwipeFlashcardSession({
     }
 
     async function loadNotePinyin() {
-      const { data } = await supa.from("flashcard_cards").select("hanzi, pinyin").in("hanzi", [...terms])
-      const lookup = new Map<string, string>()
+      const { data } = await supa.from("flashcard_cards").select("hanzi, pinyin, arti").in("hanzi", [...terms])
+      const lookup = new Map<string, { pinyin: string; arti?: string }>()
       for (const item of data ?? []) {
-        if (item.hanzi && item.pinyin) lookup.set(item.hanzi, item.pinyin)
+        if (item.hanzi && item.pinyin) {
+          lookup.set(item.hanzi, { pinyin: item.pinyin, arti: item.arti ?? undefined })
+        }
       }
       const characters = [...new Set(runs.join("").split(""))]
       const missingCharacters = characters.filter(character => !lookup.has(character))
@@ -112,13 +114,13 @@ export function SwipeFlashcardSession({
         try {
           const characterEntries = await fetchCharacterEntries(supa, missingCharacters)
           for (const [character, entry] of Object.entries(characterEntries)) {
-            if (entry.pinyin[0]) lookup.set(character, entry.pinyin[0])
+            if (entry.pinyin[0]) lookup.set(character, { pinyin: entry.pinyin[0] })
           }
         } catch {
           // Keep any readings available from flashcard_cards.
         }
       }
-      if (!cancelled) setNoteHanziPinyin([...lookup].map(([hanzi, pinyin]) => ({ hanzi, pinyin })))
+      if (!cancelled) setNoteHanziPinyin([...lookup].map(([hanzi, value]) => ({ hanzi, pinyin: value.pinyin, arti: value.arti })))
     }
 
     void loadNotePinyin()
