@@ -147,7 +147,7 @@ export async function fetchWordExamplesForWords(
 
       // Priority order: same level -> explicitly linked -> any other source.
       // Every tier still has to pass the whole-word check (and the meaning
-      // match for multi-level hanzi), so 事 never matches 没事.
+      // match for multi-level hanzi), so 事 never matches 没事.1
       const candidates = [
         ...levelMatchedItems.map(row => ({ ...row, linkedToWord: false })),
         ...(linkedExamples.data ?? [])
