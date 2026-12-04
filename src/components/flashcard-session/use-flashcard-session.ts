@@ -166,13 +166,10 @@ export function useFlashcardSession({
             setOrderedCards([...ordered, ...cards.filter(c => !orderedIds.has(String(c.id)))])
           }
           const validRepeatQueue: SwipeFlashcard[] = []
-          const seenRepeatIds = new Set<string>()
           const cardsById = new Map(cards.map(c => [String(c.id), c] as [string, SwipeFlashcard]))
           for (const id of loadedRepeatQueueIds) {
-            if (seenRepeatIds.has(String(id))) continue
             const card = cardsById.get(id)
             if (card) {
-              seenRepeatIds.add(String(id))
               validRepeatQueue.push(card)
             }
           }
@@ -515,8 +512,7 @@ export function useFlashcardSession({
     const shouldRecordSrs = !alreadyRecordedInSession && (isUnscheduledDeckReassessment
       ? ratingChanged
       : (isDue || quality === 0))
-    const alreadyQueuedForRepeat = repeatQueue.some(repeatCard => String(repeatCard.id) === cardIdStr)
-    const willAddRepeat = quality === 0 && !isFromRepeatQueue && !alreadyQueuedForRepeat
+    const willAddRepeat = quality === 0
 
     if (!isFromRepeatQueue && shouldRecordSrs) {
       recordedCardIdsRef.current.add(cardIdStr)
