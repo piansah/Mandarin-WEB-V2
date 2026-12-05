@@ -476,12 +476,17 @@ export function useFlashcardSession({
 
 
 
+  const isAdvancingRef = React.useRef(false)
+
   function animateFlyOutAndAdvance(quality: 0 | 3 | 4 | 5, toX: number, toY: number) {
+    if (isAdvancingRef.current) return
+    isAdvancingRef.current = true
     setIsDragging(false)
     setFlyOut({ x: toX, y: toY })
     setTimeout(() => {
       advance(quality)
       setFlyOut(null)
+      isAdvancingRef.current = false
     }, 250)
   }
 
