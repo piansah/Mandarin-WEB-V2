@@ -197,14 +197,14 @@ export function TonePinyinText({
   // the end of a line: if the preceding word + ( + firstToken don't fit, the entire
   // group wraps to the next line. Content after the first token can still break normally.
   if (keepPinyinWithMeaningTogether) {
-    // Each odd-indexed segment is "  (firstToken" – the no-break opening unit.
-    const segments = enrichedText.split(/(\s+[（(]\S*)/gu)
+    // Each odd-indexed segment is either " (firstToken" or "lastToken)..." – the no-break unit.
+    const segments = enrichedText.split(/(\s+[（(]\S*|\S+[）)][^\s]*)/gu)
     return (
       <span className={className}>
         {segments.map((seg, i) => {
           if (i % 2 === 1) {
             // Replace leading spaces with a single \u00A0 so spacing is preserved
-            const noBreak = '\u00A0' + seg.trimStart()
+            const noBreak = /^\s/.test(seg) ? '\u00A0' + seg.trimStart() : seg
             return (
               <span key={i} className="whitespace-nowrap">
                 {renderToneText(noBreak, `open-${i}`)}

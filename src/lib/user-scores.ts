@@ -29,15 +29,22 @@ const STREAK_CELEBRATION_EVENT = "mandarin:streak-celebration"
 export async function recordCompletedStudySession(
   supa: ReturnType<typeof createClient>
 ): Promise<void> {
-  const { data: streak, error } = await supa.rpc("claim_daily_streak_celebration", {
-    p_study_date: localDateString(),
-  })
-  if (error) {
-    console.error("Gagal memeriksa perayaan streak:", error)
-    return
-  }
-  if (streak != null && typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(STREAK_CELEBRATION_EVENT, { detail: { streak } }))
+  try {
+    const { data: streak, error } = await supa.rpc("claim_daily_streak_celebration", {
+      p_study_date: localDateString(),
+    })
+    if (error) {
+      const msg = error.message ?? ""
+      if (!/NetworkError|Failed to fetch|Load failed/i.test(msg)) {
+        console.warn("Gagal memeriksa perayaan streak:", error)
+      }
+      return
+    }
+    if (streak != null && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(STREAK_CELEBRATION_EVENT, { detail: { streak } }))
+    }
+  } catch {
+    // Abaikan error jaringan sementara saat memeriksa perayaan streak.
   }
 }
 
