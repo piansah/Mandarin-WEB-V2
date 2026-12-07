@@ -29,6 +29,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin, speakParagraph, cancelTTS } from "@/lib/tts"
 import { WORD_CLASS_LABELS } from "@/lib/hanzi-utils"
+import { TonePinyinText } from "@/components/tone-pinyin"
 import { getCeritaProgress, setCeritaProgress, clearCeritaProgress } from "@/lib/cerita-progress"
 import { saveUserScore } from "@/lib/user-scores"
 import { shuffle } from "@/lib/array-utils"
@@ -946,7 +947,7 @@ export default function CeritaReadPage() {
           </div>
           {popover.word_class && (
             <div className="mt-2">
-              <Badge variant="outline" className="text-xs">{WORD_CLASS_LABELS[popover.word_class] ?? popover.word_class}</Badge>
+              <Badge variant="outline" className="text-xs"><TonePinyinText text={WORD_CLASS_LABELS[popover.word_class] ?? popover.word_class} /></Badge>
             </div>
           )}
           <button

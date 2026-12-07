@@ -96,7 +96,7 @@
   background: rgba(66, 214, 164, .09);
   color: #42d6a4;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -144,7 +144,6 @@
   margin-top: 12px;
   font-family: inherit;
   font-size: 19px;
-  font-style: italic;
   font-weight: 500;
   line-height: 1.35;
 }
@@ -166,7 +165,7 @@
   background: var(--c-chip-bg);
   color: var(--c-chip-text);
   padding: 4px 14px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -177,7 +176,7 @@
   background: var(--c-note-bg);
   color: var(--c-note-text);
   padding: 9px 16px;
-  font-size: 14px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -263,7 +262,7 @@
 
 .sentenceGroupTitle span {
   color: var(--c-copy);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -525,7 +524,7 @@
   border-radius: 8px;
   background: rgba(66, 214, 164, .15);
   color: #42d6a4;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -626,7 +625,7 @@
 .charStructure {
   margin-top: 8px;
   color: var(--c-chip-text);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .charEtymology {
@@ -680,7 +679,7 @@
   padding-top: 9px;
   border-top: 1px solid var(--c-divider);
   color: var(--c-copy);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .strokeGrid {

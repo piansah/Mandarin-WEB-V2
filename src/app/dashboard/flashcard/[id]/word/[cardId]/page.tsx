@@ -565,7 +565,7 @@ export default function WordDetailPage() {
         </div>
         {wordPopover.word_class && (
           <div className="mt-2">
-            <Badge variant="outline" className="text-xs">{WORD_CLASS_LABELS[wordPopover.word_class] ?? wordPopover.word_class}</Badge>
+            <Badge variant="outline" className="text-xs"><TonePinyinText text={WORD_CLASS_LABELS[wordPopover.word_class] ?? wordPopover.word_class} /></Badge>
           </div>
         )}
         <button
@@ -608,7 +608,7 @@ export default function WordDetailPage() {
 function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { card: Card; hanziPinyin: Array<{ hanzi: string; pinyin: string; arti?: string }>; favorited: boolean; onToggleFavorite: () => void; onReport: () => void }) {
   const gesture = useLongPress(() => speakMandarin(card.hanzi), () => speakMandarin(card.hanzi))
   const badge = heroBadgeLabel(card)
-  return <section className={styles.hero}>{badge && <span className={styles.hskBadge}>{badge}</span>}<div className={styles.heroTools}><button type="button" aria-label="Laporkan kesalahan" className={styles.toolButton} onClick={onReport}><Flag className="h-5 w-5" /></button><button type="button" aria-label="Favorit" className={`${styles.toolButton} ${favorited ? styles.toolButtonActive : ""}`} onClick={onToggleFavorite}><Heart className={`h-5 w-5 ${favorited ? "fill-current" : ""}`} /></button></div><div className={styles.heroContent} {...gesture}><div className={styles.hanzi}>{card.hanzi}</div><div className={styles.pinyin}><TonePinyin text={card.pinyin || ""} /></div><div className={styles.meaning}>{card.arti}</div>{card.word_class && <div className={styles.wordClass}>{WORD_CLASS_LABELS[card.word_class] ?? card.word_class}</div>}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} keepPinyinWithMeaningTogether /></p>}</div></section>
+  return <section className={styles.hero}>{badge && <span className={styles.hskBadge}>{badge}</span>}<div className={styles.heroTools}><button type="button" aria-label="Laporkan kesalahan" className={styles.toolButton} onClick={onReport}><Flag className="h-5 w-5" /></button><button type="button" aria-label="Favorit" className={`${styles.toolButton} ${favorited ? styles.toolButtonActive : ""}`} onClick={onToggleFavorite}><Heart className={`h-5 w-5 ${favorited ? "fill-current" : ""}`} /></button></div><div className={styles.heroContent} {...gesture}><div className={styles.hanzi}>{card.hanzi}</div><div className={styles.pinyin}><TonePinyin text={card.pinyin || ""} /></div><div className={styles.meaning}>{card.arti}</div>{card.word_class && <div className={styles.wordClass}><TonePinyinText text={WORD_CLASS_LABELS[card.word_class] ?? card.word_class} /></div>}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} keepPinyinWithMeaningTogether /></p>}</div></section>
 }
 
 function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void }) {
