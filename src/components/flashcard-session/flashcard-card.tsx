@@ -147,8 +147,8 @@ export function FlashcardCard({
         </div>
         {card.catatan?.trim() && (
           noteExpanded && (
-            <div className="mt-2 w-full rounded-lg border border-primary/15 bg-background/55 px-3 py-2 text-center text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
-              <TonePinyinText text={card.catatan} hanziPinyin={[...cards.map(item => ({ hanzi: item.hanzi, pinyin: item.pinyin })), ...noteHanziPinyin]} />
+            <div className="mt-2 w-full rounded-lg border border-primary/15 bg-background/55 px-3 py-2 text-center text-xs leading-relaxed text-foreground/90 whitespace-pre-wrap">
+              <TonePinyinText text={card.catatan} hanziPinyin={[...cards.map(item => ({ hanzi: item.hanzi, pinyin: item.pinyin, arti: item.arti })), ...noteHanziPinyin]} keepPinyinWithMeaningTogether />
             </div>
           )
         )}
