@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin, speakParagraph, cancelTTS } from "@/lib/tts"
-import { formatWordClassLabel } from "@/lib/hanzi-utils"
+import { formatWordClassLabel, getWordClassLabels } from "@/lib/hanzi-utils"
 import { TonePinyinText } from "@/components/tone-pinyin"
 import { getCeritaProgress, setCeritaProgress, clearCeritaProgress } from "@/lib/cerita-progress"
 import { saveUserScore } from "@/lib/user-scores"
@@ -85,6 +85,7 @@ export default function CeritaReadPage() {
 
   const [fontLevel, setFontLevel] = React.useState(0)
   const [pct, setPct] = React.useState(0)
+  const [popoverWordClassExpanded, setPopoverWordClassExpanded] = React.useState(false)
   const [popover, setPopover] = React.useState<Popover | null>(null)
   const [confirmOpen, setConfirmOpen] = React.useState(false)
 
@@ -945,11 +946,30 @@ export default function CeritaReadPage() {
               {popover.arti && <p className="text-xs leading-relaxed text-muted-foreground">{popover.arti}</p>}
             </div>
           </div>
-          {popover.word_class && (
-            <div className="mt-2">
-              <Badge variant="outline" className="text-xs"><TonePinyinText text={formatWordClassLabel(popover.word_class)} /></Badge>
-            </div>
-          )}
+          {popover.word_class && (() => {
+            const labels = getWordClassLabels(popover.word_class, true)
+            const hasMany = labels.length > 1
+            return (
+              <div className="mt-2 flex flex-wrap items-center gap-1">
+                {(popoverWordClassExpanded ? labels : [labels[0]]).map(label => (
+                  <Badge key={label} variant="outline" className="text-xs">
+                    <TonePinyinText text={label} />
+                  </Badge>
+                ))}
+                {hasMany && (
+                  <button
+                    type="button"
+                    onPointerDown={e => e.stopPropagation()}
+                    onClick={e => { e.stopPropagation(); setPopoverWordClassExpanded(v => !v) }}
+                    aria-label={popoverWordClassExpanded ? "Sembunyikan kelas kata lainnya" : "Tampilkan kelas kata lainnya"}
+                    className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground cursor-pointer"
+                  >
+                    {popoverWordClassExpanded ? "Tutup" : `+${labels.length - 1}`}
+                  </button>
+                )}
+              </div>
+            )
+          })()}
           <button
             type="button"
             onClick={() => speakMandarin(popover.word)}

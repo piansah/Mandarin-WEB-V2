@@ -129,8 +129,8 @@ export function SwipeFlashcardSession({
   const activeWordClassNames = React.useMemo(() => {
     if (!session.card?.wordClass) return []
     return session.card.wordClass
-      .split(",")
-      .map(part => part.trim().toLowerCase())
+      .split(/[,-]/)
+      .map(part => part.trim().toLowerCase().replace(/\(\d+\)/g, ""))
       .filter(Boolean)
       .map(key => WORD_CLASS_KEYS[key] ?? key)
   }, [session.card?.wordClass])
@@ -232,7 +232,7 @@ export function SwipeFlashcardSession({
         </div>
 
         {session.showSettings && (
-          <FlashcardSettingsModal 
+          <FlashcardSettingsModal
             prefs={session.prefs}
             onUpdatePrefs={session.updatePrefs}
             onClose={() => session.setShowSettings(false)}
@@ -242,7 +242,7 @@ export function SwipeFlashcardSession({
         )}
 
         {session.showResetModal && (
-          <FlashcardResetModal 
+          <FlashcardResetModal
             resetting={session.resetting}
             onCancel={() => session.setShowResetModal(false)}
             onConfirm={() => deckId && session.resetDeckProgress(deckId)}
@@ -257,7 +257,7 @@ export function SwipeFlashcardSession({
         )}
 
         <div className="flex-1 flex flex-col items-center justify-center px-6 gap-6">
-          <FlashcardCard 
+          <FlashcardCard
             card={session.card}
             cards={cards}
             noteHanziPinyin={noteHanziPinyin}
@@ -344,85 +344,84 @@ export function SwipeFlashcardSession({
             </div>
 
             {!studyOnly && <>
-            <p className="hidden sm:flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground/70">
-              <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">1</kbd>
-              <span>–</span>
-              <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">4</kbd>
-              <span>nilai</span>
-              <span className="mx-1">·</span>
-              <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">←</kbd>
-              <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">→</kbd>
-              <span>navigasi</span>
-            </p>
+              <p className="hidden sm:flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground/70">
+                <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">1</kbd>
+                <span>–</span>
+                <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">4</kbd>
+                <span>nilai</span>
+                <span className="mx-1">·</span>
+                <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">←</kbd>
+                <kbd className="px-1.5 py-0.5 rounded border border-border/60 bg-muted/40 font-mono text-[10px]">→</kbd>
+                <span>navigasi</span>
+              </p>
 
-            <div className="w-full rounded-xl border border-border/40 bg-muted/20 p-3">
-              <div className="text-xs font-semibold text-muted-foreground mb-2">Arti setiap penilaian</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-                <div className="flex items-baseline gap-1">
-                  <span className="font-semibold text-red-400 shrink-0">Lupa ·</span>
-                  <span className="text-muted-foreground">belum ingat, ulang dari awal</span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="font-semibold text-amber-400 shrink-0">Sulit ·</span>
-                  <span className="text-muted-foreground">ingat tapi berat, jeda bertambah pelan</span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="font-semibold text-blue-400 shrink-0">Ingat ·</span>
-                  <span className="text-muted-foreground">ingat dengan usaha, jeda normal</span>
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="font-semibold text-emerald-400 shrink-0">Mudah ·</span>
-                  <span className="text-muted-foreground">sangat mudah, jeda lebih panjang</span>
+              <div className="w-full rounded-xl border border-border/40 bg-muted/20 p-3">
+                <div className="text-xs font-semibold text-muted-foreground mb-2">Arti setiap penilaian</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-semibold text-red-400 shrink-0">Lupa ·</span>
+                    <span className="text-muted-foreground">belum ingat, ulang dari awal</span>
+                  </div>
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-semibold text-amber-400 shrink-0">Sulit ·</span>
+                    <span className="text-muted-foreground">ingat tapi berat, jeda bertambah pelan</span>
+                  </div>
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-semibold text-blue-400 shrink-0">Ingat ·</span>
+                    <span className="text-muted-foreground">ingat dengan usaha, jeda normal</span>
+                  </div>
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-semibold text-emerald-400 shrink-0">Mudah ·</span>
+                    <span className="text-muted-foreground">sangat mudah, jeda lebih panjang</span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <section className="w-full rounded-xl border border-border/40 bg-muted/20 px-2 py-3 sm:px-3" aria-labelledby="word-class-guide-title">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h3 id="word-class-guide-title" className="text-xs font-semibold text-muted-foreground">Kelas kata Mandarin</h3>
-                <button
-                  type="button"
-                  className="sm:hidden rounded-md p-1.5 text-muted-foreground hover:bg-muted/40"
-                  aria-label={wordClassGuideOpen ? "Tutup penjelasan kelas kata" : "Buka penjelasan kelas kata"}
-                  aria-expanded={wordClassGuideOpen}
-                  aria-controls="word-class-guide-list"
-                  onClick={() => setWordClassGuideOpen(open => !open)}
-                >
-                  <ChevronDown className={`h-4 w-4 transition-transform ${wordClassGuideOpen ? "rotate-180" : ""}`} />
-                </button>
-              </div>
-              {activeWordClassNames.length > 0 && (
-                <div className={`mb-2 grid grid-cols-1 gap-2 ${activeWordClassNames.length > 1 ? "sm:grid-cols-2" : ""}`}>
-                  {WORD_CLASS_EXPLANATIONS.filter(wordClass => activeWordClassNames.includes(wordClass.name)).map(wordClass => (
-                    <article key={`active-${wordClass.name}`} className="rounded-lg border border-primary bg-background/30 px-2 py-2.5 text-left text-xs sm:px-2.5">
-                      <h4 className="font-semibold">
+              <section className="w-full rounded-xl border border-border/40 bg-muted/20 px-2 py-3 sm:px-3" aria-labelledby="word-class-guide-title">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h3 id="word-class-guide-title" className="text-xs font-semibold text-muted-foreground">Kelas kata:</h3>
+                  <button
+                    type="button"
+                    className="rounded-md p-1.5 text-muted-foreground hover:bg-muted/40"
+                    aria-label={wordClassGuideOpen ? "Tutup penjelasan kelas kata" : "Buka penjelasan kelas kata"}
+                    aria-expanded={wordClassGuideOpen}
+                    aria-controls="word-class-guide-list"
+                    onClick={() => setWordClassGuideOpen(open => !open)}
+                  >
+                    <ChevronDown className={`h-4 w-4 transition-transform ${wordClassGuideOpen ? "rotate-180" : ""}`} />
+                  </button>
+                </div>
+                {activeWordClassNames.length > 0 && (
+                  <div className={`mb-2 grid grid-cols-1 gap-2 ${activeWordClassNames.length > 1 ? "sm:grid-cols-2" : ""}`}>
+                    {WORD_CLASS_EXPLANATIONS.filter(wordClass => activeWordClassNames.includes(wordClass.name)).map(wordClass => (
+                      <article key={`active-${wordClass.name}`} className="rounded-lg border border-primary bg-background/30 px-2 py-2.5 text-left text-xs sm:px-2.5">
+                        <h4 className="font-semibold">
+                          {wordClass.name} · <span className="font-hanzi">{wordClass.hanzi}</span> <span className="font-normal text-muted-foreground">(<TonePinyin text={wordClass.pinyin} className="whitespace-nowrap" />)</span>
+                        </h4>
+                        <p className="mt-1 leading-relaxed text-muted-foreground"><TonePinyinText text={`${wordClass.phrase}: ${wordClass.description}`} keepPinyinWithMeaningTogether /></p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+                <div id="word-class-guide-list" className={`${wordClassGuideOpen ? "grid" : "hidden"} grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2`}>
+                  {WORD_CLASS_EXPLANATIONS.filter(wordClass => !activeWordClassNames.includes(wordClass.name)).map((wordClass) => (
+                    <article key={wordClass.name} className="rounded-lg border border-border/30 bg-background/30 px-2 py-2.5 text-left sm:px-2.5">
+                      <h4 className="text-xs font-semibold">
                         {wordClass.name} · <span className="font-hanzi">{wordClass.hanzi}</span> <span className="font-normal text-muted-foreground">(<TonePinyin text={wordClass.pinyin} className="whitespace-nowrap" />)</span>
                       </h4>
-                      <p className="mt-1 leading-relaxed text-muted-foreground"><TonePinyinText text={`${wordClass.phrase}: ${wordClass.description}`} keepPinyinWithMeaningTogether /></p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground"><TonePinyinText text={`${wordClass.phrase}: ${wordClass.description}`} keepPinyinWithMeaningTogether /></p>
                     </article>
                   ))}
                 </div>
-              )}
-              <div id="word-class-guide-list" className={`${wordClassGuideOpen ? "grid" : "hidden"} grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2`}>
-                {WORD_CLASS_EXPLANATIONS.filter(wordClass => !activeWordClassNames.includes(wordClass.name)).map((wordClass) => (
-                  <article key={wordClass.name} className="rounded-lg border border-border/30 bg-background/30 px-2 py-2.5 text-left sm:px-2.5">
-                    <h4 className="text-xs font-semibold">
-                      {wordClass.name} · <span className="font-hanzi">{wordClass.hanzi}</span> <span className="font-normal text-muted-foreground">(<TonePinyin text={wordClass.pinyin} className="whitespace-nowrap" />)</span>
-                    </h4>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground"><TonePinyinText text={`${wordClass.phrase}: ${wordClass.description}`} keepPinyinWithMeaningTogether /></p>
-                  </article>
-                ))}
-              </div>
-            </section>
+              </section>
             </>}
 
             {session.feedback && (
-              <div className={`text-center px-4 py-4 rounded-xl border w-full max-w-lg mx-auto shadow-sm ${
-                session.feedback.type === "ok" ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-500" :
-                session.feedback.type === "warn" ? "bg-amber-500/10 border-amber-500/20 text-amber-500" :
-                session.feedback.type === "interim" ? "text-muted-foreground border-transparent" :
-                "bg-red-500/10 border-red-500/20 text-red-500"
-              }`}>
+              <div className={`text-center px-4 py-4 rounded-xl border w-full max-w-lg mx-auto shadow-sm ${session.feedback.type === "ok" ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-500" :
+                  session.feedback.type === "warn" ? "bg-amber-500/10 border-amber-500/20 text-amber-500" :
+                    session.feedback.type === "interim" ? "text-muted-foreground border-transparent" :
+                      "bg-red-500/10 border-red-500/20 text-red-500"
+                }`}>
                 <div className="font-medium text-sm">{session.feedback.msg}</div>
                 {session.feedback.hanzi && <div className="font-hanzi mt-1 text-xl">&quot;{session.feedback.hanzi}&quot;</div>}
               </div>

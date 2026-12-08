@@ -50,21 +50,64 @@ export const WORD_CLASS_LABELS: Record<string, string> = {
   classifier: "Klasifikator · 量词 (liàngcí)",
   meas: "Kata Ukur · 量词 (liàngcí)",
   prefix: "Prefiks · 前缀 (qiánzhuì)",
+  suffix: "Sufiks · 后缀 (hòuzhuì)",
   prep: "Preposisi · 介词 (jiècí)",
   interj: "Interjeksi · 叹词 (tàncí)",
 }
 
-export function getWordClassLabels(wordClass?: string | null): string[] {
+export function getWordClassLabels(wordClass?: string | null, includePinyin = true): string[] {
+  if (!wordClass) return []
+  const formatToken = (token: string) => {
+    // Remove level info like (5) for lookup, but keep it for display
+    const key = token.trim().toLowerCase().replace(/\(\d+\)/g, "")
+    const full = WORD_CLASS_LABELS[key] ?? token.trim()
+    return includePinyin ? full : full.replace(/\s*\([^)]*\)/g, "")
+  }
+  return wordClass
+    .split(",")
+    .map(part => part.trim())
+    .filter(Boolean)
+    .map(part =>
+      part.includes("-")
+        ? part.split("-").map(s => s.trim()).filter(Boolean).map(formatToken).join(" - ")
+        : formatToken(part)
+    )
+}
+
+export function formatWordClassLabel(wordClass?: string | null, includePinyin = true): string {
+  return getWordClassLabels(wordClass, includePinyin).join(" & ")
+}
+
+/**
+ * Extract level from word class token (e.g., "verb(5)" -> 5, "noun" -> null)
+ */
+export function extractWordClassLevel(token: string): number | null {
+  const match = token.match(/\((\d+)\)/)
+  return match ? parseInt(match[1], 10) : null
+}
+
+/**
+ * Get word class labels with level info for display
+ * Returns array of formatted labels like:
+ * - "Nomina · 名词 (míngcí)" for primary class (no level)
+ * - "Verba · 动词 (dòngcí) - HSK 5" for advanced class (with level)
+ */
+export function getWordClassLabelsWithLevel(wordClass?: string | null, includePinyin = true): string[] {
   if (!wordClass) return []
   return wordClass
     .split(",")
-    .map(part => part.trim().toLowerCase())
+    .map(part => part.trim())
     .filter(Boolean)
-    .map(key => WORD_CLASS_LABELS[key] ?? key)
-}
-
-export function formatWordClassLabel(wordClass?: string | null): string {
-  return getWordClassLabels(wordClass).join(" & ")
+    .map(part => {
+      // Extract level if present
+      const level = extractWordClassLevel(part)
+      // Remove level for lookup
+      const key = part.toLowerCase().replace(/\(\d+\)/g, "").trim()
+      const full = WORD_CLASS_LABELS[key] ?? part.trim()
+      const label = includePinyin ? full : full.replace(/\s*\([^)]*\)/g, "")
+      // Add level suffix if present
+      return level ? `${label} - HSK ${level}` : label
+    })
 }
 
 /**

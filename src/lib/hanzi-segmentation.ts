@@ -182,7 +182,7 @@ let _initPromise: Promise<void> | null = null
 
 const DB_NAME = "hanzi_cache_db"
 const STORE_NAME = "hanzi_store"
-const CACHE_KEY = "global_search_v3" // Bump version to force refresh for badge/word_class
+const CACHE_KEY = "global_search_v4" // Bump version to force refresh for updated word_class values
 
 async function getIDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

@@ -19,7 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Badge } from "@/components/ui/badge"
 import { AddSentenceModal } from "@/components/add-sentence-modal"
 import { SwipeToReport } from "@/components/swipe-to-report"
-import { isHanzi, IDS_LABELS, formatWordClassLabel, decompParts } from "@/lib/hanzi-utils"
+import { isHanzi, IDS_LABELS, formatWordClassLabel, getWordClassLabels, getWordClassLabelsWithLevel, decompParts } from "@/lib/hanzi-utils"
 import { getWordDetailPath, initGlobalSearchCache, segmentSentenceByPinyin, sentenceContainsExactWord, sentenceMeaningMatches, type SegmentedWord } from "@/lib/hanzi-segmentation"
 import styles from "./page.module.css"
 import { sortRelatedWords } from "@/lib/flashcard-related-words"
@@ -95,7 +95,9 @@ export default function WordDetailPage() {
   const [favoriteWords, setFavoriteWords] = React.useState<Set<string>>(new Set())
   const [cacheReady, setCacheReady] = React.useState(false)
   const [needsMeaningMatch, setNeedsMeaningMatch] = React.useState(false)
+  const [popoverWordClassExpanded, setPopoverWordClassExpanded] = React.useState(false)
   const [wordPopover, setWordPopover] = React.useState<WordPopoverState | null>(null)
+  const popoverRef = React.useRef<HTMLDivElement>(null)
   const [dictionary, setDictionary] = React.useState<CharacterDictionary | null>(null)
   const [dictionaryKey, setDictionaryKey] = React.useState("")
   const [loading, setLoading] = React.useState(true)
@@ -285,7 +287,10 @@ export default function WordDetailPage() {
   // Tutup popup detail kata saat klik di luar popup atau saat scroll.
   React.useEffect(() => {
     if (!wordPopover) return
-    function close() { setWordPopover(null) }
+    function close(event: Event) {
+      if (event.type === "click" && popoverRef.current?.contains(event.target as Node)) return
+      setWordPopover(null)
+    }
     document.addEventListener("click", close)
     window.addEventListener("scroll", close, true)
     return () => {
@@ -505,6 +510,7 @@ export default function WordDetailPage() {
     // pinyin/arti sudah ikut dari hasil segmentText() (cache global), jadi
     // popup langsung tampil tanpa query tambahan. TTS TIDAK diputar di sini
     // — hanya dipicu saat tombol "Dengar" di dalam popup ditekan.
+    setPopoverWordClassExpanded(false)
     setWordPopover({
       hanzi: seg.hanzi,
       pinyin: seg.pinyin || "Tidak ditemukan",
@@ -535,9 +541,11 @@ export default function WordDetailPage() {
     {/* Popup detail kata hasil segmentasi contoh kalimat */}
     {wordPopover && (
       <div
+        ref={popoverRef}
         className={styles.wordPopover}
         style={{ left: wordPopover.x, top: wordPopover.top, bottom: wordPopover.bottom }}
-        onClick={e => e.stopPropagation()}
+        onPointerDown={e => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation() }}
+        onClick={e => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation() }}
       >
         <span
           aria-hidden="true"
@@ -563,11 +571,30 @@ export default function WordDetailPage() {
             {wordPopover.arti && <p className={styles.wordPopoverArti}>{wordPopover.arti}</p>}
           </div>
         </div>
-        {wordPopover.word_class && (
-          <div className="mt-2">
-          <Badge variant="outline" className="text-xs"><TonePinyinText text={formatWordClassLabel(wordPopover.word_class)} /></Badge>
-          </div>
-        )}
+        {wordPopover.word_class && (() => {
+          const labels = getWordClassLabels(wordPopover.word_class, true)
+          const hasMany = labels.length > 1
+          return (
+            <div className="mt-2 flex flex-wrap items-center gap-1">
+              {(popoverWordClassExpanded ? labels : [labels[0]]).map(label => (
+                <Badge key={label} variant="outline" className="text-xs">
+                  <TonePinyinText text={label} />
+                </Badge>
+              ))}
+              {hasMany && (
+                <button
+                  type="button"
+                  onPointerDown={e => e.stopPropagation()}
+                  onClick={e => { e.stopPropagation(); setPopoverWordClassExpanded(v => !v) }}
+                  aria-label={popoverWordClassExpanded ? "Sembunyikan kelas kata lainnya" : "Tampilkan kelas kata lainnya"}
+                  className="inline-flex items-center rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground cursor-pointer"
+                >
+                  {popoverWordClassExpanded ? "Tutup" : `+${labels.length - 1}`}
+                </button>
+              )}
+            </div>
+          )
+        })()}
         <button
           type="button"
           onClick={() => speakMandarin(wordPopover.hanzi)}
@@ -606,9 +633,31 @@ export default function WordDetailPage() {
 }
 
 function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { card: Card; hanziPinyin: Array<{ hanzi: string; pinyin: string; arti?: string }>; favorited: boolean; onToggleFavorite: () => void; onReport: () => void }) {
+  const [wordClassExpanded, setWordClassExpanded] = React.useState(false)
   const gesture = useLongPress(() => speakMandarin(card.hanzi), () => speakMandarin(card.hanzi))
   const badge = heroBadgeLabel(card)
-  return <section className={styles.hero}>{badge && <span className={styles.hskBadge}>{badge}</span>}<div className={styles.heroTools}><button type="button" aria-label="Laporkan kesalahan" className={styles.toolButton} onClick={onReport}><Flag className="h-5 w-5" /></button><button type="button" aria-label="Favorit" className={`${styles.toolButton} ${favorited ? styles.toolButtonActive : ""}`} onClick={onToggleFavorite}><Heart className={`h-5 w-5 ${favorited ? "fill-current" : ""}`} /></button></div><div className={styles.heroContent} {...gesture}><div className={styles.hanzi}>{card.hanzi}</div><div className={styles.pinyin}><TonePinyin text={card.pinyin || ""} /></div><div className={styles.meaning}>{card.arti}</div>{card.word_class && <div className={styles.wordClass}><TonePinyinText text={formatWordClassLabel(card.word_class)} /></div>}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} keepPinyinWithMeaningTogether /></p>}</div></section>
+  const wordClassLabels = getWordClassLabelsWithLevel(card.word_class, true)
+  const hasManyWordClasses = wordClassLabels.length > 1
+  return <section className={styles.hero}>{badge && <span className={styles.hskBadge}>{badge}</span>}<div className={styles.heroTools}><button type="button" aria-label="Laporkan kesalahan" className={styles.toolButton} onClick={onReport}><Flag className="h-5 w-5" /></button><button type="button" aria-label="Favorit" className={`${styles.toolButton} ${favorited ? styles.toolButtonActive : ""}`} onClick={onToggleFavorite}><Heart className={`h-5 w-5 ${favorited ? "fill-current" : ""}`} /></button></div><div className={styles.heroContent} {...gesture}><div className={styles.hanzi}>{card.hanzi}</div><div className={styles.pinyin}><TonePinyin text={card.pinyin || ""} /></div><div className={styles.meaning}>{card.arti}</div>{card.word_class && (
+  hasManyWordClasses ? (
+    <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+      {(wordClassExpanded ? wordClassLabels : [wordClassLabels[0]]).map(label => (
+        <div key={label} className={styles.wordClass} style={{ marginTop: 0 }}><TonePinyinText text={label} /></div>
+      ))}
+      <button
+        type="button"
+        onClick={() => setWordClassExpanded(v => !v)}
+        aria-label={wordClassExpanded ? "Sembunyikan kelas kata lainnya" : "Tampilkan kelas kata lainnya"}
+        className={styles.wordClass}
+        style={{ marginTop: 0, cursor: "pointer" }}
+      >
+        {wordClassExpanded ? "Tutup" : `+${wordClassLabels.length - 1}`}
+      </button>
+    </div>
+  ) : (
+    <div className={styles.wordClass}><TonePinyinText text={formatWordClassLabel(card.word_class)} /></div>
+  )
+)}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} keepPinyinWithMeaningTogether /></p>}</div></section>
 }
 
 function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void }) {
