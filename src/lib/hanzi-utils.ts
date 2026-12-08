@@ -54,6 +54,15 @@ export const WORD_CLASS_LABELS: Record<string, string> = {
   interj: "Interjeksi · 叹词 (tàncí)",
 }
 
+export function getWordClassLabels(wordClass?: string | null): string[] {
+  if (!wordClass) return []
+  return wordClass
+    .split(",")
+    .map(part => part.trim().toLowerCase())
+    .filter(Boolean)
+    .map(key => WORD_CLASS_LABELS[key] ?? key)
+}
+
 /**
  * Get tone number from pinyin character
  */
