@@ -517,7 +517,10 @@ export function useFlashcardSession({
     const shouldRecordSrs = !alreadyRecordedInSession && (isUnscheduledDeckReassessment
       ? ratingChanged
       : (isDue || quality === 0))
-    const willAddRepeat = quality === 0
+    const alreadyPendingInRepeatQueue = repeatQueue
+      .slice(Math.max(0, idx - totalOriginal + 1))
+      .some(repeatCard => String(repeatCard.id) === cardIdStr)
+    const willAddRepeat = quality === 0 && !alreadyPendingInRepeatQueue
 
     if (!isFromRepeatQueue && shouldRecordSrs) {
       recordedCardIdsRef.current.add(cardIdStr)
