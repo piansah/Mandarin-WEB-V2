@@ -403,9 +403,9 @@ export function SwipeFlashcardSession({
                   ))}
                 </div>
               )}
-              <div id="word-class-guide-list" className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+              <div id="word-class-guide-list" className={`${wordClassGuideOpen ? "grid" : "hidden"} grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2`}>
                 {WORD_CLASS_EXPLANATIONS.filter(wordClass => !activeWordClassNames.includes(wordClass.name)).map((wordClass) => (
-                  <article key={wordClass.name} className={`${wordClassGuideOpen ? "block" : "hidden"} rounded-lg border border-border/30 bg-background/30 px-2 py-2.5 text-left sm:px-2.5 sm:block`}>
+                  <article key={wordClass.name} className="rounded-lg border border-border/30 bg-background/30 px-2 py-2.5 text-left sm:px-2.5">
                     <h4 className="text-xs font-semibold">
                       {wordClass.name} · <span className="font-hanzi">{wordClass.hanzi}</span> <span className="font-normal text-muted-foreground">(<TonePinyin text={wordClass.pinyin} className="whitespace-nowrap" />)</span>
                     </h4>

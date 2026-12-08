@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin, speakParagraph, cancelTTS } from "@/lib/tts"
-import { getWordClassLabels } from "@/lib/hanzi-utils"
+import { formatWordClassLabel } from "@/lib/hanzi-utils"
 import { TonePinyinText } from "@/components/tone-pinyin"
 import { getCeritaProgress, setCeritaProgress, clearCeritaProgress } from "@/lib/cerita-progress"
 import { saveUserScore } from "@/lib/user-scores"
@@ -946,10 +946,8 @@ export default function CeritaReadPage() {
             </div>
           </div>
           {popover.word_class && (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {getWordClassLabels(popover.word_class).map(label => (
-                <Badge key={label} variant="outline" className="text-xs"><TonePinyinText text={label} /></Badge>
-              ))}
+            <div className="mt-2">
+              <Badge variant="outline" className="text-xs"><TonePinyinText text={formatWordClassLabel(popover.word_class)} /></Badge>
             </div>
           )}
           <button

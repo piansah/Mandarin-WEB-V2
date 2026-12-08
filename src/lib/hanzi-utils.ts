@@ -63,6 +63,10 @@ export function getWordClassLabels(wordClass?: string | null): string[] {
     .map(key => WORD_CLASS_LABELS[key] ?? key)
 }
 
+export function formatWordClassLabel(wordClass?: string | null): string {
+  return getWordClassLabels(wordClass).join(" & ")
+}
+
 /**
  * Get tone number from pinyin character
  */
