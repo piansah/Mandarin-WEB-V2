@@ -457,7 +457,7 @@
   width: 232px;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 24px);
-  overflow-y: auto;
+  overflow: hidden;
   padding: 14px;
   border: 1px solid var(--c-border);
   border-radius: 14px;

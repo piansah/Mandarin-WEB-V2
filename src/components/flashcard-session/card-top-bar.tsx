@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Badge } from "@/components/ui/badge"
-import { formatWordClassLabel } from "@/lib/hanzi-utils"
+import { formatWordClassLabel, getWordClassLabels, getWordClassLabelsWithLevel } from "@/lib/hanzi-utils"
 import { TonePinyinText } from "@/components/tone-pinyin"
 import { SwipeFlashcard } from "./types"
 
@@ -9,13 +9,33 @@ type Props = {
 }
 
 export function CardTopBar({ card }: Props) {
-  const label = formatWordClassLabel(card.wordClass)
+  const [expanded, setExpanded] = React.useState(false)
+  React.useEffect(() => { setExpanded(false) }, [card.id])
+
+  const labels = getWordClassLabelsWithLevel(card.wordClass, true)
+  const hasMany = labels.length > 1
+
   return (
     <div className="absolute top-4 left-4 right-4 flex justify-between items-start z-10 pointer-events-auto">
-      {label ? (
-        <Badge variant="outline" className="bg-background/50 backdrop-blur-sm shadow-sm border-border/50 text-[10px] font-medium tracking-wide">
-          <TonePinyinText text={label} />
-        </Badge>
+      {labels.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(expanded ? labels : [labels[0]]).map(label => (
+            <Badge key={label} variant="outline" className="bg-background/50 backdrop-blur-sm shadow-sm border-border/50 text-[10px] font-medium tracking-wide">
+              <TonePinyinText text={label} />
+            </Badge>
+          ))}
+          {hasMany && (
+            <button
+              type="button"
+              onPointerDown={e => e.stopPropagation()}
+              onClick={e => { e.stopPropagation(); setExpanded(v => !v) }}
+              aria-label={expanded ? "Sembunyikan kelas kata lainnya" : "Tampilkan kelas kata lainnya"}
+              className="inline-flex items-center rounded-full border border-border/50 bg-background/50 px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-foreground shadow-sm backdrop-blur-sm cursor-pointer"
+            >
+              {expanded ? "Tutup" : `+${labels.length - 1}`}
+            </button>
+          )}
+        </div>
       ) : <div />}
     </div>
   )
