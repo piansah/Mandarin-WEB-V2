@@ -79,13 +79,12 @@ export function AddSentenceModal({
         <CardContent className="space-y-4">
           {submitted ? (
             <div className="text-center py-4">
-              <div className="text-4xl mb-2">✅</div>
               <p className="text-sm text-muted-foreground">Kalimat berhasil dikirim untuk review!</p>
             </div>
           ) : (
             <>
               <div>
-                <label className="text-sm font-medium mb-2 block">Hanzi *</label>
+                <label className="text-sm font-medium mb-2 block">Hanzi</label>
                 <input
                   type="text"
                   value={hanzi}
@@ -97,7 +96,7 @@ export function AddSentenceModal({
               </div>
 
               <div>
-                <label className="text-sm font-medium mb-2 block">Pinyin *</label>
+                <label className="text-sm font-medium mb-2 block">Pinyin</label>
                 <input
                   type="text"
                   value={pinyin}
@@ -109,7 +108,7 @@ export function AddSentenceModal({
               </div>
 
               <div>
-                <label className="text-sm font-medium mb-2 block">Arti *</label>
+                <label className="text-sm font-medium mb-2 block">Arti</label>
                 <input
                   type="text"
                   value={arti}

@@ -55,7 +55,6 @@ export function ActiveStudyTimeTracker({ pathname }: { pathname: string | null }
       })
       if (error) {
         pendingMilliseconds += seconds * 1000
-        console.warn("Gagal menyimpan durasi belajar aktif:", error.message)
       }
       requestInFlight = false
     }

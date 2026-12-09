@@ -141,7 +141,6 @@ export async function unlockFirstNTiers(unlockCount: number): Promise<Tier[]> {
     { onConflict: "user_id" },
   )
   if (error) {
-    console.warn("[tier-unlock] Gagal menyimpan unlocked_tiers:", error.message)
     throw error
   }
 

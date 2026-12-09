@@ -387,6 +387,7 @@ function VocabularySearch() {
                   <button
                     key={item}
                     type="button"
+                    data-bottom-accent="off"
                     onClick={() => handleHistoryClick(item)}
                     className="w-full text-left px-2 py-1.5 text-sm hover:bg-muted rounded flex items-center justify-between group"
                   >

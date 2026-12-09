@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Flag, Heart } from "lucide-react"
+import { Flag, Heart, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 // Lebar area tombol report yang tersembunyi di belakang card. Diseret ke
@@ -15,17 +15,20 @@ type SwipeToReportProps = {
   onReport?: () => void
   onFavorite?: () => void
   favorited?: boolean
+  onDelete?: () => void
   /** Kalau true, kartu sudah pernah di-report — tombol report disembunyikan & swipe dimatikan. */
   reported?: boolean
   className?: string
   reportLabel?: string
+  deleteLabel?: string
 }
 
-export function SwipeToReport({ children, onReport, onFavorite, favorited = false, reported = false, className, reportLabel = "Laporkan kalimat" }: SwipeToReportProps) {
-  const actionMode = onFavorite ? "favorite" : "report"
+export function SwipeToReport({ children, onReport, onFavorite, favorited = false, reported = false, onDelete, className, reportLabel = "Laporkan kalimat", deleteLabel = "Hapus" }: SwipeToReportProps) {
+  const isDeleteMode = !!onDelete
+  const actionMode = onFavorite ? "favorite" : isDeleteMode ? "delete" : "report"
   const actionLabel = actionMode === "favorite"
     ? favorited ? "Hapus dari favorit" : "Tambah ke favorit"
-    : reportLabel
+    : isDeleteMode ? deleteLabel : reportLabel
   const [dragX, setDragX] = React.useState(0)
   const [open, setOpen] = React.useState(false)
   const [isDragging, setIsDragging] = React.useState(false)
@@ -127,6 +130,7 @@ export function SwipeToReport({ children, onReport, onFavorite, favorited = fals
   function handleReportClick(e: React.MouseEvent) {
     e.stopPropagation()
     if (actionMode === "favorite") onFavorite?.()
+    else if (isDeleteMode) onDelete?.()
     else onReport?.()
     close()
   }
@@ -140,16 +144,17 @@ export function SwipeToReport({ children, onReport, onFavorite, favorited = fals
           onClick={handleReportClick}
           aria-label={actionLabel}
           title={actionLabel}
-          className={`absolute inset-y-0 right-0 flex flex-col items-center justify-center gap-1 rounded-r-xl transition-colors ${actionMode === "favorite" ? "bg-rose-500/15 text-rose-500 hover:bg-rose-500/25" : "bg-orange-500/15 text-orange-500 hover:bg-orange-500/25"}`}
-          // z-index cuma dinaikkan pas kartu lagi/sudah kebuka, supaya tombol
-          // menang hit-test dari kartu yang masih animasi geser (200ms) atau
-          // ada overlap 1px akibat pembulatan subpixel. Pas kartu ketutup,
-          // z-index dibiarkan default (0) supaya kartu tetap nutupin tombol
-          // sepenuhnya secara visual — nggak nembus/transparan lagi.
+          className={`absolute inset-y-0 right-0 flex flex-col items-center justify-center gap-1 rounded-r-xl transition-colors ${
+            actionMode === "favorite" 
+              ? "bg-rose-500/15 text-rose-500 hover:bg-rose-500/25" 
+              : isDeleteMode 
+                ? "bg-destructive/15 text-destructive hover:bg-destructive/25" 
+                : "bg-orange-500/15 text-orange-500 hover:bg-orange-500/25"
+          }`}
           style={{ width: REVEAL_WIDTH, zIndex: open ? 10 : 0 }}
         >
-          {actionMode === "favorite" ? <Heart className="h-4 w-4" fill={favorited ? "currentColor" : "none"} /> : <Flag className="h-4 w-4" />}
-          <span className="text-[10px] font-medium">{actionMode === "favorite" ? favorited ? "Disukai" : "Suka" : "Report"}</span>
+          {actionMode === "favorite" ? <Heart className="h-4 w-4" fill={favorited ? "currentColor" : "none"} /> : isDeleteMode ? <Trash2 className="h-4 w-4" /> : <Flag className="h-4 w-4" />}
+          <span className="text-[10px] font-medium">{actionMode === "favorite" ? favorited ? "Disukai" : "Suka" : isDeleteMode ? "Hapus" : "Report"}</span>
         </button>
       )}
       <div
