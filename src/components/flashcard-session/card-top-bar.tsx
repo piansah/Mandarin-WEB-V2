@@ -10,6 +10,7 @@ type Props = {
 
 export function CardTopBar({ card }: Props) {
   const [expanded, setExpanded] = React.useState(false)
+  // Hanya reset saat card.id berubah (kartu baru), bukan saat flip
   React.useEffect(() => { setExpanded(false) }, [card.id])
 
   const labels = getWordClassLabelsWithLevel(card.wordClass, true)
