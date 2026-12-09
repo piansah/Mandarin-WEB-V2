@@ -34,7 +34,9 @@ const WORD_CLASS_EXPLANATIONS = [
   { name: "Numeralia", hanzi: "数词", pinyin: "shùcí", phrase: "Frasa kata bilangan", description: "menyatakan jumlah atau urutan. Contoh: 三 (sān, tiga), 第一 (dì-yī, pertama)." },
   { name: "Klasifikator", hanzi: "量词", pinyin: "liàngcí", phrase: "Frasa kata penggolong", description: "digunakan bersama angka atau kata penunjuk sebelum kata benda. Contoh: 一个人 (yí ge rén, satu orang), 一本书 (yì běn shū, satu buku)." },
   { name: "Kata ukur", hanzi: "量词", pinyin: "liàngcí", phrase: "Frasa kata satuan ukur", description: "menyatakan satuan hitung atau ukuran. Contoh: 一杯水 (yì bēi shuǐ, segelas air)." },
+  { name: "Frasa Bilangan", hanzi: "数量", pinyin: "shùliàng", phrase: "Frasa Bilangan · 数量 (shùliàng)", description: "kombinasi angka dengan kata ukur untuk menyatakan jumlah atau waktu. Contoh: 一点儿 (yìdiǎnr, sedikit), 一下 (yíxià, sebentar), 一些 (yìxiē, beberapa), 一会儿 (yíhuìr, sebentar)." },
   { name: "Prefiks", hanzi: "前缀", pinyin: "qiánzhuì", phrase: "Frasa imbuhan awalan", description: "diletakkan di depan kata dasar untuk membentuk kata lain. Contoh: 第 (dì-) pada 第一 (dì-yī, pertama)." },
+  { name: "Sufiks", hanzi: "后缀", pinyin: "hòuzhuì", phrase: "Sufiks (imbuhan belakang)", description: "diletakkan di belakang kata dasar untuk membentuk kata lain atau menandai fungsi gramatikal. Contoh: 们 (-men, jamak), 家 (-jiā, ahli/pakar), 边 (-biān, sisi), 面 (-miàn, sisi/arah)." },
   { name: "Preposisi", hanzi: "介词", pinyin: "jiècí", phrase: "Frasa kata depan", description: "menandai hubungan tempat, arah, atau penerima. Contoh: 在 (zài, di), 给 (gěi, kepada)." },
   { name: "Interjeksi", hanzi: "叹词", pinyin: "tàncí", phrase: "Frasa kata seru", description: "mengungkapkan seruan, reaksi, atau emosi. Contoh: 哎 (āi), 啊 (a)." },
 ] as const
@@ -50,7 +52,9 @@ const WORD_CLASS_KEYS: Record<string, string> = {
   num: "Numeralia",
   classifier: "Klasifikator",
   meas: "Kata ukur",
+  "num-meas": "Frasa Bilangan",
   prefix: "Prefiks",
+  suffix: "Sufiks",
   prep: "Preposisi",
   interj: "Interjeksi",
 }
@@ -129,7 +133,7 @@ export function SwipeFlashcardSession({
   const activeWordClassNames = React.useMemo(() => {
     if (!session.card?.wordClass) return []
     return session.card.wordClass
-      .split(/[,-]/)
+      .split(/,/) // Hanya split dengan koma, jangan split "-" untuk num-meas
       .map(part => part.trim().toLowerCase().replace(/\(\d+\)/g, ""))
       .filter(Boolean)
       .map(key => WORD_CLASS_KEYS[key] ?? key)

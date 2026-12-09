@@ -34,10 +34,6 @@ export async function recordCompletedStudySession(
       p_study_date: localDateString(),
     })
     if (error) {
-      const msg = error.message ?? ""
-      if (!/NetworkError|Failed to fetch|Load failed/i.test(msg)) {
-        console.warn("Gagal memeriksa perayaan streak:", error)
-      }
       return
     }
     if (streak != null && typeof window !== "undefined") {

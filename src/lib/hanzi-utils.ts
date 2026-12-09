@@ -49,6 +49,7 @@ export const WORD_CLASS_LABELS: Record<string, string> = {
   num: "Numeralia · 数词 (shùcí)",
   classifier: "Klasifikator · 量词 (liàngcí)",
   meas: "Kata Ukur · 量词 (liàngcí)",
+  "num-meas": "Frasa Bilangan · 数量 (shùliàng)",
   prefix: "Prefiks · 前缀 (qiánzhuì)",
   suffix: "Sufiks · 后缀 (hòuzhuì)",
   prep: "Preposisi · 介词 (jiècí)",
@@ -67,11 +68,7 @@ export function getWordClassLabels(wordClass?: string | null, includePinyin = tr
     .split(",")
     .map(part => part.trim())
     .filter(Boolean)
-    .map(part =>
-      part.includes("-")
-        ? part.split("-").map(s => s.trim()).filter(Boolean).map(formatToken).join(" - ")
-        : formatToken(part)
-    )
+    .map(formatToken)
 }
 
 export function formatWordClassLabel(wordClass?: string | null, includePinyin = true): string {
@@ -91,23 +88,25 @@ export function extractWordClassLevel(token: string): number | null {
  * Returns array of formatted labels like:
  * - "Nomina · 名词 (míngcí)" for primary class (no level)
  * - "Verba · 动词 (dòngcí) - HSK 5" for advanced class (with level)
+ * - "数量 (shùliàng)" for num-meas (treated as single unit)
  */
 export function getWordClassLabelsWithLevel(wordClass?: string | null, includePinyin = true): string[] {
   if (!wordClass) return []
+  const formatToken = (token: string) => {
+    // Extract level if present
+    const level = extractWordClassLevel(token)
+    // Remove level for lookup
+    const key = token.toLowerCase().replace(/\(\d+\)/g, "").trim()
+    const full = WORD_CLASS_LABELS[key] ?? token.trim()
+    const label = includePinyin ? full : full.replace(/\s*\([^)]*\)/g, "")
+    // Add level suffix if present
+    return level ? `${label} - HSK ${level}` : label
+  }
   return wordClass
     .split(",")
     .map(part => part.trim())
     .filter(Boolean)
-    .map(part => {
-      // Extract level if present
-      const level = extractWordClassLevel(part)
-      // Remove level for lookup
-      const key = part.toLowerCase().replace(/\(\d+\)/g, "").trim()
-      const full = WORD_CLASS_LABELS[key] ?? part.trim()
-      const label = includePinyin ? full : full.replace(/\s*\([^)]*\)/g, "")
-      // Add level suffix if present
-      return level ? `${label} - HSK ${level}` : label
-    })
+    .map(formatToken)
 }
 
 /**

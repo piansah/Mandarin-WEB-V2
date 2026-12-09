@@ -103,9 +103,7 @@ export async function submitPlacement(result: PlacementResult): Promise<{ unlock
       .from("user_profile")
       .update({ daily_goal_minutes: result.dailyGoal })
       .eq("user_id", user.id)
-    if (error) console.warn("[placement] Gagal menyimpan target harian:", error.message)
   } catch (error) {
-    console.warn("[placement] Gagal menyimpan target harian:", error)
   }
 
   // Rekam detail placement terpisah supaya kegagalannya tidak membatalkan
@@ -122,9 +120,7 @@ export async function submitPlacement(result: PlacementResult): Promise<{ unlock
       },
       { onConflict: "user_id" },
     )
-    if (error) console.warn("[placement] Gagal mencatat detail placement:", error.message)
   } catch (error) {
-    console.warn("[placement] Gagal mencatat detail placement:", error)
   }
 
   return { unlockedTiers }

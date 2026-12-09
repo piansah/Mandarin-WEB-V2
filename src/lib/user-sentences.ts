@@ -45,6 +45,7 @@ export async function submitUserSentence(
       pinyin: sentence.pinyin,
       arti: sentence.arti,
       word_hanzi: sentence.hanzi_key,
+      added_by: user.id,
       // section_label: "",
       // section_tag: "",
       // hanzi_item_id: null,

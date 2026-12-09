@@ -17,7 +17,9 @@ import { toggleFavorite, checkFavorite, listFavorites } from "@/lib/personal-dec
 import { ReportModal } from "@/components/report-modal"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { AddSentenceModal } from "@/components/add-sentence-modal"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SwipeToReport } from "@/components/swipe-to-report"
 import { isHanzi, IDS_LABELS, formatWordClassLabel, getWordClassLabels, getWordClassLabelsWithLevel, decompParts } from "@/lib/hanzi-utils"
 import { getWordDetailPath, initGlobalSearchCache, segmentSentenceByPinyin, sentenceContainsExactWord, sentenceMeaningMatches, type SegmentedWord } from "@/lib/hanzi-segmentation"
@@ -26,7 +28,7 @@ import { sortRelatedWords } from "@/lib/flashcard-related-words"
 
 type DetailTab = "kalimat" | "stroke" | "karakter" | "kata"
 type Card = { id: string; set_id: number | string; hanzi: string; pinyin: string; arti: string; catatan?: string | null; word_class?: string | null; hsk_level?: number | null; badge?: string | null }
-type ExampleSentence = { id: number; hanzi: string | null; pinyin: string | null; arti: string | null; section_label?: string | null; linkedToWord?: boolean }
+type ExampleSentence = { id: number; hanzi: string | null; pinyin: string | null; arti: string | null; section_label?: string | null; linkedToWord?: boolean; word_hanzi?: string | null; added_by?: string | null; source?: "hanzi_items" | "word_examples"; isOwn?: boolean }
 type CompoundWord = { id?: string | number; set_id?: number; source?: "hsk" | "compound"; hanzi: string; pinyin: string | null; arti: string | null; badge?: string | null }
 type WordPopoverState = { hanzi: string; pinyin: string; arti: string; badge?: string | null; word_class?: string | null; x: number; top?: number; bottom?: number; arrowLeft: number; placeAbove: boolean }
 type DictionaryMap = CharacterDictionary
@@ -112,30 +114,39 @@ export default function WordDetailPage() {
     contentLabel: "",
   })
   const [addSentenceModal, setAddSentenceModal] = React.useState(false)
+  const [deleteConfirmModal, setDeleteConfirmModal] = React.useState<{ isOpen: boolean; example: ExampleSentence | null }>({ isOpen: false, example: null })
   const fromSearch = searchParams.get('from') === 'search'
-  const relevantExamples = React.useMemo(() => examples.filter(example => {
-    if (!cacheReady || !example.hanzi || !card) return false
+  const relevantExamples = React.useMemo(() => {
+    const filtered = examples.filter(example => {
+      if (!cacheReady || !example.hanzi || !card) return false
 
-    // Wajib untuk SEMUA contoh, termasuk yang ditautkan manual: kata harus
-    // muncul sebagai kata utuh hasil penyelarasan pinyin. Kata 1 suku kata
-    // seperti 事 tidak boleh cocok dengan 没事 (méishì), karena segmennya
-    // adalah 没事, bukan 事.
-    if (!sentenceContainsExactWord(example.hanzi, card.hanzi, card.pinyin, example.pinyin)) return false
+      // Kalimat yang ditambahkan user sendiri otomatis lolos filter
+      // karena user sudah memilih kata yang benar
+      if (example.source === "word_examples" && example.added_by && example.isOwn) return true
 
-    // Contoh yang ditautkan manual tidak perlu meaning match: admin sudah
-    // menautkannya secara eksplisit, dan whole-word di atas sudah lolos.
-    if (example.linkedToWord) return true
+      // Wajib untuk SEMUA contoh, termasuk yang ditautkan manual: kata harus
+      // muncul sebagai kata utuh hasil penyelarasan pinyin. Kata 1 suku kata
+      // seperti 事 tidak boleh cocok dengan 没事 (méishì), karena segmennya
+      // adalah 没事, bukan 事.
+      if (!sentenceContainsExactWord(example.hanzi, card.hanzi, card.pinyin, example.pinyin)) return false
 
-    // Meaning match hanya untuk hanzi yang muncul di beberapa level HSK
-    // dan hanya untuk kandidat hasil pencarian substring.
-    if (needsMeaningMatch) {
-      const meaningMatch = sentenceMeaningMatches(card.arti, example.arti)
-      // Treat null as no match for multi-level hanzi to be strict
-      if (meaningMatch !== true) return false
-    }
+      // Contoh yang ditautkan manual tidak perlu meaning match: admin sudah
+      // menautkannya secara eksplisit, dan whole-word di atas sudah lolos.
+      if (example.linkedToWord) return true
 
-    return true
-  }), [examples, card, cacheReady, needsMeaningMatch])
+      // Meaning match hanya untuk hanzi yang muncul di beberapa level HSK
+      // dan hanya untuk kandidat hasil pencarian substring.
+      // Relaxed: hanya tolak jika jelas tidak match (false), izinkan null dan true
+      // untuk memberikan lebih banyak variasi contoh kalimat.
+      if (needsMeaningMatch) {
+        const meaningMatch = sentenceMeaningMatches(card.arti, example.arti)
+        if (meaningMatch === false) return false
+      }
+
+      return true
+    })
+    return filtered
+  }, [examples, card, cacheReady, needsMeaningMatch])
 
   React.useEffect(() => {
     setTab(getDetailTab(searchParams.get("tab")))
@@ -318,21 +329,42 @@ export default function WordDetailPage() {
     let cancelled = false
     async function loadExamples() {
       setTabLoading(true)
+      const userId = (await supa.auth.getUser()).data.user?.id
       const [hanziRes, directRes, sentenceRes] = await Promise.all([
-        supa.from("hanzi_items").select("id, section_label, hanzi, pinyin, arti").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(20),
-        supa.from("word_examples").select("id, hanzi, pinyin, arti").eq("word_hanzi", activeCard.hanzi).order("id"),
-        supa.from("word_examples").select("id, hanzi, pinyin, arti").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(20),
+        supa.from("hanzi_items").select("id, section_label, hanzi, pinyin, arti").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(50),
+        supa.from("word_examples").select("id, word_hanzi, hanzi, pinyin, arti, added_by").eq("word_hanzi", activeCard.hanzi).order("id"),
+        supa.from("word_examples").select("id, word_hanzi, hanzi, pinyin, arti, added_by").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(50),
       ])
       if (cancelled) return
       const seen = new Set<string>()
       setExamples([
-        ...(hanziRes.data ?? []).map(item => ({ ...item, linkedToWord: false })),
-        ...(directRes.data ?? []).map(item => ({ ...item, linkedToWord: true })),
-        ...(sentenceRes.data ?? []).map(item => ({ ...item, linkedToWord: false })),
+        ...(hanziRes.data ?? []).map(item => ({ ...item, linkedToWord: false, source: "hanzi_items" as const })),
+        ...(directRes.data ?? []).map(item => ({ ...item, linkedToWord: true, source: "word_examples" as const, isOwn: item.added_by === userId })),
+        ...(sentenceRes.data ?? []).map(item => ({ ...item, linkedToWord: false, source: "word_examples" as const, isOwn: item.added_by === userId })),
       ].filter(item => { const key = `${item.id}-${item.hanzi}`; if (seen.has(key)) return false; seen.add(key); return true }))
       setTabLoading(false)
     }
     loadExamples(); return () => { cancelled = true }
+  }, [card])
+
+  // Extract loadExamples function untuk bisa dipanggil manual
+  const reloadExamples = React.useCallback(async () => {
+    if (!card) return
+    const activeCard = card
+    setTabLoading(true)
+    const userId = (await supa.auth.getUser()).data.user?.id
+    const [hanziRes, directRes, sentenceRes] = await Promise.all([
+      supa.from("hanzi_items").select("id, section_label, hanzi, pinyin, arti").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(50),
+      supa.from("word_examples").select("id, word_hanzi, hanzi, pinyin, arti, added_by").eq("word_hanzi", activeCard.hanzi).order("id"),
+      supa.from("word_examples").select("id, word_hanzi, hanzi, pinyin, arti, added_by").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(50),
+    ])
+    const seen = new Set<string>()
+    setExamples([
+      ...(hanziRes.data ?? []).map(item => ({ ...item, linkedToWord: false, source: "hanzi_items" as const })),
+      ...(directRes.data ?? []).map(item => ({ ...item, linkedToWord: true, source: "word_examples" as const, isOwn: item.added_by === userId })),
+      ...(sentenceRes.data ?? []).map(item => ({ ...item, linkedToWord: false, source: "word_examples" as const, isOwn: item.added_by === userId })),
+    ].filter(item => { const key = `${item.id}-${item.hanzi}`; if (seen.has(key)) return false; seen.add(key); return true }))
+    setTabLoading(false)
   }, [card])
 
   React.useEffect(() => {
@@ -406,7 +438,6 @@ export default function WordDetailPage() {
         setDictionaryKey(characterKey)
       })
       .catch(error => {
-        console.error("Gagal memuat data karakter:", error)
         if (!cancelled) {
           setDictionary({})
           setDictionaryKey(characterKey)
@@ -450,6 +481,26 @@ export default function WordDetailPage() {
       contentId: example.id,
       contentLabel: example.hanzi ?? "Contoh kalimat",
     })
+  }
+
+  function openDeleteConfirmModal(example: ExampleSentence) {
+    setDeleteConfirmModal({ isOpen: true, example })
+  }
+
+  function closeDeleteConfirmModal() {
+    setDeleteConfirmModal({ isOpen: false, example: null })
+  }
+
+  async function handleDeleteExample(example: ExampleSentence) {
+    if (!example.source || example.source !== "word_examples") return
+    if (!example.added_by) return
+
+    const { error } = await supa.from("word_examples").delete().eq("id", example.id)
+    if (error) return
+
+    closeDeleteConfirmModal()
+    // Reload examples untuk refresh list setelah delete
+    reloadExamples()
   }
 
   function openRelatedWordReportModal(word: CompoundWord) {
@@ -536,7 +587,7 @@ export default function WordDetailPage() {
   return <div className={styles.page}>
     <nav className={styles.tabs}>{tabs.map(item => <button key={item.id} type="button" className={`${styles.tab} ${tab === item.id ? styles.tabActive : ""}`} onClick={() => handleTabChange(item.id)}>{item.label}</button>)}</nav>
     <Hero card={card} hanziPinyin={deckHanziPinyin} favorited={favorited} onToggleFavorite={handleToggleFavorite} onReport={openReportModal} />
-    <div ref={contentRef} className={styles.content}>{tabLoading && <LoadingLine label="Memuat data..." />}{tab === "kalimat" && !tabLoading && <SentenceTab examples={relevantExamples} cacheReady={cacheReady} onAddSentence={openAddSentenceModal} onWordOpen={openWordPopover} onReport={openSentenceReportModal} />}{tab === "stroke" && <div className={styles.strokeGrid}>{chars.map((char, index) => <StrokePreview key={`${char}-${index}`} char={char} />)}</div>}{tab === "karakter" && <div>{chars.map((char, index) => <CharBreakdown key={`${char}-${index}`} char={char} dictionary={dictionary} />)}</div>}{tab === "kata" && !tabLoading && <WordTab compounds={compounds} favoriteWords={favoriteWords} isScrolling={isScrolling} onSpeak={hanzi => speakMandarin(hanzi)} onOpen={word => { const path = getWordDetailPath(word); if (path) router.push(path) }} onReport={openRelatedWordReportModal} onFavorite={handleRelatedWordFavorite} />}</div>
+    <div ref={contentRef} className={styles.content}>{tabLoading && <LoadingLine label="Memuat data..." />}{tab === "kalimat" && !tabLoading && <SentenceTab examples={relevantExamples} cacheReady={cacheReady} onAddSentence={openAddSentenceModal} onWordOpen={openWordPopover} onReport={openSentenceReportModal} onDelete={openDeleteConfirmModal} />}{tab === "stroke" && <div className={styles.strokeGrid}>{chars.map((char, index) => <StrokePreview key={`${char}-${index}`} char={char} />)}</div>}{tab === "karakter" && <div>{chars.map((char, index) => <CharBreakdown key={`${char}-${index}`} char={char} dictionary={dictionary} />)}</div>}{tab === "kata" && !tabLoading && <WordTab compounds={compounds} favoriteWords={favoriteWords} isScrolling={isScrolling} onSpeak={hanzi => speakMandarin(hanzi)} onOpen={word => { const path = getWordDetailPath(word); if (path) router.push(path) }} onReport={openRelatedWordReportModal} onFavorite={handleRelatedWordFavorite} />}</div>
 
     {/* Popup detail kata hasil segmentasi contoh kalimat */}
     {wordPopover && (
@@ -572,7 +623,7 @@ export default function WordDetailPage() {
           </div>
         </div>
         {wordPopover.word_class && (() => {
-          const labels = getWordClassLabels(wordPopover.word_class, true)
+          const labels = getWordClassLabelsWithLevel(wordPopover.word_class, true)
           const hasMany = labels.length > 1
           return (
             <div className="mt-2 flex flex-wrap items-center gap-1">
@@ -626,9 +677,39 @@ export default function WordDetailPage() {
         supa.from("flashcard_cards").select("*").eq("id", cardId).single().then(({ data }) => {
           if (data) setCard(data)
         })
+        // Reload examples untuk menampilkan kalimat yang baru ditambahkan
+        reloadExamples()
         closeAddSentenceModal()
       }}
     />
+
+    {/* Delete Confirmation Modal */}
+    <Dialog open={deleteConfirmModal.isOpen} onOpenChange={(open: boolean) => !open && closeDeleteConfirmModal()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Hapus Contoh Kalimat</DialogTitle>
+          <DialogDescription>
+            Apakah Anda yakin ingin menghapus contoh kalimat ini?
+          </DialogDescription>
+        </DialogHeader>
+        {deleteConfirmModal.example && (
+          <div className="my-4 p-3 bg-muted rounded-md">
+            <p className="font-medium text-sm">{deleteConfirmModal.example.hanzi}</p>
+            {deleteConfirmModal.example.pinyin && <p className="text-xs text-muted-foreground mt-1">{deleteConfirmModal.example.pinyin}</p>}
+            {deleteConfirmModal.example.arti && <p className="text-sm mt-2">{deleteConfirmModal.example.arti}</p>}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={closeDeleteConfirmModal}>Batal</Button>
+          <Button
+            variant="destructive"
+            onClick={() => deleteConfirmModal.example && handleDeleteExample(deleteConfirmModal.example)}
+          >
+            Hapus
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 }
 
@@ -660,8 +741,7 @@ function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { ca
 )}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} keepPinyinWithMeaningTogether /></p>}</div></section>
 }
 
-function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void }) {
-  if (examples.length === 0) return <EmptyLine label="Belum ada contoh kalimat." />
+function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport, onDelete }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
@@ -675,13 +755,19 @@ function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport
           Tambah Contoh Kalimat
         </button>
       </div>
-      <div className={styles.sentenceGroupTitle}>{examples.length} contoh kalimat</div>
-      <div className={styles.sentenceList}>{examples.map(example => <SentenceCard key={`${example.id}-${example.hanzi}`} example={example} cacheReady={cacheReady} onWordOpen={onWordOpen} onReport={onReport} />)}</div>
+      {examples.length === 0 ? (
+        <EmptyLine label="Belum ada contoh kalimat." />
+      ) : (
+        <>
+          <div className={styles.sentenceGroupTitle}>{examples.length} contoh kalimat</div>
+          <div className={styles.sentenceList}>{examples.map(example => <SentenceCard key={`${example.id}-${example.hanzi}`} example={example} cacheReady={cacheReady} onWordOpen={onWordOpen} onReport={onReport} onDelete={onDelete} />)}</div>
+        </>
+      )}
     </div>
   )
 }
 
-function SentenceCard({ example, cacheReady, onWordOpen, onReport }: { example: ExampleSentence; cacheReady: boolean; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void }) {
+function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: { example: ExampleSentence; cacheReady: boolean; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
   const sentence = example.hanzi || ""
   const [activeSegment, setActiveSegment] = React.useState<number | null>(null)
   const playbackId = React.useRef(0)
@@ -748,35 +834,60 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport }: { example: 
   }, [segments, sentence])
   const gesture = useLongPress(playSentence, playSentence)
 
+  const isOwnSentence = example.source === "word_examples" && example.added_by && example.isOwn
+
+  const content = (
+    <article className={`${styles.sentenceCard} ${activeSegment !== null ? styles.sentenceCardPlaying : ""} ${example.source === "word_examples" && example.added_by ? "border-l-4 border-l-primary" : ""}`} {...gesture}>
+      {example.source === "word_examples" && example.added_by && (
+        <div className="absolute top-2 right-2">
+          <Badge variant="secondary" className="text-[10px] font-medium">
+            {example.isOwn ? "Ditambahkan Anda" : "Ditambahkan User"}
+          </Badge>
+        </div>
+      )}
+      <div className={styles.sentenceHanzi}>
+        {segments.length > 0
+          ? segments.map((segment, index) => {
+            // Attach trailing CJK punctuation (。？！，、；：) to the previous
+            // token so punctuation never wraps to a new line alone.
+            const isCJKPunct = /^[\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\u3002\uFF01\uFF1F]+$/.test(segment.hanzi)
+            if (isCJKPunct) return null // rendered inline with previous token
+
+            const nextSeg = segments[index + 1]
+            const trailing = nextSeg && !isHanzi(nextSeg.hanzi[0] ?? '') && /^[\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\u3002\uFF01\uFF1F]+$/.test(nextSeg.hanzi)
+              ? nextSeg.hanzi : ''
+
+            return isHanzi(segment.hanzi[0] ?? '')
+              ? (
+                <span key={`${segment.hanzi}-${index}`} className="inline-block whitespace-nowrap">
+                  <SentenceToken segment={segment} active={activeSegment === index} onOpen={onWordOpen} />
+                  {trailing}
+                </span>
+              )
+              : <React.Fragment key={`${segment.hanzi}-${index}`}>{segment.hanzi}</React.Fragment>
+          })
+          : sentence}
+      </div>
+      {example.pinyin && <div className={styles.sentencePinyin}><TonePinyin text={example.pinyin} /></div>}
+      {example.arti && <div className={styles.sentenceMeaning}>{example.arti}</div>}
+    </article>
+  )
+
+  // Kalimat milik user sendiri gunakan SwipeToReport dengan mode delete
+  if (isOwnSentence) {
+    return (
+      <SwipeToReport 
+        onDelete={() => onDelete(example)}
+        deleteLabel="Hapus"
+      >
+        {content}
+      </SwipeToReport>
+    )
+  }
+
   return (
     <SwipeToReport onReport={() => onReport(example)}>
-      <article className={`${styles.sentenceCard} ${activeSegment !== null ? styles.sentenceCardPlaying : ""}`} {...gesture}>
-        <div className={styles.sentenceHanzi}>
-          {segments.length > 0
-            ? segments.map((segment, index) => {
-              // Attach trailing CJK punctuation (。？！，、；：) to the previous
-              // token so punctuation never wraps to a new line alone.
-              const isCJKPunct = /^[\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\u3002\uFF01\uFF1F]+$/.test(segment.hanzi)
-              if (isCJKPunct) return null // rendered inline with previous token
-
-              const nextSeg = segments[index + 1]
-              const trailing = nextSeg && !isHanzi(nextSeg.hanzi[0] ?? '') && /^[\u3000-\u303F\uFF00-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65\u3002\uFF01\uFF1F]+$/.test(nextSeg.hanzi)
-                ? nextSeg.hanzi : ''
-
-              return isHanzi(segment.hanzi[0] ?? '')
-                ? (
-                  <span key={`${segment.hanzi}-${index}`} className="inline-block whitespace-nowrap">
-                    <SentenceToken segment={segment} active={activeSegment === index} onOpen={onWordOpen} />
-                    {trailing}
-                  </span>
-                )
-                : <React.Fragment key={`${segment.hanzi}-${index}`}>{segment.hanzi}</React.Fragment>
-            })
-            : sentence}
-        </div>
-        {example.pinyin && <div className={styles.sentencePinyin}><TonePinyin text={example.pinyin} /></div>}
-        {example.arti && <div className={styles.sentenceMeaning}>{example.arti}</div>}
-      </article>
+      {content}
     </SwipeToReport>
   )
 }

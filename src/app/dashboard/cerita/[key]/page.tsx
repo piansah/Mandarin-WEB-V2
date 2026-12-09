@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin, speakParagraph, cancelTTS } from "@/lib/tts"
-import { formatWordClassLabel, getWordClassLabels } from "@/lib/hanzi-utils"
+import { getWordClassLabelsWithLevel } from "@/lib/hanzi-utils"
 import { TonePinyinText } from "@/components/tone-pinyin"
 import { getCeritaProgress, setCeritaProgress, clearCeritaProgress } from "@/lib/cerita-progress"
 import { saveUserScore } from "@/lib/user-scores"
@@ -947,7 +947,7 @@ export default function CeritaReadPage() {
             </div>
           </div>
           {popover.word_class && (() => {
-            const labels = getWordClassLabels(popover.word_class, true)
+            const labels = getWordClassLabelsWithLevel(popover.word_class, true)
             const hasMany = labels.length > 1
             return (
               <div className="mt-2 flex flex-wrap items-center gap-1">

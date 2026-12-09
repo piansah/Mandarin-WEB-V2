@@ -394,7 +394,6 @@ export async function ensureModuleStarted(moduleId: string): Promise<void> {
     status: "active",
     started_at: new Date().toISOString(),
   })
-  if (error) console.warn("[modul] Gagal memulai progress modul:", error.message)
 }
 
 /** Simpan posisi bagian yang sedang dibaca. Kalau `isLastPart` true, modul
@@ -424,13 +423,11 @@ export async function saveModulePartProgress(
     },
     { onConflict: "user_id,module_id" },
   )
-  if (error) console.warn("[modul] Gagal menyimpan progress bagian:", error.message)
 
   // Catat progress ke user_scores (type 'modul') untuk XP tracking & streak.
   // Key = 'module:{moduleId}' → satu baris per modul per user.
   // Score = progressPercent (0–100), sehingga XP bertahap seiring modul dibaca.
   const { error: scoreError } = await saveUserScore("modul", `module:${moduleId}`, Math.round(progressPercent))
-  if (scoreError) console.warn("[modul] Gagal menyimpan skor progress modul:", scoreError)
 }
 
 export async function setModuleBookmark(moduleId: string, bookmarked: boolean): Promise<void> {
@@ -444,14 +441,12 @@ export async function setModuleBookmark(moduleId: string, bookmarked: boolean): 
     const { error } = await supa
       .from("modul_bookmarks")
       .upsert({ user_id: user.id, module_id: moduleId }, { onConflict: "user_id,module_id" })
-    if (error) console.warn("[modul] Gagal menyimpan bookmark:", error.message)
   } else {
     const { error } = await supa
       .from("modul_bookmarks")
       .delete()
       .eq("user_id", user.id)
       .eq("module_id", moduleId)
-    if (error) console.warn("[modul] Gagal menghapus bookmark:", error.message)
   }
 }
 
@@ -524,7 +519,6 @@ export async function fetchSavedModuleQuizResult(moduleId: string): Promise<Modu
     .maybeSingle()
 
   if (error) {
-    console.warn("[modul] Gagal memuat hasil kuis tersimpan:", error.message)
     return null
   }
 
@@ -566,7 +560,6 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
     .order("order_index")
 
   if (error) {
-    console.warn("[modul] Gagal memuat kuis:", error.message)
     return null
   }
 
@@ -718,11 +711,9 @@ export async function saveQuizResult(
       },
       { onConflict: "user_id,module_id" },
     )
-    if (error) console.warn("[modul] Gagal menandai modul selesai:", error.message)
 
     // Update user_scores ke 100 — modul benar-benar selesai (termasuk kuis)
     const { error: scoreError } = await saveUserScore("modul", `module:${moduleId}`, 100)
-    if (scoreError) console.warn("[modul] Gagal menyimpan skor kuis modul:", scoreError)
   }
 
   return { scorePercent, passed, correctCount, wrongCount, questionCount }
