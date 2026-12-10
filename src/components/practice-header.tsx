@@ -113,7 +113,7 @@ export function PracticeHeader({
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
           {title && (
-            <h1 className="text-lg font-bold text-foreground truncate">{title}</h1>
+            <h1 className="text-lg font-bold text-foreground truncate pr-16">{title}</h1>
           )}
           {subtitle && (
             <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
@@ -198,7 +198,7 @@ export function PracticeHeader({
       )}
 
       {rightContent && !showStats && (
-        <div className="absolute top-4 right-4 flex-shrink-0 min-w-[38px] text-right text-[13px] font-bold text-emerald-500">
+        <div className="absolute top-4 right-4 flex-shrink-0 min-w-[38px] text-right text-[13px] font-bold text-emerald-500 pl-6">
           {rightContent}
         </div>
       )}

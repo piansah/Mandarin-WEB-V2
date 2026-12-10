@@ -54,13 +54,13 @@ export function VocabularyTabs({ children }: { children: React.ReactNode }) {
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
       <TabsList className="grid w-full max-w-md grid-cols-2">
-        <TabsTrigger value="deck" data-bottom-accent="off">
-          <BookOpen className="h-4 w-4 mr-2" />
-          Deck
+        <TabsTrigger value="deck" data-bottom-accent="off" className="gap-2">
+          <BookOpen className="h-4 w-4 shrink-0" />
+          <span className="text-xs sm:text-sm">Deck</span>
         </TabsTrigger>
-        <TabsTrigger value="search" data-bottom-accent="off">
-          <Search className="h-4 w-4 mr-2" />
-          Cari Kosakata
+        <TabsTrigger value="search" data-bottom-accent="off" className="gap-2">
+          <Search className="h-4 w-4 shrink-0" />
+          <span className="text-xs sm:text-sm">Cari Kosakata</span>
         </TabsTrigger>
       </TabsList>
       <TabsContent value="deck" className="mt-6">
@@ -331,18 +331,30 @@ function VocabularySearch() {
         {filterPanel}
       </aside>
 
+      {/* FAB Camera Button - fixed at bottom right, above bottom nav */}
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        data-bottom-accent="on"
+        className="fixed bottom-20 right-6 h-10 w-10 rounded-full border-2 border-primary text-primary bg-transparent hover:bg-primary/10 transition-all hover:scale-105 active:scale-95 z-50 flex items-center justify-center shadow-lg"
+        onClick={() => setShowScanner(true)}
+        title="Scan Hanzi dengan Kamera"
+      >
+        <Camera className="h-6 w-6" />
+      </Button>
+
       <main className="flex min-w-0 flex-col gap-4">
-      {/* Search Bar */}
-      <div className="flex flex-col gap-4">
+        {/* Search Bar */}
+        <div className="flex flex-col gap-4">
         <form onSubmit={handleSubmit} className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
-            placeholder="Cari Hanzi, Pinyin, atau Arti..."
+            placeholder="Cari Hanzi, Pinyin, atau Arti"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setHistoryOpen(true)}
-            className="h-12 rounded-full bg-card px-11 pr-24 text-base shadow-sm"
+            className="h-12 rounded-full bg-card px-4 pr-12 text-base shadow-sm"
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {query && (
@@ -350,26 +362,17 @@ function VocabularySearch() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6"
+                data-bottom-accent="off"
+                className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-muted/50 transition-all hover:scale-105 active:scale-95 border-none"
                 onClick={() => {
                   setQuery("")
                   setResults([])
                   setSegmented([])
                 }}
               >
-                <X className="h-3 w-3" />
+                <X className="h-4 w-4" />
               </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6"
-              onClick={() => setShowScanner(true)}
-              title="Scan Hanzi dengan Kamera"
-            >
-              <Camera className="h-3 w-3" />
-            </Button>
           </div>
 
           {/* Search History */}
@@ -405,6 +408,7 @@ function VocabularySearch() {
             </div>
           )}
         </form>
+
         {(radical || strokeRange) && <div className="flex flex-wrap gap-2">
           {radical && <button type="button" onClick={() => { setRadical(""); setStrokeRange("") }} className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">Radikal {radical}{selectedRadicalEntry?.definition ? ` · ${selectedRadicalEntry.definition}` : ""}<X className="h-3 w-3" /></button>}
           {strokeRange && <button type="button" onClick={() => setStrokeRange("")} className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">Goresan {strokeRange}<X className="h-3 w-3" /></button>}
