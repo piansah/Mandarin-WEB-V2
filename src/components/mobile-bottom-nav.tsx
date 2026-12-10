@@ -64,8 +64,7 @@ export function MobileBottomNav() {
               active ? "text-primary" : "text-muted-foreground",
             )}
           >
-            <Icon className="h-5 w-5" aria-hidden="true" />
-            <span className="max-w-full whitespace-nowrap text-[8px] font-medium leading-none" aria-hidden="true">{shortLabel}</span>
+            <Icon className="h-6 w-6" aria-hidden="true" />
           </Link>
         )
       })}
