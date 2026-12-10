@@ -642,23 +642,27 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
       } : undefined
       const rawMatching: { left: unknown[]; right: unknown[]; correct_pairs?: unknown } | null = optionObject && Array.isArray(optionObject.left) && Array.isArray(optionObject.right)
         ? { left: optionObject.left, right: optionObject.right, correct_pairs: optionObject.correct_pairs }
-        : null
+        : optionObject && Array.isArray(optionObject.left) && Array.isArray(optionObject.right)
+          ? { left: optionObject.left, right: optionObject.right, correct_pairs: optionObject.correctPairs }
+          : null
       const matching = rawMatching ? {
         left: rawMatching.left.flatMap((item) => {
           if (typeof item !== "object" || item === null || !("id" in item)) return []
-          const value = item as { id: unknown; text?: unknown }
+          const value = item as { id?: unknown; text?: unknown }
           return [{ id: String(value.id), text: String(value.text ?? "") }]
         }),
         right: rawMatching.right.flatMap((item) => {
           if (typeof item !== "object" || item === null || !("id" in item)) return []
-          const value = item as { id: unknown; text?: unknown }
+          const value = item as { id?: unknown; text?: unknown }
           return [{ id: String(value.id), text: String(value.text ?? "") }]
         }),
         correctPairs: Array.isArray(rawMatching.correct_pairs) ? rawMatching.correct_pairs.flatMap((pair) => {
           if (typeof pair !== "object" || pair === null) return []
-          const value = pair as { left_id?: unknown; right_id?: unknown }
-          if (value.left_id === undefined || value.right_id === undefined) return []
-          return [{ leftId: String(value.left_id), rightId: String(value.right_id) }]
+          const value = pair as { left_id?: unknown; right_id?: unknown; leftId?: unknown; rightId?: unknown }
+          const leftId = value.left_id ?? value.leftId
+          const rightId = value.right_id ?? value.rightId
+          if (leftId === undefined || rightId === undefined) return []
+          return [{ leftId: String(leftId), rightId: String(rightId) }]
         }) : [],
       } : undefined
       return {

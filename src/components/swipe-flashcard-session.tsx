@@ -24,21 +24,21 @@ const FlashcardSessionSummary = dynamic(() => import("./flashcard-session/flashc
 export type { SwipeFlashcard }
 
 const WORD_CLASS_EXPLANATIONS = [
-  { name: "Nomina", hanzi: "名词", pinyin: "míngcí", phrase: "Frasa kata benda", description: "menyebut orang, benda, tempat, atau konsep. Contoh: 学生 (xuéshēng, siswa), 学校 (xuéxiào, sekolah)." },
-  { name: "Verba", hanzi: "动词", pinyin: "dòngcí", phrase: "Frasa kata kerja", description: "menyatakan tindakan atau keadaan. Contoh: 学习 (xuéxí, belajar), 是 (shì, adalah)." },
-  { name: "Adjektiva", hanzi: "形容词", pinyin: "xíngróngcí", phrase: "Frasa kata sifat", description: "menjelaskan sifat atau keadaan orang atau benda. Contoh: 很好 (hěn hǎo, baik)." },
-  { name: "Adverbia", hanzi: "副词", pinyin: "fùcí", phrase: "Frasa kata keterangan", description: "menerangkan kata kerja, kata sifat, atau kalimat, misalnya tingkat atau negasi. Contoh: 很 (hěn, sangat), 不 (bù, tidak)." },
-  { name: "Konjungsi", hanzi: "连词", pinyin: "liáncí", phrase: "Frasa kata hubung", description: "menghubungkan kata, frasa, atau klausa. Contoh: 和 (hé, dan), 但是 (dànshì, tetapi)." },
-  { name: "Partikel", hanzi: "助词", pinyin: "zhùcí", phrase: "Frasa partikel tata bahasa", description: "menandai fungsi tata bahasa, seperti aspek, perubahan keadaan, atau pertanyaan. Contoh: 了 (le), 吗 (ma), 的 (de)." },
-  { name: "Pronomina", hanzi: "代词", pinyin: "dàicí", phrase: "Frasa kata ganti", description: "menggantikan atau menunjuk orang, benda, atau hal. Contoh: 我 (wǒ, saya), 这 (zhè, ini)." },
-  { name: "Numeralia", hanzi: "数词", pinyin: "shùcí", phrase: "Frasa kata bilangan", description: "menyatakan jumlah atau urutan. Contoh: 三 (sān, tiga), 第一 (dì-yī, pertama)." },
-  { name: "Klasifikator", hanzi: "量词", pinyin: "liàngcí", phrase: "Frasa kata penggolong", description: "digunakan bersama angka atau kata penunjuk sebelum kata benda. Contoh: 一个人 (yí ge rén, satu orang), 一本书 (yì běn shū, satu buku)." },
-  { name: "Kata ukur", hanzi: "量词", pinyin: "liàngcí", phrase: "Frasa kata satuan ukur", description: "menyatakan satuan hitung atau ukuran. Contoh: 一杯水 (yì bēi shuǐ, segelas air)." },
-  { name: "Frasa Bilangan", hanzi: "数量", pinyin: "shùliàng", phrase: "Frasa Bilangan · 数量 (shùliàng)", description: "kombinasi angka dengan kata ukur untuk menyatakan jumlah atau waktu. Contoh: 一点儿 (yìdiǎnr, sedikit), 一下 (yíxià, sebentar), 一些 (yìxiē, beberapa), 一会儿 (yíhuìr, sebentar)." },
-  { name: "Prefiks", hanzi: "前缀", pinyin: "qiánzhuì", phrase: "Frasa imbuhan awalan", description: "diletakkan di depan kata dasar untuk membentuk kata lain. Contoh: 第 (dì-) pada 第一 (dì-yī, pertama)." },
-  { name: "Sufiks", hanzi: "后缀", pinyin: "hòuzhuì", phrase: "Sufiks (imbuhan belakang)", description: "diletakkan di belakang kata dasar untuk membentuk kata lain atau menandai fungsi gramatikal. Contoh: 们 (-men, jamak), 家 (-jiā, ahli/pakar), 边 (-biān, sisi), 面 (-miàn, sisi/arah)." },
-  { name: "Preposisi", hanzi: "介词", pinyin: "jiècí", phrase: "Frasa kata depan", description: "menandai hubungan tempat, arah, atau penerima. Contoh: 在 (zài, di), 给 (gěi, kepada)." },
-  { name: "Interjeksi", hanzi: "叹词", pinyin: "tàncí", phrase: "Frasa kata seru", description: "mengungkapkan seruan, reaksi, atau emosi. Contoh: 哎 (āi), 啊 (a)." },
+  { name: "Verba", hanzi: "动词", pinyin: "dòngcí", phrase: "Verba", description: "menyatakan tindakan, proses, atau keadaan. Dalam kalimat Mandarin, ia biasanya menjadi inti predikat. Contoh: 学习 (xuéxí, belajar), 吃 (chī, makan), 是 (shì, adalah)." },
+  { name: "Nomina", hanzi: "名词", pinyin: "míngcí", phrase: "Nomina", description: "menyebut orang, benda, tempat, waktu, atau konsep. Ia bisa menjadi subjek atau objek kalimat. Contoh: 学生 (xuéshēng, siswa), 学校 (xuéxiào, sekolah), 今天 (jīntiān, hari ini)." },
+  { name: "Adjektiva", hanzi: "形容词", pinyin: "xíngróngcí", phrase: "Adjektiva", description: "menjelaskan sifat atau keadaan orang atau benda. Ia bisa langsung menjadi predikat tanpa kata 'adalah'. Contoh: 大 (dà, besar), 漂亮 (piàoliang, cantik), 高兴 (gāoxìng, senang)." },
+  { name: "Adverbia", hanzi: "副词", pinyin: "fùcí", phrase: "Adverbia", description: "menerangkan verba atau adjektiva, seperti tingkat, negasi, atau waktu. Ia diletakkan sebelum kata yang diterangkannya. Contoh: 很 (hěn, sangat), 不 (bù, tidak), 已经 (yǐjīng, sudah)." },
+  { name: "Konjungsi", hanzi: "连词", pinyin: "liáncí", phrase: "Konjungsi", description: "menyambung kata, frasa, atau klausa. Ia menunjukkan hubungan seperti tambahan, pertentangan, atau sebab. Contoh: 和 (hé, dan), 但是 (dànshì, tetapi), 因为 (yīnwèi, karena)." },
+  { name: "Preposisi", hanzi: "介词", pinyin: "jiècí", phrase: "Preposisi", description: "berdiri di depan nomina untuk menunjukkan tempat, arah, waktu, atau penerima. Ia membentuk frasa penerang verba. Contoh: 在 (zài, di), 从 (cóng, dari), 给 (gěi, kepada)." },
+  { name: "Partikel", hanzi: "助词", pinyin: "zhùcí", phrase: "Partikel", description: "tanpa arti sendiri yang mengatur aspek, penegasan, atau pertanyaan. Ia berada di belakang kata atau di akhir kalimat. Contoh: 了 (le, penanda selesai), 吗 (ma, penanda pertanyaan), 的 (de, penanda kepemilikan)." },
+  { name: "Pronomina", hanzi: "代词", pinyin: "dàicí", phrase: "Pronomina", description: "menggantikan orang, benda, atau menunjuk sesuatu. Termasuk kata ganti orang, penunjuk, dan kata tanya. Contoh: 我 (wǒ, saya), 这 (zhè, ini), 什么 (shénme, apa)." },
+  { name: "Numeralia", hanzi: "数词", pinyin: "shùcí", phrase: "Numeralia", description: "menyatakan jumlah atau urutan. Dalam bahasa Mandarin, ia biasanya diikuti kata ukur sebelum nomina. Contoh: 三 (sān, tiga), 十 (shí, sepuluh), 百 (bǎi, seratus)." },
+  { name: "Kata ukur", hanzi: "量词", pinyin: "liàngcí", phrase: "Kata ukur", description: "dipakai setelah numeralia untuk menghitung benda, orang, atau takaran. Pemilihannya mengikuti jenis bendanya. Contoh: 个 (gè, buah/orang), 本 (běn, eksemplar buku), 杯 (bēi, gelas)." },
+  { name: "Frasa Bilangan", hanzi: "数量词", pinyin: "shùliàngcí", phrase: "Frasa Bilangan", description: "frasa bilangan yang terdiri atas numeralia dan kata ukur. Ia menyatakan jumlah kecil, waktu singkat, atau tindakan sesaat. Contoh: 一点儿 (yìdiǎnr, sedikit), 一下 (yíxià, sebentar), 一会儿 (yíhuìr, sesaat)." },
+  { name: "Prefiks", hanzi: "前缀", pinyin: "qiánzhuì", phrase: "Prefiks", description: "imbuhan awalan yang diletakkan di depan kata dasar untuk membentuk kata baru atau menandai urutan. Ia tidak berdiri sendiri. Contoh: 第 (dì-, pembentuk urutan, 第一 dì-yī, pertama), 老 (lǎo-, 老师 lǎoshī, guru)." },
+  { name: "Sufiks", hanzi: "后缀", pinyin: "hòuzhuì", phrase: "Sufiks", description: "imbuhan akhiran yang diletakkan di belakang kata dasar untuk membentuk kata baru atau menandai fungsi. Ia juga tidak berdiri sendiri. Contoh: 们 (-men, jamak, 我们 wǒmen, kami), 子 (-zi, 桌子 zhuōzi, meja), 员 (-yuán, pelaku profesi, 演员 yǎnyuán, aktor)." },
+  { name: "Interjeksi", hanzi: "叹词", pinyin: "tàncí", phrase: "Interjeksi", description: "mengungkapkan perasaan atau reaksi spontan, seperti heran, sadar, atau memanggil. Ia berdiri sendiri di luar struktur kalimat. Contoh: 喂 (wèi, halo), 啊 (ā, oh), 唉 (āi, aduh)." },
+  { name: "Onomatope", hanzi: "拟声词", pinyin: "nǐshēngcí", phrase: "Onomatope", description: "meniru suara tawa, tangis, atau bunyi lain. Ia menggambarkan suara, bukan menyampaikan makna gramatikal. Contoh: 哈 (hā, suara tawa), 哇 (wā, seruan kagum)." },
 ] as const
 
 const WORD_CLASS_KEYS: Record<string, string> = {
@@ -50,13 +50,13 @@ const WORD_CLASS_KEYS: Record<string, string> = {
   particle: "Partikel",
   pron: "Pronomina",
   num: "Numeralia",
-  classifier: "Klasifikator",
   meas: "Kata ukur",
   "num-meas": "Frasa Bilangan",
   prefix: "Prefiks",
   suffix: "Sufiks",
   prep: "Preposisi",
   interj: "Interjeksi",
+  onom: "Onomatope",
 }
 
 export function SwipeFlashcardSession({
@@ -402,7 +402,7 @@ export function SwipeFlashcardSession({
                         <h4 className="font-semibold">
                           {wordClass.name} · <span className="font-hanzi">{wordClass.hanzi}</span> <span className="font-normal text-muted-foreground">(<TonePinyin text={wordClass.pinyin} className="whitespace-nowrap" />)</span>
                         </h4>
-                        <p className="mt-1 leading-relaxed text-muted-foreground"><TonePinyinText text={`${wordClass.phrase}: ${wordClass.description}`} keepPinyinWithMeaningTogether /></p>
+                        <p className="mt-1 leading-relaxed text-muted-foreground"><TonePinyinText text={wordClass.description} keepPinyinWithMeaningTogether /></p>
                       </article>
                     ))}
                   </div>
@@ -413,7 +413,7 @@ export function SwipeFlashcardSession({
                       <h4 className="text-xs font-semibold">
                         {wordClass.name} · <span className="font-hanzi">{wordClass.hanzi}</span> <span className="font-normal text-muted-foreground">(<TonePinyin text={wordClass.pinyin} className="whitespace-nowrap" />)</span>
                       </h4>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground"><TonePinyinText text={`${wordClass.phrase}: ${wordClass.description}`} keepPinyinWithMeaningTogether /></p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground"><TonePinyinText text={wordClass.description} keepPinyinWithMeaningTogether /></p>
                     </article>
                   ))}
                 </div>
