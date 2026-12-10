@@ -47,13 +47,13 @@ export const WORD_CLASS_LABELS: Record<string, string> = {
   particle: "Partikel · 助词 (zhùcí)",
   pron: "Pronomina · 代词 (dàicí)",
   num: "Numeralia · 数词 (shùcí)",
-  classifier: "Klasifikator · 量词 (liàngcí)",
   meas: "Kata Ukur · 量词 (liàngcí)",
   "num-meas": "Frasa Bilangan · 数量 (shùliàng)",
   prefix: "Prefiks · 前缀 (qiánzhuì)",
   suffix: "Sufiks · 后缀 (hòuzhuì)",
   prep: "Preposisi · 介词 (jiècí)",
   interj: "Interjeksi · 叹词 (tàncí)",
+  onom: "Onomatope · 拟声词 (nǐshēngcí)",
 }
 
 export function getWordClassLabels(wordClass?: string | null, includePinyin = true): string[] {
