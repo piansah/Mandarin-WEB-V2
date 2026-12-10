@@ -330,15 +330,16 @@ export async function fetchModuleDetail(slug: string): Promise<ModulDetail | nul
           .map((v, i) => {
             const source = vocabByHanzi.get(v.hanzi)
             return {
-              ...v,
-              pinyin: source?.pinyin ?? "",
-              translation: source?.arti ?? null,
+              hanzi: v.hanzi,  // Hanzi dari parts JSON
+              pinyin: source?.pinyin || v.pinyin || "",  // Kamus dulu, fallback parts
+              translation: source?.arti || v.translation || null,  // Kamus dulu, fallback parts
+              order_index: v.order_index,
               id: `${p.id}-vocab-${i}`,
             }
           })
         : []
 
-      // Extract kalimat from kalimat_parts JSON
+      // Extract kalimat from kalimat_parts JSON - use data directly from JSON
       const kalimatParts = p.kalimat_parts as { cards?: unknown } | null
       const kalimatCards = Array.isArray(kalimatParts?.cards)
         ? (kalimatParts.cards as Array<{ hanzi: string; pinyin: string; translation: string | null; order_index: number }>)
@@ -459,6 +460,7 @@ export type ModulQuizOption = {
   text: string
   pinyin?: string
   meaning?: string
+  arti?: string // Alias untuk meaning
 }
 
 export type ModulQuizType = "mcq" | "true_false" | "fill_blank" | "word_order" | "matching" | "speaking" | "audio" | "sentence_choice"
@@ -586,7 +588,7 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
   const vocabularyByHanzi = new Map<string, { pinyin: string; meaning: string }>()
   for (const card of vocabularyRes.data ?? []) {
     if (!vocabularyByHanzi.has(card.hanzi)) {
-      vocabularyByHanzi.set(card.hanzi, { pinyin: card.pinyin, meaning: card.arti })
+      vocabularyByHanzi.set(card.hanzi, { pinyin: card.pinyin, meaning: card.arti ?? "" })
     }
   }
 
@@ -609,12 +611,12 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
             : []
       const opts = optionList.flatMap((option) => {
         if (typeof option !== "object" || option === null || !("id" in option)) return []
-        const value = option as { id: unknown; text?: unknown; pinyin?: unknown }
+        const value = option as { id: unknown; text?: unknown; pinyin?: unknown; meaning?: unknown; arti?: unknown }
         const text = String(value.text ?? "")
         const vocabulary = vocabularyByHanzi.get(text.trim())
-        const pinyin = vocabulary?.pinyin
-          ?? (q.question_type !== "word_order" && value.pinyin ? String(value.pinyin) : undefined)
-        const meaning = q.question_type === "word_order" ? vocabulary?.meaning : undefined
+        // Hanzi dari options, pinyin dan meaning dari flashcard_cards dulu, fallback ke options
+        const pinyin = vocabulary?.pinyin ?? (value.pinyin ? String(value.pinyin) : undefined)
+        const meaning = vocabulary?.meaning ?? (value.meaning ? String(value.meaning) : value.arti ? String(value.arti) : undefined)
         return [{ id: String(value.id), text, ...(pinyin ? { pinyin } : {}), ...(meaning ? { meaning } : {}) }]
       })
       const rawOrder = optionObject?.correct_order
