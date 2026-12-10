@@ -252,17 +252,25 @@ function VocabularySearch() {
     }
   }
 
-  const radicalGroups = [
-    { label: "Populer", items: ["一", "丨", "丶", "丿", "乙", "亅", "二", "十", "八", "人", "口", "亻", "木", "心", "日", "水", "女", "手"] },
-    { label: "Manusia & tubuh", items: ["人", "亻", "儿", "大", "女", "子", "尸", "心", "小", "忄", "手", "扌", "又", "寸", "比", "毛", "民", "父", "母", "口", "牙", "目", "见", "皮", "而", "耳", "肉", "月", "臣", "自", "舌", "血", "立", "疒", "老", "身", "足", "面", "首", "页", "骨", "鼻", "门", "巴", "士"] },
-    { label: "Air, api & langit", items: ["水", "氵", "冫", "冰", "雨", "风", "日", "月", "夕", "川", "火", "灬", "气"] },
-    { label: "Tumbuhan & alam", items: ["木", "艹", "竹", "⺮", "禾", "米", "麦", "麻", "瓜", "豆", "生", "田", "土", "山", "石", "里"] },
-    { label: "Hewan", items: ["牛", "犬", "犭", "马", "羊", "鸟", "隹", "鱼", "虫", "豕", "鹿", "虎", "角", "鼠", "龙", "羽"] },
-    { label: "Gerakan & arah", items: ["辶", "走", "彳", "行", "止", "入", "夂", "攵", "支", "女", "廴", "之", "至"] },
-    { label: "Benda & bangunan", items: ["金", "钅", "玉", "王", "贝", "厂", "刀", "刂", "斤", "戈", "矛", "矢", "弓", "父", "户", "门", "宀", "广", "高", "口", "山", "瓦", "缶", "白", "片", "巾", "糸", "纟", "网", "皿", "舟", "车", "酉"] },
-    { label: "Bahasa, angka & garis", items: ["言", "讠", "音", "文", "日", "一", "二", "十", "八", "丶", "丨", "丿", "亅", "卜"] },
-    { label: "Abstrak & lainnya", items: ["力", "厶", "卜", "厂", "小", "心", "己", "巳", "幺", "曰", "彡", "支", "无", "尤", "夕", "玄", "文", "甘", "白", "示", "礻", "肉", "艮", "色", "西", "面", "采", "辛", "青", "非", "食", "香", "鬼", "黄", "黑", "齐", "乙", "七", "长"] },
-  ]
+  const radicalGroups = React.useMemo(() => {
+    const groups = [
+      { label: "Populer", items: ["一", "丨", "丶", "丿", "乙", "亅", "二", "十", "八", "人", "口", "亻", "木", "心", "日", "水", "女", "手"] },
+      { label: "Manusia & tubuh", items: ["人", "亻", "儿", "大", "女", "子", "尸", "心", "小", "忄", "手", "扌", "又", "寸", "比", "毛", "民", "父", "母", "口", "牙", "目", "见", "皮", "而", "耳", "肉", "月", "臣", "自", "舌", "血", "立", "疒", "老", "身", "足", "面", "首", "页", "骨", "鼻", "门", "巴", "士"] },
+      { label: "Air, api & langit", items: ["水", "氵", "冫", "冰", "雨", "风", "日", "月", "夕", "川", "火", "灬", "气"] },
+      { label: "Tumbuhan & alam", items: ["木", "艹", "竹", "⺮", "禾", "米", "麦", "麻", "瓜", "豆", "生", "田", "土", "山", "石", "里"] },
+      { label: "Hewan", items: ["牛", "犬", "犭", "马", "羊", "鸟", "隹", "鱼", "虫", "豕", "鹿", "虎", "角", "鼠", "龙", "羽"] },
+      { label: "Gerakan & arah", items: ["辶", "走", "彳", "行", "止", "入", "夂", "攵", "支", "女", "廴", "之", "至"] },
+      { label: "Benda & bangunan", items: ["金", "钅", "玉", "王", "贝", "厂", "刀", "刂", "斤", "戈", "矛", "矢", "弓", "父", "户", "门", "宀", "广", "高", "口", "山", "瓦", "缶", "白", "片", "巾", "糸", "纟", "网", "皿", "舟", "车", "酉"] },
+      { label: "Bahasa, angka & garis", items: ["言", "讠", "音", "文", "日", "一", "二", "十", "八", "丶", "丨", "丿", "亅", "卜"] },
+      { label: "Abstrak & lainnya", items: ["力", "厶", "卜", "厂", "小", "心", "己", "巳", "幺", "曰", "彡", "支", "无", "尤", "夕", "玄", "文", "甘", "白", "示", "礻", "肉", "艮", "色", "西", "面", "采", "辛", "青", "非", "食", "香", "鬼", "黄", "黑", "齐", "乙", "七", "长"] },
+    ]
+    // Fisher-Yates shuffle - keep Populer at index 0, shuffle the rest
+    for (let i = groups.length - 1; i > 1; i--) {
+      const j = Math.floor(Math.random() * (i - 1 + 1)) + 1
+      ;[groups[i], groups[j]] = [groups[j], groups[i]]
+    }
+    return groups
+  }, [])
   const currentRadicalGroup = radicalGroups.find(group => group.label === radicalGroup) ?? radicalGroups[0]
   const allDummyRadicals = [...new Set(radicalGroups.flatMap(group => group.items))]
   const filteredRadicals = allDummyRadicals.filter(item => {
@@ -299,7 +307,7 @@ function VocabularySearch() {
         <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Filter lanjutan</h2>{activeFilterCount > 0 && <button type="button" onClick={() => { setHskLevel(null); setRadical(""); setStrokeRange(""); setComponent(""); setRadicalQuery(""); setSearchFilter("all"); setSearchType("all") }} className="text-xs text-primary hover:underline">Reset</button>}</div>
         <label htmlFor="radical-search" className="mb-2 block text-sm font-medium">Radikal</label>
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input id="radical-search" value={radicalQuery} onChange={event => setRadicalQuery(event.target.value)} placeholder="Cari radikal karakter" className="h-10 rounded-xl pl-9" /></div>
-        <div className="mt-3 flex flex-wrap gap-2">{radicalGroups.map(group => <button type="button" key={group.label} onClick={() => { setRadicalGroup(group.label); setRadicalQuery("") }} className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${radicalGroup === group.label ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/40"}`}>{group.label}</button>)}</div>
+        <div className="mt-3 grid grid-cols-2 gap-2">{radicalGroups.map(group => <button type="button" key={group.label} onClick={() => { setRadicalGroup(group.label); setRadicalQuery("") }} className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${radicalGroup === group.label ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/40"}`}>{group.label}</button>)}</div>
         <div className="mt-3 grid grid-cols-6 gap-1.5">{filteredRadicals.slice(0, 48).map(item => <button type="button" key={item} title={`Pilih radikal ${item}`} aria-pressed={radical === item} onClick={() => { setRadicalValue(radical === item ? "" : item); setStrokeRange("") }} className={`aspect-square rounded-lg text-lg transition-colors ${radical === item ? "bg-primary text-primary-foreground" : "bg-muted/60 hover:bg-primary/10"}`}>{item}</button>)}</div>
         {filteredRadicals.length === 0 && <p className="mt-2 text-xs text-muted-foreground">Radikal tidak ditemukan pada kategori ini.</p>}
         {radical && selectedRadicalEntry && <div className="mt-3 rounded-xl border border-border/70 bg-background/70 p-3"><div className="flex items-center gap-2"><span className="font-hanzi text-3xl">{radical}</span><span className="text-sm font-semibold">{selectedRadicalPinyin}</span><span className="text-sm text-muted-foreground">{selectedRadicalEntry.definition ?? "Radikal"}</span></div>{selectedRadicalEntry.etymology_hint && <p className="mt-2 text-xs text-muted-foreground">{selectedRadicalEntry.etymology_hint}</p>}</div>}
