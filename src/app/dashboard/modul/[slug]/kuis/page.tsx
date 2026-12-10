@@ -621,8 +621,8 @@ export default function ModulKuisPage() {
 
         </section>
 
-        {!isChecked || feedbackDismissed ? <footer className={`flex items-center gap-3 border-t border-border/70 pt-4 ${currentIndex === 0 ? "justify-center md:justify-between" : "justify-between"}`}>
-          <button type="button" disabled={currentIndex === 0} onClick={handlePrevious} className={`h-11 rounded-xl px-4 text-sm text-muted-foreground transition-colors hover:text-foreground ${currentIndex === 0 ? "hidden md:inline-flex md:invisible" : ""}`}><ArrowLeft className="mr-1.5 inline h-4 w-4" />Sebelumnya</button>
+        {!isChecked || feedbackDismissed ? <footer className={`fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-border/70 bg-background/95 backdrop-blur px-3 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:left-[var(--sidebar-width)] md:px-6 md:pb-4 ${currentIndex === 0 ? "justify-center md:justify-between" : "justify-between"}`}>
+          <button type="button" disabled={currentIndex === 0} onClick={handlePrevious} className={`h-11 rounded-xl px-4 text-sm text-muted-foreground transition-colors hover:text-foreground ${currentIndex === 0 ? "hidden md:inline-flex md:invisible" : ""}`}>Sebelumnya</button>
           {isChecked ? (
             <button type="button" disabled={saving} onClick={handleNext} className={`h-11 min-w-32 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 ${currentIndex === 0 ? "w-full md:w-auto" : ""}`}>{saving ? "Menyimpan…" : currentIndex === questions.length - 1 ? "Lihat Hasil" : "Lanjut"}</button>
           ) : (
