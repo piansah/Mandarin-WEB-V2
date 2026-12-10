@@ -573,8 +573,9 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
     const object = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : null
     const list = Array.isArray(raw) ? raw : Array.isArray(object?.items) ? object.items : Array.isArray(object?.tokens) ? object.tokens : []
     return list.flatMap((item) => {
-      if (!item || typeof item !== "object" || !("text" in item)) return []
-      const text = (item as { text?: unknown }).text
+      if (!item || typeof item !== "object") return []
+      // Support both "text" and "hanzi" fields
+      const text = (item as { text?: unknown; hanzi?: unknown }).text ?? (item as { hanzi?: unknown }).hanzi
       return typeof text === "string" && /[\u3400-\u9fff]/u.test(text) ? [text.trim()] : []
     })
   })))
@@ -611,10 +612,10 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
             : []
       const opts = optionList.flatMap((option) => {
         if (typeof option !== "object" || option === null || !("id" in option)) return []
-        const value = option as { id: unknown; text?: unknown; pinyin?: unknown; meaning?: unknown; arti?: unknown }
-        const text = String(value.text ?? "")
+        const value = option as { id: unknown; text?: unknown; hanzi?: unknown; pinyin?: unknown; meaning?: unknown; arti?: unknown }
+        const text = String(value.text ?? value.hanzi ?? "")
         const vocabulary = vocabularyByHanzi.get(text.trim())
-        // Hanzi dari options, pinyin dan meaning dari flashcard_cards dulu, fallback ke options
+        // Hanzi dari options (text atau hanzi), pinyin dan meaning dari flashcard_cards dulu, fallback ke options
         const pinyin = vocabulary?.pinyin ?? (value.pinyin ? String(value.pinyin) : undefined)
         const meaning = vocabulary?.meaning ?? (value.meaning ? String(value.meaning) : value.arti ? String(value.arti) : undefined)
         return [{ id: String(value.id), text, ...(pinyin ? { pinyin } : {}), ...(meaning ? { meaning } : {}) }]
