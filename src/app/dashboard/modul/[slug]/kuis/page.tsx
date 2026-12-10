@@ -434,14 +434,14 @@ export default function ModulKuisPage() {
         {syncError ? <p className="relative z-10 max-w-sm text-center text-xs text-amber-500">Nilai hanya tersedia di perangkat ini: {syncError}</p> : null}
 
         <div className="relative z-10 flex flex-wrap justify-center gap-2">
-          <div className="flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 py-1.5 pl-2 pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold tabular-nums text-emerald-500">{correctCount}</span>
+          <div className="flex items-center gap-2 rounded-full border border-border/25 bg-muted/10 py-1.5 pl-2 pr-3">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted/15 text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+            <span className="text-sm font-semibold tabular-nums text-foreground">{correctCount}</span>
             <span className="text-xs text-muted-foreground">Benar</span>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 py-1.5 pl-2 pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-500"><XCircle className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold tabular-nums text-red-500">{resolvedWrongCount}</span>
+          <div className="flex items-center gap-2 rounded-full border border-border/25 bg-muted/10 py-1.5 pl-2 pr-3">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted/15 text-muted-foreground"><XCircle className="h-3.5 w-3.5" /></span>
+            <span className="text-sm font-semibold tabular-nums text-foreground">{resolvedWrongCount}</span>
             <span className="text-xs text-muted-foreground">Salah</span>
           </div>
         </div>
@@ -526,22 +526,25 @@ export default function ModulKuisPage() {
           </div>
 
           {needsChoice ? (
-            <div className="relative z-10 grid grid-cols-2 gap-3">
+            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
               {currentQuestion.options.map((option, optionIndex) => {
                 const selected = selectedOptionId === option.id
                 const correctOption = option.id === currentQuestion.correctOptionId
                 const stateClass = isChecked
-                  ? correctOption ? "border-emerald-500 bg-emerald-500/10 text-foreground" : selected ? "border-red-500 bg-red-500/10 text-foreground" : "border-border/50 opacity-55"
+                  ? correctOption ? "border-emerald-500 bg-emerald-500/10 text-foreground" : selected ? "border-border/50 bg-muted/30 text-foreground" : "border-border/50 opacity-55"
                   : selected ? "border-primary bg-primary/10 text-foreground" : "border-border/70 hover:border-primary/60 hover:bg-muted/40"
+                const optionLetter = String.fromCharCode(65 + optionIndex) // A, B, C, D...
                 return (
                   <button key={option.id} type="button" data-bottom-accent="off" disabled={isChecked} aria-pressed={selected} className={`relative z-10 flex min-h-16 items-center gap-3 rounded-2xl border p-4 text-left transition-colors disabled:cursor-default ${selected && !isChecked ? "quiz-choice-selected" : ""} ${stateClass}`} onClick={() => setSelectedOptionId(option.id)}>
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${selected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{optionIndex + 1}</span>
-                    {answersArePinyin
-                      ? <TonePinyin text={option.text} className="text-sm font-medium sm:text-base" />
-                      : <span className="text-sm font-medium sm:text-base">{option.text}</span>}
-                    {option.pinyin ? <TonePinyin text={option.pinyin} className="text-sm" /> : null}
+                    <span className={`absolute -top-3 -left-3 z-20 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold border-2 ${selected ? "bg-primary border-primary text-primary-foreground shadow-lg" : "bg-background border-border text-muted-foreground shadow-md"}`}>{optionLetter}</span>
+                    <div className="flex min-w-0 flex-1 flex-col pl-2">
+                      {answersArePinyin
+                        ? <TonePinyin text={option.text} className="text-sm font-medium sm:text-base truncate" />
+                        : <span className="text-sm font-medium sm:text-base truncate">{option.text}</span>}
+                      {option.pinyin ? <TonePinyin text={option.pinyin} className="text-xs truncate" /> : null}
+                    </div>
                     {isChecked && correctOption ? <CheckCircle2 className="ml-auto hidden h-5 w-5 shrink-0 text-emerald-500 md:block" /> : null}
-                    {isChecked && selected && !correctOption ? <XCircle className="ml-auto hidden h-5 w-5 shrink-0 text-red-500 md:block" /> : null}
+                    {isChecked && selected && !correctOption ? <XCircle className="ml-auto hidden h-5 w-5 shrink-0 text-muted-foreground md:block" /> : null}
                   </button>
                 )
               })}
@@ -598,7 +601,7 @@ export default function ModulKuisPage() {
                       } else {
                         chooseMatchRight(item.id)
                       }
-                    }} data-bottom-accent={isWrong || matchedRight || (columnIndex === 1 && matched) || selected ? "on" : "off"} className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-red-500 bg-red-500/10 text-red-400" : matchedRight || (columnIndex === 1 && matched) ? "border-emerald-500/60 bg-emerald-500/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>{item.text}</button>
+                    }} data-bottom-accent="off" className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-border/50 bg-muted/30 text-foreground" : matchedRight || (columnIndex === 1 && matched) ? "border-primary/60 bg-primary/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>{item.text}</button>
                   })}
                 </div>
               ))}
@@ -609,8 +612,8 @@ export default function ModulKuisPage() {
             <div className="relative z-10 flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-background/50 p-5 text-center">
               <p className="text-3xl font-bold tracking-wide text-foreground">{currentQuestion.speakingTarget ?? correctAnswerText}</p>
               <button type="button" disabled={isChecked || isRecording} onClick={startSpeakingAttempt} className="grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95 disabled:opacity-50"><Mic className="h-7 w-7" /></button>
-              {isRecording ? <button type="button" data-bottom-accent="off" onClick={() => recognitionRef.current?.stop()} className="text-sm font-medium text-red-500">Berhenti merekam</button> : null}
-              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong>{speechResult.transcript}</strong></p><p className={speechResult.accuracy >= (currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD) ? "font-semibold text-emerald-500" : "font-semibold text-red-500"}>Akurasi {speechResult.accuracy}% · target {currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD}%</p></div> : null}
+              {isRecording ? <button type="button" data-bottom-accent="off" onClick={() => recognitionRef.current?.stop()} className="text-sm font-medium text-muted-foreground">Berhenti merekam</button> : null}
+              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong>{speechResult.transcript}</strong></p><p className={speechResult.accuracy >= (currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD) ? "font-semibold text-primary" : "font-semibold text-muted-foreground"}>Akurasi {speechResult.accuracy}% · target {currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD}%</p></div> : null}
               {speechError ? <p className="text-sm text-red-500">{speechError}</p> : null}
               {speechResult && !isChecked ? <button type="button" data-bottom-accent="off" onClick={startSpeakingAttempt} className="text-sm text-primary hover:underline">Rekam ulang</button> : null}
             </div>
@@ -630,7 +633,7 @@ export default function ModulKuisPage() {
 
       {isChecked && !feedbackDismissed ? (
         <aside className="fixed inset-x-0 bottom-0 z-30 px-3 md:left-[var(--sidebar-width)] md:px-6" aria-live="polite">
-          <div className={`mx-auto flex w-full max-w-3xl animate-in slide-in-from-bottom-6 fade-in flex-col gap-3 rounded-t-3xl border-2 px-5 pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(0,0,0,0.22)] duration-300 md:rounded-3xl md:pb-4 ${isCorrect ? "border-emerald-500/40 bg-emerald-950 text-emerald-300" : "border-red-500/40 bg-red-950 text-red-200"}`}>
+          <div className={`mx-auto flex w-full max-w-3xl animate-in slide-in-from-bottom-6 fade-in flex-col gap-3 rounded-t-3xl border-2 px-5 pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(0,0,0,0.22)] duration-300 md:rounded-3xl md:pb-4 overflow-hidden ${isCorrect ? "border-emerald-500 bg-card text-foreground" : "border-red-500 bg-card text-foreground"}`}>
             <div className="flex items-center gap-2 font-semibold">
               {isCorrect ? <CheckCircle2 className="hidden h-5 w-5 shrink-0 md:block" /> : <XCircle className="hidden h-5 w-5 shrink-0 md:block" />}
               {isCorrect ? "Jawaban kamu benar!" : currentQuestion.questionType === "speaking" ? `Akurasi belum mencapai ${currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD}%.` : "Belum tepat. Pelajari jawaban yang benar:"}
@@ -675,7 +678,7 @@ export default function ModulKuisPage() {
               </p>
             ) : null}
 
-            <button type="button" disabled={saving} onClick={handleNext} className={`h-11 w-full rounded-xl font-bold transition-colors disabled:opacity-60 ${isCorrect ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400" : "bg-red-500 text-red-950 hover:bg-red-400"}`}>
+            <button type="button" disabled={saving} onClick={handleNext} className={`h-11 w-full rounded-xl font-bold transition-colors disabled:opacity-60 ${isCorrect ? "bg-emerald-500 text-emerald-950 hover:bg-emerald-400" : "bg-red-500 text-white hover:bg-red-400"}`}>
               {saving ? "Menyimpan…" : currentIndex === questions.length - 1 ? "Lihat Hasil" : "Lanjut"}
             </button>
           </div>
