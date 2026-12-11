@@ -17,6 +17,7 @@ import { fetchModuleQuiz, fetchSavedModuleQuizResult, saveQuizResult, type Modul
 import { speakMandarin } from "@/lib/tts"
 import { PRONUNCIATION_PASS_THRESHOLD, scorePronunciation } from "@/lib/pronunciation-scoring"
 import { shuffle } from "@/lib/array-utils"
+import { useSidebar } from "@/components/ui/sidebar"
 
 type SavedQuizState = {
   answers?: Record<string, string>
@@ -41,12 +42,14 @@ function parsedAnswer(value: string | undefined): unknown {
   try { return JSON.parse(value) as unknown } catch { return value }
 }
 
-function renderReadableQuestionText(text: string) {
-  return text.split(/([\p{Script=Han}]+)/gu).map((part, index) =>
-    /\p{Script=Han}/u.test(part)
-      ? <span key={index} className="font-hanzi" style={{ fontWeight: 400, letterSpacing: "normal" }}>{part}</span>
-      : <React.Fragment key={index}>{part}</React.Fragment>
-  )
+type Matching = NonNullable<ModulQuiz["questions"][number]["matching"]>
+
+// Bandingkan teks, bukan id, supaya item kembar boleh dipasangkan silang
+function isPairCorrect(matching: Matching, leftId: string, rightId: string | undefined): boolean {
+  const textOf = (id: string | undefined) => matching.right.find((item) => item.id === id)?.text
+  const expected = matching.correctPairs.find((pair) => pair.leftId === leftId)
+  const picked = textOf(rightId)
+  return Boolean(expected && picked !== undefined && textOf(expected.rightId) === picked)
 }
 
 function answerIsCorrect(question: ModulQuiz["questions"][number], answer: string | undefined): boolean {
@@ -59,8 +62,9 @@ function answerIsCorrect(question: ModulQuiz["questions"][number], answer: strin
     const submitted = parsedAnswer(answer)
     if (!submitted || typeof submitted !== "object" || Array.isArray(submitted) || !question.matching) return false
     const pairs = submitted as Record<string, string>
-    return question.matching.correctPairs.every((pair) => pairs[pair.leftId] === pair.rightId)
-      && Object.keys(pairs).length === question.matching.correctPairs.length
+    const matching = question.matching
+    return matching.correctPairs.every((pair) => isPairCorrect(matching, pair.leftId, pairs[pair.leftId]))
+      && Object.keys(pairs).length === matching.correctPairs.length
   }
   if (question.questionType === "speaking") {
     const result = parsedAnswer(answer)
@@ -99,6 +103,8 @@ function readQuizState(): Record<string, SavedQuizState> {
 export default function ModulKuisPage() {
   const params = useParams<{ slug: string }>()
   const router = useRouter()
+  const { pinned, isMobile } = useSidebar()
+  const sidebarOffset = pinned && !isMobile ? '280px' : '0px'
   const [quiz, setQuiz] = React.useState<ModulQuiz | null>(null)
   const [savedQuizResult, setSavedQuizResult] = React.useState<ModulQuizResult | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -114,7 +120,7 @@ export default function ModulKuisPage() {
   const [matchingWrongLeftIds, setMatchingWrongLeftIds] = React.useState<string[]>([])
   const [matchingWrongRightIds, setMatchingWrongRightIds] = React.useState<string[]>([])
   const matchingWrongTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [pendingMatchLeft, setPendingMatchLeft] = React.useState<string | null>(null)
+  const [pendingMatchId, setPendingMatchId] = React.useState<{ id: string; side: "left" | "right" } | null>(null)
   const [speechResult, setSpeechResult] = React.useState<{ transcript: string; accuracy: number } | null>(null)
   const [speechError, setSpeechError] = React.useState<string | null>(null)
   const [isRecording, setIsRecording] = React.useState(false)
@@ -214,7 +220,7 @@ export default function ModulKuisPage() {
     setSpeechResult(currentQuestion.questionType === "speaking" && savedAnswer && typeof savedAnswer === "object" && !Array.isArray(savedAnswer) && "transcript" in savedAnswer && "accuracy" in savedAnswer
       ? { transcript: String(savedAnswer.transcript), accuracy: Number(savedAnswer.accuracy) }
       : null)
-    setPendingMatchLeft(null)
+    setPendingMatchId(null)
     setSpeechError(null)
   }, [currentQuestion?.id, answers])
 
@@ -248,7 +254,8 @@ export default function ModulKuisPage() {
       answerValue = JSON.stringify(wordAnswer)
     } else if (currentQuestion.questionType === "matching") {
       if (!currentQuestion.matching?.left.length || currentQuestion.matching.correctPairs.length !== currentQuestion.matching.left.length || Object.keys(matchingAnswer).length !== currentQuestion.matching.left.length) return
-      const wrongPairs = currentQuestion.matching.correctPairs.filter((pair) => matchingAnswer[pair.leftId] !== pair.rightId)
+      const matching = currentQuestion.matching
+      const wrongPairs = matching.correctPairs.filter((pair) => !isPairCorrect(matching, pair.leftId, matchingAnswer[pair.leftId]))
       if (wrongPairs.length) {
         setMatchingWrongLeftIds(wrongPairs.map((pair) => pair.leftId))
         setMatchingWrongRightIds(wrongPairs.map((pair) => matchingAnswer[pair.leftId]).filter(Boolean))
@@ -318,29 +325,37 @@ export default function ModulKuisPage() {
     recognition.start()
   }
 
-  function chooseMatchRight(rightId: string) {
-    if (!pendingMatchLeft) return
-    const correctPair = currentQuestion?.matching?.correctPairs.find((pair) => pair.leftId === pendingMatchLeft)
-    if (correctPair?.rightId !== rightId) {
-      playAnswerFeedback(false)
-      setMatchingWrongLeftIds([pendingMatchLeft])
-      setMatchingWrongRightIds([rightId])
-      if (matchingWrongTimeoutRef.current) clearTimeout(matchingWrongTimeoutRef.current)
-      matchingWrongTimeoutRef.current = setTimeout(() => {
-        setMatchingWrongLeftIds([])
-        setMatchingWrongRightIds([])
-        matchingWrongTimeoutRef.current = null
-      }, 1000)
-      return
-    }
-
-    playAnswerFeedback(true, "match")
+  function clearWrongMatch() {
     if (matchingWrongTimeoutRef.current) clearTimeout(matchingWrongTimeoutRef.current)
     matchingWrongTimeoutRef.current = null
     setMatchingWrongLeftIds([])
     setMatchingWrongRightIds([])
-    setMatchingAnswer((current) => ({ ...current, [pendingMatchLeft]: rightId }))
-    setPendingMatchLeft(null)
+  }
+
+  function chooseMatch(id: string, side: "left" | "right") {
+    const matching = currentQuestion?.matching
+    if (!matching) return
+    clearWrongMatch()
+
+    // Pilihan pertama boleh dari kiri atau kanan; sisi yang sama = ganti/batal
+    if (!pendingMatchId || pendingMatchId.side === side) {
+      setPendingMatchId(pendingMatchId?.id === id ? null : { id, side })
+      return
+    }
+
+    const leftId = side === "left" ? id : pendingMatchId.id
+    const rightId = side === "right" ? id : pendingMatchId.id
+    setPendingMatchId(null) // benar atau salah, pilihan langsung dikosongkan
+
+    if (!isPairCorrect(matching, leftId, rightId)) {
+      setMatchingWrongLeftIds([leftId])
+      setMatchingWrongRightIds([rightId])
+      matchingWrongTimeoutRef.current = setTimeout(clearWrongMatch, 600)
+      return
+    }
+
+    playAnswerFeedback(true, "match")
+    setMatchingAnswer((current) => ({ ...current, [leftId]: rightId }))
   }
 
   async function handleNext() {
@@ -400,6 +415,7 @@ export default function ModulKuisPage() {
     setError(null)
     setWordAnswer([])
     setMatchingAnswer({})
+    setPendingMatchId(null)
     setSpeechResult(null)
     saveState({}, 0)
   }
@@ -497,7 +513,7 @@ export default function ModulKuisPage() {
   const promptParts = currentQuestion.questionText.split(/(__+|_{2,})/g)
 
   return (
-    <div className="flex min-h-[calc(100dvh-5rem)] min-w-0 flex-1 flex-col">
+    <div className="relative flex h-[calc(100dvh-5rem)] min-w-0 flex-1 flex-col">
       <PracticeHeader
         title={quiz.title}
         subtitle={`${questions.length} soal · Kuis Modul`}
@@ -506,23 +522,26 @@ export default function ModulKuisPage() {
         showStats={false}
       />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-8">
-        <section className="relative isolate flex flex-1 flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-border/70 bg-card p-5 pt-14 sm:p-8 sm:pt-16">
+      <main className="flex w-full flex-1 flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-8 pb-32">
+          <section className="relative isolate flex flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-border/70 bg-card p-5 pt-14 sm:p-8 sm:pt-16 max-w-5xl mx-auto w-full min-h-0">
           <span aria-hidden="true" className="pointer-events-none absolute -bottom-12 -right-4 z-0 select-none font-hanzi text-[11rem] font-black leading-none text-primary/[0.045] sm:-bottom-16 sm:right-2 sm:text-[14rem]">{questionHanziMark}</span>
           <span className="absolute right-5 top-5 z-10 rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-semibold tabular-nums text-muted-foreground sm:right-8 sm:top-8">{String(currentIndex + 1).padStart(2, "0")} / {String(questions.length).padStart(2, "0")}</span>
           <div className="relative z-10">
             <div className="mb-3 pr-20">
               <span className="rounded-full bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">{typeLabel}</span>
             </div>
-            {currentQuestion.questionType !== "matching" && currentQuestion.questionType !== "speaking" ? (
-              <h2 className="relative z-10 text-xl font-semibold leading-relaxed sm:text-2xl">
-                {currentQuestion.questionType === "fill_blank"
-                  ? promptParts.map((part, index) => /^_{2,}$/.test(part) ? <span key={index} className="mx-1 inline-block w-8 min-w-0 border-b-2 border-primary align-baseline" aria-label="Bagian kosong" /> : <React.Fragment key={index}>{renderReadableQuestionText(part)}</React.Fragment>)
-                  : pinyinPromptParts
-                    ? <>{renderReadableQuestionText(pinyinPromptParts[1])}<TonePinyin text={pinyinPromptParts[2]} className="font-semibold" /></>
-                    : renderReadableQuestionText(currentQuestion.questionText)}
-              </h2>
-            ) : null}
+            <h2 className="relative z-10 text-xl font-semibold leading-relaxed text-foreground sm:text-2xl">
+              {currentQuestion.questionType === "matching"
+                ? currentQuestion.questionText || "Cocokkan pasangan yang benar"
+                : currentQuestion.questionType === "fill_blank"
+                  ? promptParts.map((part, index) => /^_{2,}$/.test(part) ? <span key={index} className="mx-1 inline-block w-8 min-w-0 border-b-2 border-primary align-baseline" aria-label="Bagian kosong" /> : <React.Fragment key={index}><TonePinyin text={part} /></React.Fragment>)
+                  : currentQuestion.questionType === "speaking"
+                    ? null
+                    : pinyinPromptParts
+                      ? <><TonePinyin text={pinyinPromptParts[1]} /><TonePinyin text={pinyinPromptParts[2]} className="font-semibold" /></>
+                      : <TonePinyin text={currentQuestion.questionText} />}
+            </h2>
           </div>
 
           {needsChoice ? (
@@ -558,7 +577,7 @@ export default function ModulKuisPage() {
                   const token = currentQuestion.options.find((option) => option.id === tokenId)
                   return (
                     <button key={`${tokenId}-${index}`} type="button" disabled={isChecked} onClick={() => setWordAnswer((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="quiz-choice-selected relative z-10 flex flex-col items-center gap-1 rounded-xl border border-primary/50 bg-primary/10 px-3 py-2 text-base font-medium">
-                      <span>{token?.text ?? tokenId}</span>
+                      {answersArePinyin ? <TonePinyin text={token?.text ?? tokenId} /> : <span>{token?.text ?? tokenId}</span>}
                       {!answersArePinyin && token?.pinyin ? <TonePinyin text={token.pinyin} className="text-xs" /> : null}
                     </button>
                   )
@@ -569,7 +588,7 @@ export default function ModulKuisPage() {
                   const used = wordAnswer.includes(token.id)
                   return (
                     <button key={token.id} type="button" disabled={isChecked || used} onClick={() => { setWordAnswer((current) => [...current, token.id]); if (!answersArePinyin) speakMandarin(token.text) }} className="flex flex-col items-center gap-1 rounded-xl border border-border/70 bg-card px-4 py-3 text-lg font-medium transition-colors hover:border-primary/60 disabled:opacity-35">
-                      <span>{token.text}</span>
+                      {answersArePinyin ? <TonePinyin text={token.text} /> : <span>{token.text}</span>}
                       {!answersArePinyin && token.pinyin ? <TonePinyin text={token.pinyin} className="text-xs" /> : null}
                     </button>
                   )
@@ -579,60 +598,85 @@ export default function ModulKuisPage() {
           ) : null}
 
           {currentQuestion.questionType === "matching" && currentQuestion.matching ? (
-            <div className="relative z-10 grid grid-cols-2 items-stretch gap-3 sm:gap-5">
-              {[currentQuestion.matching.left, shuffledMatchingRight].map((items, columnIndex) => (
-                <div key={columnIndex} className="grid auto-rows-fr gap-2">
-                  {items.map((item) => {
-                    const matched = columnIndex === 0
-                      ? matchingAnswer[item.id] !== undefined
-                      : Object.values(matchingAnswer).includes(item.id)
-                    const selected = columnIndex === 0 ? pendingMatchLeft === item.id : matched
-                    const matchedRight = columnIndex === 0 ? matchingAnswer[item.id] : undefined
-                    const isWrong = columnIndex === 0
-                      ? matchingWrongLeftIds.includes(item.id)
-                      : matchingWrongRightIds.includes(item.id)
-                    return <button key={item.id} type="button" disabled={isChecked || matched} onClick={() => {
-                      if (columnIndex === 0) {
-                        if (matchingWrongTimeoutRef.current) clearTimeout(matchingWrongTimeoutRef.current)
-                        matchingWrongTimeoutRef.current = null
-                        setMatchingWrongLeftIds([])
-                        setMatchingWrongRightIds([])
-                        setPendingMatchLeft(item.id)
-                      } else {
-                        chooseMatchRight(item.id)
-                      }
-                    }} data-bottom-accent="off" className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-border/50 bg-muted/30 text-foreground" : matchedRight || (columnIndex === 1 && matched) ? "border-primary/60 bg-primary/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>{item.text}</button>
-                  })}
-                </div>
-              ))}
+            <div className="relative z-10 flex flex-col gap-5">
+              <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5">
+                {[currentQuestion.matching.left, shuffledMatchingRight].map((items, columnIndex) => (
+                  <div key={columnIndex} className="grid auto-rows-fr gap-2">
+                    {items.map((item) => {
+                      const matched = columnIndex === 0
+                        ? matchingAnswer[item.id] !== undefined
+                        : Object.values(matchingAnswer).includes(item.id)
+                      const selected = pendingMatchId?.id === item.id
+                      const matchedRight = columnIndex === 0 ? matchingAnswer[item.id] : undefined
+                      const isWrong = columnIndex === 0
+                        ? matchingWrongLeftIds.includes(item.id)
+                        : matchingWrongRightIds.includes(item.id)
+                      return <button key={item.id} type="button" disabled={isChecked || matched} onClick={(event) => {
+                        event.currentTarget.blur()
+                        chooseMatch(item.id, columnIndex === 0 ? "left" : "right")
+                      }} data-bottom-accent="off" className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-red-500 bg-red-500/10 text-foreground" : matchedRight || (columnIndex === 1 && matched) ? "border-primary/60 bg-primary/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>{item.pinyin ? <TonePinyin text={item.pinyin} /> : <span>{item.text}</span>}</button>
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
 
           {currentQuestion.questionType === "speaking" ? (
             <div className="relative z-10 flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-background/50 p-5 text-center">
-              <p className="text-3xl font-bold tracking-wide text-foreground">{currentQuestion.speakingTarget ?? correctAnswerText}</p>
+              <p className="text-3xl font-bold tracking-wide text-foreground"><TonePinyin text={currentQuestion.speakingTarget ?? correctAnswerText} /></p>
               <button type="button" disabled={isChecked || isRecording} onClick={startSpeakingAttempt} className="grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95 disabled:opacity-50"><Mic className="h-7 w-7" /></button>
               {isRecording ? <button type="button" data-bottom-accent="off" onClick={() => recognitionRef.current?.stop()} className="text-sm font-medium text-muted-foreground">Berhenti merekam</button> : null}
-              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong>{speechResult.transcript}</strong></p><p className={speechResult.accuracy >= (currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD) ? "font-semibold text-primary" : "font-semibold text-muted-foreground"}>Akurasi {speechResult.accuracy}% · target {currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD}%</p></div> : null}
+              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong><TonePinyin text={speechResult.transcript} /></strong></p><p className={speechResult.accuracy >= (currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD) ? "font-semibold text-primary" : "font-semibold text-muted-foreground"}>Akurasi {speechResult.accuracy}% · target {currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD}%</p></div> : null}
               {speechError ? <p className="text-sm text-red-500">{speechError}</p> : null}
               {speechResult && !isChecked ? <button type="button" data-bottom-accent="off" onClick={startSpeakingAttempt} className="text-sm text-primary hover:underline">Rekam ulang</button> : null}
             </div>
           ) : null}
 
         </section>
-
-        {!isChecked || feedbackDismissed ? <footer className={`fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-border/70 bg-background/95 backdrop-blur px-3 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:left-[var(--sidebar-width)] md:px-6 md:pb-4 ${currentIndex === 0 ? "justify-center md:justify-between" : "justify-between"}`}>
-          <button type="button" disabled={currentIndex === 0} onClick={handlePrevious} className={`h-11 rounded-xl px-4 text-sm text-muted-foreground transition-colors hover:text-foreground ${currentIndex === 0 ? "hidden md:inline-flex md:invisible" : ""}`}>Sebelumnya</button>
-          {isChecked ? (
-            <button type="button" disabled={saving} onClick={handleNext} className={`h-11 min-w-32 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 ${currentIndex === 0 ? "w-full md:w-auto" : ""}`}>{saving ? "Menyimpan…" : currentIndex === questions.length - 1 ? "Lihat Hasil" : "Lanjut"}</button>
-          ) : (
-            <button type="button" disabled={!canCheckAnswer || isRecording} onClick={handleCheckAnswer} className="h-11 min-w-32 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">Periksa</button>
-          )}
-        </footer> : null}
+        </div>
       </main>
 
+      {!isChecked || feedbackDismissed ? (
+        <div
+          className="fixed bottom-0 right-0 z-30 border-t border-border/40 bg-background/95 backdrop-blur-md transition-[left] duration-200 ease-linear"
+          style={{ left: sidebarOffset }}
+        >
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-4 md:px-8 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              disabled={currentIndex === 0}
+              onClick={handlePrevious}
+              className={`h-11 rounded-xl px-4 text-sm text-muted-foreground transition-colors hover:text-foreground ${currentIndex === 0 ? "invisible" : ""}`}
+            >
+              Sebelumnya
+            </button>
+
+            {isChecked ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleNext}
+                className="h-11 min-w-32 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+              >
+                {saving ? "Menyimpan…" : currentIndex === questions.length - 1 ? "Lihat Hasil" : "Lanjut"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!canCheckAnswer || isRecording}
+                onClick={handleCheckAnswer}
+                className="h-11 min-w-32 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Periksa
+              </button>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       {isChecked && !feedbackDismissed ? (
-        <aside className="fixed inset-x-0 bottom-0 z-30 px-3 md:left-[var(--sidebar-width)] md:px-6" aria-live="polite">
+        <aside className="absolute inset-x-0 bottom-0 z-30 px-3 md:px-6" aria-live="polite">
           <div className={`mx-auto flex w-full max-w-3xl animate-in slide-in-from-bottom-6 fade-in flex-col gap-3 rounded-t-3xl border-2 px-5 pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(0,0,0,0.22)] duration-300 md:rounded-3xl md:pb-4 overflow-hidden ${isCorrect ? "border-emerald-500 bg-card text-foreground" : "border-red-500 bg-card text-foreground"}`}>
             <div className="flex items-center gap-2 font-semibold">
               {isCorrect ? <CheckCircle2 className="hidden h-5 w-5 shrink-0 md:block" /> : <XCircle className="hidden h-5 w-5 shrink-0 md:block" />}
@@ -671,10 +715,13 @@ export default function ModulKuisPage() {
             ) : !isCorrect ? (
               <p className="text-sm text-white/80">
                 {currentQuestion.questionType === "word_order"
-                  ? `Urutan benar: ${(currentQuestion.correctOrder ?? []).map((id) => currentQuestion.options.find((option) => option.id === id)?.text ?? id).join(" ")}`
+                  ? <span>Urutan benar: {(currentQuestion.correctOrder ?? []).map((id, idx) => {
+                    const option = currentQuestion.options.find((option) => option.id === id)
+                    return <span key={id}>{idx > 0 && " "}<TonePinyin text={option?.text ?? id} /></span>
+                  })}</span>
                   : currentQuestion.questionType === "matching"
                     ? "Masih ada pasangan yang tertukar."
-                    : `Jawaban benar: ${correctAnswerText}`}
+                    : <span>Jawaban benar: <TonePinyin text={correctAnswerText} /></span>}
               </p>
             ) : null}
 
