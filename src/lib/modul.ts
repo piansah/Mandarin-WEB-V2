@@ -465,7 +465,7 @@ export type ModulQuizOption = {
 
 export type ModulQuizType = "mcq" | "true_false" | "fill_blank" | "word_order" | "matching" | "speaking" | "audio" | "sentence_choice"
 
-export type ModulQuizPairItem = { id: string; text: string }
+export type ModulQuizPairItem = { id: string; text: string; pinyin?: string }
 export type ModulQuizFeedback = {
   hanzi?: string | string[]
   pinyin?: string | string[]
@@ -475,6 +475,10 @@ export type ModulQuizMatching = {
   left: ModulQuizPairItem[]
   right: ModulQuizPairItem[]
   correctPairs: { leftId: string; rightId: string }[]
+}
+export type ModulQuizSimpleMatching = {
+  items: Array<{ hanzi: string; pinyin: string; arti: string }>
+  match_type: "hanzi_pinyin" | "hanzi_arti"
 }
 
 export type ModulQuizQuestion = {
@@ -627,6 +631,22 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
       const minimumAccuracy = Number.isFinite(minimumAccuracyValue) && minimumAccuracyValue > 0
         ? minimumAccuracyValue
         : undefined
+
+      // Parse matching - support both old format (left/right/correct_pairs) and new simple format (items/match_type)
+      const rawMatching: { left: unknown[]; right: unknown[]; correct_pairs?: unknown } | null = optionObject && Array.isArray(optionObject.left) && Array.isArray(optionObject.right)
+        ? { left: optionObject.left, right: optionObject.right, correct_pairs: optionObject.correct_pairs }
+        : optionObject && Array.isArray(optionObject.left) && Array.isArray(optionObject.right)
+          ? { left: optionObject.left, right: optionObject.right, correct_pairs: optionObject.correctPairs }
+          : null
+
+      // Convert new simple format to old format
+      const simpleMatching: ModulQuizSimpleMatching | null = optionObject && Array.isArray(optionObject.items) && typeof optionObject.match_type === "string"
+        ? {
+            items: optionObject.items as Array<{ hanzi: string; pinyin: string; arti: string }>,
+            match_type: optionObject.match_type as "hanzi_pinyin" | "hanzi_arti",
+          }
+        : null
+
       const rawFeedback = q.feedback && typeof q.feedback === "object" && !Array.isArray(q.feedback)
         ? q.feedback as Record<string, unknown>
         : null
@@ -639,22 +659,27 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
         ...(readFeedbackValue(rawFeedback.hanzi) !== undefined ? { hanzi: readFeedbackValue(rawFeedback.hanzi) } : {}),
         ...(readFeedbackValue(rawFeedback.pinyin) !== undefined ? { pinyin: readFeedbackValue(rawFeedback.pinyin) } : {}),
         ...(readFeedbackValue(rawFeedback.arti) !== undefined ? { arti: readFeedbackValue(rawFeedback.arti) } : {}),
+      } : simpleMatching ? {
+        hanzi: simpleMatching.items.map((i) => i.hanzi),
+        pinyin: simpleMatching.items.map((i) => i.pinyin),
+        arti: simpleMatching.items.map((i) => i.arti),
       } : undefined
-      const rawMatching: { left: unknown[]; right: unknown[]; correct_pairs?: unknown } | null = optionObject && Array.isArray(optionObject.left) && Array.isArray(optionObject.right)
-        ? { left: optionObject.left, right: optionObject.right, correct_pairs: optionObject.correct_pairs }
-        : optionObject && Array.isArray(optionObject.left) && Array.isArray(optionObject.right)
-          ? { left: optionObject.left, right: optionObject.right, correct_pairs: optionObject.correctPairs }
-          : null
+
       const matching = rawMatching ? {
         left: rawMatching.left.flatMap((item) => {
           if (typeof item !== "object" || item === null || !("id" in item)) return []
           const value = item as { id?: unknown; text?: unknown }
-          return [{ id: String(value.id), text: String(value.text ?? "") }]
+          const text = String(value.text ?? "")
+          const vocabulary = vocabularyByHanzi.get(text.trim())
+          return [{ id: String(value.id), text, ...(vocabulary?.pinyin ? { pinyin: vocabulary.pinyin } : {}) }]
         }),
         right: rawMatching.right.flatMap((item) => {
           if (typeof item !== "object" || item === null || !("id" in item)) return []
           const value = item as { id?: unknown; text?: unknown }
-          return [{ id: String(value.id), text: String(value.text ?? "") }]
+          const text = String(value.text ?? "")
+          // Check if right text is pinyin (has tone marks) - if so, use it as pinyin
+          const hasToneMarks = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/u.test(text)
+          return [{ id: String(value.id), text, ...(hasToneMarks ? { pinyin: text } : {}) }]
         }),
         correctPairs: Array.isArray(rawMatching.correct_pairs) ? rawMatching.correct_pairs.flatMap((pair) => {
           if (typeof pair !== "object" || pair === null) return []
@@ -664,7 +689,24 @@ export async function fetchModuleQuiz(slug: string): Promise<ModulQuiz | null> {
           if (leftId === undefined || rightId === undefined) return []
           return [{ leftId: String(leftId), rightId: String(rightId) }]
         }) : [],
-      } : undefined
+      } : simpleMatching ? (() => {
+        const left: ModulQuizPairItem[] = []
+        const right: ModulQuizPairItem[] = []
+        const correctPairs: { leftId: string; rightId: string }[] = []
+        simpleMatching.items.forEach((item, index) => {
+          const leftId = `left-${index}`
+          const rightId = `right-${index}`
+          if (simpleMatching.match_type === "hanzi_pinyin") {
+            left.push({ id: leftId, text: item.hanzi })
+            right.push({ id: rightId, text: item.pinyin, pinyin: item.pinyin })
+          } else {
+            left.push({ id: leftId, text: item.hanzi })
+            right.push({ id: rightId, text: item.arti })
+          }
+          correctPairs.push({ leftId, rightId })
+        })
+        return { left, right, correctPairs }
+      })() : undefined
       return {
         id: q.id,
         questionText: q.question_text,
