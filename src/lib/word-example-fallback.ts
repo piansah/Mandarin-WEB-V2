@@ -22,9 +22,9 @@ export function getWordExampleKey(hanzi: string, badge?: string | null): string 
  * sentences from other sources/levels so a card is not left empty when the
  * detail page has examples. Calls without an HSK badge use all sources.
  *
- * Every candidate, including explicitly linked ones, must contain the target as
- * a whole pinyin-aligned word (事 must not match 没事). Linked candidates only
- * skip the meaning match.
+ * Explicitly linked candidates skip all checks (admin already verified the match).
+ * Non-linked candidates must contain the target as a whole pinyin-aligned word
+ * (事 must not match 没事), and for multi-level hanzi also pass meaning match.
  */
 export async function fetchWordExamplesForWords(
   supa: BrowserSupabaseClient,
@@ -146,8 +146,9 @@ export async function fetchWordExamplesForWords(
         : []
 
       // Priority order: same level -> explicitly linked -> any other source.
-      // Every tier still has to pass the whole-word check (and the meaning
-      // match for multi-level hanzi), so 事 never matches 没事.1
+      // Explicitly linked examples skip all checks. Other tiers must pass
+      // the whole-word check (and meaning match for multi-level hanzi),
+      // so 事 never matches 没事.
       const candidates = [
         ...levelMatchedItems.map(row => ({ ...row, linkedToWord: false })),
         ...(linkedExamples.data ?? [])
@@ -170,12 +171,12 @@ export async function fetchWordExamplesForWords(
         seen.add(key)
         if (!candidate.hanzi) return false
 
-        // Whole-word check applies to every candidate, linked or not:
+        // Linked examples were attached explicitly by admin, so skip all checks.
+        if (candidate.linkedToWord) return true
+
+        // Whole-word check applies to non-linked candidates:
         // a 1-syllable target like 事 must not match 没事 (méishì).
         if (!isExactMatch(candidate, target)) return false
-
-        // Linked examples were attached explicitly, so skip the meaning match.
-        if (candidate.linkedToWord) return true
 
         // Apply meaning match filter for multi-level hanzi
         if (useMeaningMatch) {
