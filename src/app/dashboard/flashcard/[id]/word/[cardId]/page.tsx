@@ -124,15 +124,15 @@ export default function WordDetailPage() {
       // karena user sudah memilih kata yang benar
       if (example.source === "word_examples" && example.added_by && example.isOwn) return true
 
-      // Wajib untuk SEMUA contoh, termasuk yang ditautkan manual: kata harus
-      // muncul sebagai kata utuh hasil penyelarasan pinyin. Kata 1 suku kata
-      // seperti 事 tidak boleh cocok dengan 没事 (méishì), karena segmennya
-      // adalah 没事, bukan 事.
-      if (!sentenceContainsExactWord(example.hanzi, card.hanzi, card.pinyin, example.pinyin)) return false
-
-      // Contoh yang ditautkan manual tidak perlu meaning match: admin sudah
-      // menautkannya secara eksplisit, dan whole-word di atas sudah lolos.
+      // Contoh yang ditautkan manual oleh admin otomatis lolos filter
+      // karena admin sudah memilih kata yang benar secara eksplisit
       if (example.linkedToWord) return true
+
+      // Untuk contoh hasil pencarian substring (bukan yang ditautkan manual),
+      // cek apakah kata muncul sebagai kata utuh hasil penyelarasan pinyin.
+      // Kata 1 suku kata seperti 事 tidak boleh cocok dengan 没事 (méishì),
+      // karena segmennya adalah 没事, bukan 事.
+      if (!sentenceContainsExactWord(example.hanzi, card.hanzi, card.pinyin, example.pinyin)) return false
 
       // Meaning match hanya untuk hanzi yang muncul di beberapa level HSK
       // dan hanya untuk kandidat hasil pencarian substring.
