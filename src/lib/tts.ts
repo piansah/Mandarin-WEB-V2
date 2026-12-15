@@ -23,6 +23,8 @@ const edgeNeuralVoices: TtsVoice[] = [
   { id: "zh-CN-XiaoyiNeural", name: "Xiaoyi (Cewek)", gender: "female", provider: "edge" },
   { id: "zh-CN-YunjianNeural", name: "Yunjian (Cowok)", gender: "male", provider: "edge" },
   { id: "zh-CN-XiaoxuanNeural", name: "Xiaoxuan (Cewek)", gender: "female", provider: "edge" },
+  { id: "zh-CN-liaoning-XiaobeiNeural", name: "Xiaobei (Cewek · Liaoning)", gender: "female", provider: "edge" },
+  { id: "zh-CN-shaanxi-XiaoniNeural", name: "Xiaoni (Cewek · Shaanxi)", gender: "female", provider: "edge" },
 ]
 
 function getBrowserVoices(): TtsVoice[] {
