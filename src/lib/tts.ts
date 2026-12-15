@@ -538,7 +538,7 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   // rapid taps from opening several Edge WebSockets; only the newest tap is
   // sent to Edge.
   stopActiveEdgePlayback()
-  await new Promise(resolve => setTimeout(resolve, 55))
+  await new Promise(resolve => setTimeout(resolve, 22))
   if (tapSpeakId !== pendingTapSpeakId) return
   const speed = selectTapSpeed(text)
 
