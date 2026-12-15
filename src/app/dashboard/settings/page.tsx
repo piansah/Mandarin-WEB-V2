@@ -353,7 +353,7 @@ export default function SettingsPage() {
               <div className="flex items-center gap-3">
                 <Shuffle className="h-5 w-5 text-primary" />
                 <div className="text-sm text-muted-foreground">
-                  Suara akan bergantian di antara suara Edge Neural. Suara Google dan suara bawaan browser tidak digunakan.
+                  Suara akan bergantian di antara enam suara Mandarin standar Edge Neural.
                 </div>
               </div>
             </div>
