@@ -17,14 +17,14 @@ export type TtsVoice = {
 }
 
 const edgeNeuralVoices: TtsVoice[] = [
-  { id: "zh-CN-XiaoxiaoNeural", name: "Xiaoxiao (Cewek)", gender: "female", provider: "edge" },
-  { id: "zh-CN-YunxiNeural", name: "Yunxi (Cowok)", gender: "male", provider: "edge" },
-  { id: "zh-CN-YunyangNeural", name: "Yunyang (Cowok)", gender: "male", provider: "edge" },
-  { id: "zh-CN-XiaoyiNeural", name: "Xiaoyi (Cewek)", gender: "female", provider: "edge" },
-  { id: "zh-CN-YunjianNeural", name: "Yunjian (Cowok)", gender: "male", provider: "edge" },
-  { id: "zh-CN-XiaoxuanNeural", name: "Xiaoxuan (Cewek)", gender: "female", provider: "edge" },
-  { id: "zh-CN-liaoning-XiaobeiNeural", name: "Xiaobei (Cewek · Liaoning)", gender: "female", provider: "edge" },
-  { id: "zh-CN-shaanxi-XiaoniNeural", name: "Xiaoni (Cewek · Shaanxi)", gender: "female", provider: "edge" },
+  { id: "zh-CN-XiaoxiaoNeural", name: "Xiaoxiao", gender: "female", provider: "edge" },
+  { id: "zh-CN-YunxiNeural", name: "Yunxi", gender: "male", provider: "edge" },
+  { id: "zh-CN-YunyangNeural", name: "Yunyang", gender: "male", provider: "edge" },
+  { id: "zh-CN-XiaoyiNeural", name: "Xiaoyi", gender: "female", provider: "edge" },
+  { id: "zh-CN-YunjianNeural", name: "Yunjian", gender: "male", provider: "edge" },
+  { id: "zh-CN-XiaoxuanNeural", name: "Xiaoxuan", gender: "female", provider: "edge" },
+  { id: "zh-CN-liaoning-XiaobeiNeural", name: "Xiaobei", gender: "female", provider: "edge" },
+  { id: "zh-CN-shaanxi-XiaoniNeural", name: "Xiaoni", gender: "female", provider: "edge" },
 ]
 const standardEdgeNeuralVoices = edgeNeuralVoices.filter(voice =>
   voice.id !== "zh-CN-liaoning-XiaobeiNeural" && voice.id !== "zh-CN-shaanxi-XiaoniNeural",
