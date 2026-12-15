@@ -15,7 +15,7 @@ import { TonePinyin } from "@/components/tone-pinyin"
 import { playErrorSound, playQuizCorrectSound, playSuccessSound } from "@/lib/audio-fx"
 import { fetchModuleQuiz, fetchSavedModuleQuizResult, saveQuizResult, type ModulQuiz, type ModulQuizResult } from "@/lib/modul"
 import { speakMandarin } from "@/lib/tts"
-import { PRONUNCIATION_PASS_THRESHOLD, scorePronunciation } from "@/lib/pronunciation-scoring"
+import { scorePronunciation } from "@/lib/pronunciation-scoring"
 import { shuffle } from "@/lib/array-utils"
 
 type SavedQuizState = {
@@ -35,6 +35,7 @@ type SpeechRecognitionLike = {
   stop: () => void
 }
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
+const MODULE_SPEAKING_PASS_THRESHOLD = 0
 
 function parsedAnswer(value: string | undefined): unknown {
   if (!value) return null
@@ -64,7 +65,7 @@ function answerIsCorrect(question: ModulQuiz["questions"][number], answer: strin
   }
   if (question.questionType === "speaking") {
     const result = parsedAnswer(answer)
-    const minimumAccuracy = question.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD
+    const minimumAccuracy = MODULE_SPEAKING_PASS_THRESHOLD
     return Boolean(result && typeof result === "object" && "accuracy" in result && Number(result.accuracy) >= minimumAccuracy)
   }
   return answer === question.correctOptionId
@@ -618,7 +619,7 @@ export default function ModulKuisPage() {
               <p className="text-3xl font-bold tracking-wide text-foreground">{currentQuestion.speakingTarget ?? correctAnswerText}</p>
               <button type="button" disabled={isChecked || isRecording} onClick={startSpeakingAttempt} className="grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95 disabled:opacity-50"><Mic className="h-7 w-7" /></button>
               {isRecording ? <button type="button" data-bottom-accent="off" onClick={() => recognitionRef.current?.stop()} className="text-sm font-medium text-muted-foreground">Berhenti merekam</button> : null}
-              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong>{speechResult.transcript}</strong></p><p className={speechResult.accuracy >= (currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD) ? "font-semibold text-primary" : "font-semibold text-muted-foreground"}>Akurasi {speechResult.accuracy}% · target {currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD}%</p></div> : null}
+              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong>{speechResult.transcript}</strong></p><p className="font-semibold text-primary">Akurasi {speechResult.accuracy}% · batas lulus {MODULE_SPEAKING_PASS_THRESHOLD}%</p></div> : null}
               {speechError ? <p className="text-sm text-red-500">{speechError}</p> : null}
               {speechResult && !isChecked ? <button type="button" data-bottom-accent="off" onClick={startSpeakingAttempt} className="text-sm text-primary hover:underline">Rekam ulang</button> : null}
             </div>
@@ -641,7 +642,7 @@ export default function ModulKuisPage() {
           <div className={`mx-auto flex w-full max-w-3xl animate-in slide-in-from-bottom-6 fade-in flex-col gap-3 rounded-t-3xl border-2 px-5 pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(0,0,0,0.22)] duration-300 md:rounded-3xl md:pb-4 overflow-hidden ${isCorrect ? "border-emerald-500 bg-card text-foreground" : "border-red-500 bg-card text-foreground"}`}>
             <div className="flex items-center gap-2 font-semibold">
               {isCorrect ? <CheckCircle2 className="hidden h-5 w-5 shrink-0 md:block" /> : <XCircle className="hidden h-5 w-5 shrink-0 md:block" />}
-              {isCorrect ? "Jawaban kamu benar!" : currentQuestion.questionType === "speaking" ? `Akurasi belum mencapai ${currentQuestion.minimumAccuracy ?? PRONUNCIATION_PASS_THRESHOLD}%.` : "Belum tepat. Pelajari jawaban yang benar:"}
+              {isCorrect ? "Jawaban kamu benar!" : currentQuestion.questionType === "speaking" ? "Rekaman belum tersedia. Coba rekam ulang." : "Belum tepat. Pelajari jawaban yang benar:"}
             </div>
 
             {feedbackRows.length && currentQuestion.questionType !== "matching" ? (
