@@ -230,6 +230,123 @@ export function getEdgeVoiceForSession(): string {
   return edgeNeuralVoices[nextIndex].id
 }
 
+function appendAudioChunk(sourceBuffer: SourceBuffer, chunk: Uint8Array): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onUpdateEnd = () => {
+      sourceBuffer.removeEventListener("updateend", onUpdateEnd)
+      sourceBuffer.removeEventListener("error", onError)
+      resolve()
+    }
+    const onError = () => {
+      sourceBuffer.removeEventListener("updateend", onUpdateEnd)
+      sourceBuffer.removeEventListener("error", onError)
+      reject(new Error("Could not buffer Edge TTS audio"))
+    }
+    sourceBuffer.addEventListener("updateend", onUpdateEnd, { once: true })
+    sourceBuffer.addEventListener("error", onError, { once: true })
+    try {
+      // Copy into a plain ArrayBuffer because fetch streams may expose a
+      // Uint8Array backed by SharedArrayBuffer in newer TypeScript DOM types.
+      sourceBuffer.appendBuffer(new Uint8Array(chunk).buffer)
+    } catch (error) {
+      sourceBuffer.removeEventListener("updateend", onUpdateEnd)
+      sourceBuffer.removeEventListener("error", onError)
+      reject(error)
+    }
+  })
+}
+
+async function playProgressiveEdgeAudio(response: Response, rate: number, signal: AbortSignal): Promise<void> {
+  if (!response.body || typeof MediaSource === "undefined" || !MediaSource.isTypeSupported("audio/mpeg")) {
+    throw new Error("Progressive MPEG playback is not supported")
+  }
+
+  const mediaSource = new MediaSource()
+  const audioUrl = URL.createObjectURL(mediaSource)
+  const audio = new Audio()
+  audio.playbackRate = rate
+  audio.preservesPitch = true
+  let resolvePlayback!: () => void
+  let rejectPlayback!: (error: Error) => void
+  let settled = false
+  const playback = new Promise<void>((resolve, reject) => {
+    resolvePlayback = resolve
+    rejectPlayback = reject
+  })
+  const finish = (error?: Error) => {
+    if (settled) return
+    settled = true
+    audio.onended = null
+    audio.onerror = null
+    if (currentAudio === audio) {
+      currentAudio = null
+      currentAudioUrl = null
+      currentAudioFinish = null
+      URL.revokeObjectURL(audioUrl)
+    }
+    if (error) rejectPlayback(error)
+    else resolvePlayback()
+  }
+
+  currentAudio = audio
+  currentAudioUrl = audioUrl
+  currentAudioFinish = () => finish()
+  audio.onended = () => finish()
+  audio.onerror = () => finish(new Error("Failed to play streamed Edge TTS audio"))
+
+  let resolveSourceOpen!: () => void
+  let rejectSourceOpen!: (error: Error) => void
+  const sourceOpen = new Promise<void>((resolve, reject) => {
+    resolveSourceOpen = resolve
+    rejectSourceOpen = reject
+  })
+  const onSourceOpen = () => resolveSourceOpen()
+  const onSourceError = () => rejectSourceOpen(new Error("Could not open Edge TTS audio stream"))
+  const onAbort = () => rejectSourceOpen(new Error("Edge TTS playback was cancelled"))
+  mediaSource.addEventListener("sourceopen", onSourceOpen, { once: true })
+  mediaSource.addEventListener("sourceclose", onSourceError, { once: true })
+  signal.addEventListener("abort", onAbort, { once: true })
+  audio.src = audioUrl
+
+  try {
+    await sourceOpen
+    if (signal.aborted) return
+    mediaSource.removeEventListener("sourceclose", onSourceError)
+    const sourceBuffer = mediaSource.addSourceBuffer("audio/mpeg")
+    const reader = response.body.getReader()
+    let hasStartedPlayback = false
+    while (true) {
+      if (signal.aborted) {
+        await reader.cancel()
+        return
+      }
+      const { value, done } = await reader.read()
+      if (done) break
+      if (!value?.length) continue
+      await appendAudioChunk(sourceBuffer, value)
+      if (!hasStartedPlayback) {
+        await audio.play()
+        hasStartedPlayback = true
+      }
+    }
+    if (signal.aborted) return
+    if (mediaSource.readyState === "open") mediaSource.endOfStream()
+    if (!hasStartedPlayback) throw new Error("Edge TTS stream contained no audio")
+    await playback
+  } catch (error) {
+    if (!signal.aborted) {
+      finish(error instanceof Error ? error : new Error("Progressive Edge TTS playback failed"))
+      await playback.catch(() => undefined)
+      throw error
+    }
+  } finally {
+    mediaSource.removeEventListener("sourceopen", onSourceOpen)
+    mediaSource.removeEventListener("sourceclose", onSourceError)
+    signal.removeEventListener("abort", onAbort)
+    if (!settled) finish()
+  }
+}
+
 async function speakWithEdgeTTS(
   text: string,
   voiceId: string,
@@ -240,12 +357,13 @@ async function speakWithEdgeTTS(
   const controller = new AbortController()
   const requestId = ++ttsRequestId
   currentTtsController = controller
+  const progressive = !onBoundary && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg")
 
   try {
     const response = await fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, voice: voiceId, clientId: ttsClientId, requestId }),
+      body: JSON.stringify({ text, voice: voiceId, clientId: ttsClientId, requestId, progressive }),
       signal: controller.signal,
     })
 
@@ -255,6 +373,12 @@ async function speakWithEdgeTTS(
       const errorText = await response.text()
       console.warn("Edge TTS API error:", errorText)
       throw new Error("Failed to synthesize speech")
+    }
+
+    if (response.headers.get("X-TTS-Progressive") === "1") {
+      await playProgressiveEdgeAudio(response, rate, controller.signal)
+      currentText = null
+      return
     }
 
     let wordBoundaries: TtsWordBoundary[] = []

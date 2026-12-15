@@ -76,7 +76,7 @@ function getOrSynthesize(text: string, voice: string, isLatestRequest: () => boo
 }
 
 export async function POST(request: Request) {
-  let body: { text?: unknown; voice?: unknown; clientId?: unknown; requestId?: unknown }
+  let body: { text?: unknown; voice?: unknown; clientId?: unknown; requestId?: unknown; progressive?: unknown }
 
   try {
     body = await request.json()
@@ -106,6 +106,107 @@ export async function POST(request: Request) {
     if (oldestClientId) latestRequestByClient.delete(oldestClientId)
   }
   const isLatestRequest = () => latestRequestByClient.get(clientId) === requestId
+
+  if (body.progressive === true) {
+    const key = `${voice}\u0000${text}`
+    const cached = synthesisCache.get(key)
+    if (cached) {
+      return new Response(new Uint8Array(cached.audio), {
+        headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
+      })
+    }
+
+    // Start the response as soon as Edge sends its first audio frame. The
+    // browser can begin playback while later frames are still being generated.
+    let iterator: AsyncGenerator<Buffer | WordBoundary> | null = null
+    let firstChunk: Buffer | null = null
+    let wordBoundaries: WordBoundary[] = []
+    let lastError: unknown
+    for (let attempt = 0; attempt < 3 && !firstChunk; attempt++) {
+      try {
+        if (!isLatestRequest()) return new Response(null, { status: 204 })
+        wordBoundaries = []
+        iterator = new EdgeTTS({ voice, lang: "zh-CN", saveSubtitles: true, timeout: 20_000 }).streamAudio(text)
+        while (true) {
+          const first = await iterator.next()
+          if (first.done) throw new Error("Edge TTS returned no audio")
+          if (Buffer.isBuffer(first.value)) {
+            if (first.value.length === 0) continue
+            firstChunk = first.value
+            break
+          }
+          wordBoundaries.push(first.value)
+        }
+      } catch (error) {
+        lastError = error
+        await iterator?.return(undefined).catch(() => undefined)
+        iterator = null
+        if (error instanceof Error && error.message === STALE_REQUEST) {
+          return new Response(null, { status: 204 })
+        }
+        if (attempt < 2) {
+          const isRateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
+          await new Promise(resolve => setTimeout(resolve, isRateLimited ? 2_000 * (attempt + 1) : 500))
+        }
+      }
+    }
+    if (!iterator || !firstChunk) {
+      console.warn("Edge TTS progressive synthesis failed:", lastError)
+      return Response.json({ error: "Speech synthesis failed" }, { status: 502 })
+    }
+
+    const streamIterator = iterator
+    const initialChunk = firstChunk
+    const audioChunks: Buffer[] = [initialChunk]
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(initialChunk))
+        void (async () => {
+          try {
+            while (isLatestRequest()) {
+              const next = await streamIterator.next()
+              if (next.done) break
+              if (Buffer.isBuffer(next.value)) {
+                audioChunks.push(next.value)
+                controller.enqueue(new Uint8Array(next.value))
+              } else wordBoundaries.push(next.value)
+            }
+            if (!isLatestRequest()) {
+              controller.close()
+              return
+            }
+            const audio = Buffer.concat(audioChunks)
+            let cursor = 0
+            const boundaries = wordBoundaries.flatMap(boundary => {
+              const foundAt = text.indexOf(boundary.part, cursor)
+              if (foundAt < 0) return []
+              cursor = foundAt + boundary.part.length
+              return [{ charIndex: foundAt, start: boundary.start, end: boundary.end }]
+            })
+            synthesisCache.set(key, { audio, boundaries })
+            if (synthesisCache.size > 100) {
+              const oldestKey = synthesisCache.keys().next().value
+              if (oldestKey) synthesisCache.delete(oldestKey)
+            }
+            controller.close()
+          } catch (error) {
+            console.warn("Edge TTS progressive stream failed:", error)
+            controller.error(error)
+          }
+        })()
+      },
+      async cancel() {
+        await streamIterator.return(undefined).catch(() => undefined)
+      },
+    })
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "no-store",
+        "X-TTS-Progressive": "1",
+      },
+    })
+  }
 
   try {
     const audio = await getOrSynthesize(text, voice, isLatestRequest)
