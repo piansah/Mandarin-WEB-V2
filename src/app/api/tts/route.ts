@@ -64,6 +64,7 @@ async function synthesize(text: string, voice: string, isLatestRequest: () => bo
     } catch (error) {
       lastError = error
       if (error instanceof Error && error.message === STALE_REQUEST) throw error
+      if (!isLatestRequest()) throw new Error(STALE_REQUEST)
       if (attempt < 2) {
         const isRateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
         const waitMs = isRateLimited ? 2_000 * (attempt + 1) : 500
@@ -126,7 +127,7 @@ export async function POST(request: Request) {
     const oldestClientId = latestRequestByClient.keys().next().value
     if (oldestClientId) latestRequestByClient.delete(oldestClientId)
   }
-  const isLatestRequest = () => latestRequestByClient.get(clientId) === requestId
+  const isLatestRequest = () => !request.signal.aborted && latestRequestByClient.get(clientId) === requestId
 
   if (body.progressive === true) {
     const key = `${voice}\u0000${text}`
@@ -176,6 +177,7 @@ export async function POST(request: Request) {
         if (error instanceof Error && error.message === STALE_REQUEST) {
           return new Response(null, { status: 204 })
         }
+        if (!isLatestRequest()) return new Response(null, { status: 204 })
         if (attempt < 2) {
           const isRateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
           await new Promise(resolve => setTimeout(resolve, isRateLimited ? 2_000 * (attempt + 1) : 500))
@@ -190,6 +192,7 @@ export async function POST(request: Request) {
     const streamIterator = iterator
     const initialChunk = firstChunk
     const audioChunks: Buffer[] = [initialChunk]
+    let streamCancelled = false
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         void (async () => {
@@ -218,7 +221,7 @@ export async function POST(request: Request) {
               }
             }
             if (!isLatestRequest()) {
-              controller.close()
+              if (!streamCancelled) controller.close()
               return
             }
             const audio = Buffer.concat(audioChunks)
@@ -230,12 +233,14 @@ export async function POST(request: Request) {
             controller.enqueue(encodeProgressiveFrame(2))
             controller.close()
           } catch (error) {
+            if (streamCancelled) return
             console.warn("Edge TTS progressive stream failed:", error)
             controller.error(error)
           }
         })()
       },
       async cancel() {
+        streamCancelled = true
         await streamIterator.return(undefined).catch(() => undefined)
       },
     })
