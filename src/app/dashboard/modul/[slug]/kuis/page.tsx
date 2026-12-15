@@ -539,11 +539,11 @@ export default function ModulKuisPage() {
         <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-8 pb-32">
           <section className="relative isolate flex flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-border/70 bg-card p-5 pt-14 sm:p-8 sm:pt-16 max-w-5xl mx-auto w-full min-h-0">
           <span aria-hidden="true" className="pointer-events-none absolute -bottom-12 -right-4 z-0 select-none font-hanzi text-[11rem] font-black leading-none text-primary/[0.045] sm:-bottom-16 sm:right-2 sm:text-[14rem]">{questionHanziMark}</span>
-          <span className="absolute right-5 top-5 z-10 rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-semibold tabular-nums text-muted-foreground sm:right-8 sm:top-8">{String(currentIndex + 1).padStart(2, "0")} / {String(questions.length).padStart(2, "0")}</span>
+          <div className="absolute left-5 right-5 top-5 z-10 flex items-center justify-between sm:left-8 sm:right-8 sm:top-8">
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">{typeLabel}</span>
+            <span className="rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-semibold tabular-nums text-muted-foreground">{currentIndex + 1} / {questions.length}</span>
+          </div>
           <div className="relative z-10">
-            <div className="mb-3 pr-20">
-              <span className="rounded-full bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">{typeLabel}</span>
-            </div>
             <h2 className="relative z-10 text-xl font-semibold leading-relaxed text-foreground sm:text-2xl">
               {currentQuestion.questionType === "matching"
                 ? currentQuestion.questionText || "Cocokkan pasangan yang benar"
