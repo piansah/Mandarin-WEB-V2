@@ -50,6 +50,13 @@ function renderReadableQuestionText(text: string) {
   )
 }
 
+function completeFillBlankSentence(questionText: string, correctAnswer: string): string {
+  const prompt = questionText
+    .replace(/^\s*lengkapi\s+kalimat\s*:?\s*/i, "")
+    .replace(/\s*[（(][^（）()]*[）)]\s*$/u, "")
+  return prompt.replace(/__+|_{2,}/g, correctAnswer).replace(/\s+/g, "").trim()
+}
+
 function answerIsCorrect(question: ModulQuiz["questions"][number], answer: string | undefined): boolean {
   if (answer === undefined) return false
   if (question.questionType === "word_order") {
@@ -483,6 +490,9 @@ export default function ModulKuisPage() {
   const correctAnswerText = currentQuestion.options.find((option) => option.id === currentQuestion.correctOptionId)?.text
     ?? currentQuestion.speakingTarget
     ?? ""
+  const completedFillBlankSentence = currentQuestion.questionType === "fill_blank"
+    ? completeFillBlankSentence(currentQuestion.questionText, correctAnswerText)
+    : ""
   const questionHanziMark = currentQuestion.questionText.match(/[\u3400-\u9fff]/)?.[0] ?? "学"
   const feedbackValues = (value: string | string[] | undefined) =>
     value === undefined ? [] : Array.isArray(value) ? value : [value]
@@ -494,7 +504,9 @@ export default function ModulKuisPage() {
     pinyin: feedbackPinyin[index] ?? "",
     meaning: feedbackMeaning[index] ?? "",
   }))
-  const feedbackSpeechText = feedbackHanzi.filter(Boolean).join(" ")
+  const feedbackSpeechText = currentQuestion.questionType === "fill_blank"
+    ? completedFillBlankSentence
+    : feedbackHanzi.filter(Boolean).join(" ")
   const pinyinPromptParts = currentQuestion.questionType === "word_order"
     ? currentQuestion.questionText.match(/^(.*?\bpinyin(?:\s+berikut)?\s*:\s*)(.+)$/i)
     : null
@@ -645,7 +657,12 @@ export default function ModulKuisPage() {
               {isCorrect ? "Jawaban kamu benar!" : currentQuestion.questionType === "speaking" ? "Rekaman belum tersedia. Coba rekam ulang." : "Belum tepat. Pelajari jawaban yang benar:"}
             </div>
 
-            {feedbackRows.length && currentQuestion.questionType !== "matching" ? (
+            {currentQuestion.questionType === "fill_blank" ? (
+              <div className="flex items-center gap-3">
+                <p className="min-w-0 flex-1 text-xl font-bold text-white font-hanzi">{renderReadableQuestionText(completedFillBlankSentence)}</p>
+                <button type="button" data-bottom-accent="off" disabled={!feedbackSpeechText} aria-label="Putar kalimat Hanzi" onClick={() => speakMandarin(feedbackSpeechText)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-current/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"><Volume2 className="h-5 w-5" /></button>
+              </div>
+            ) : feedbackRows.length && currentQuestion.questionType !== "matching" ? (
               <div className="flex items-start gap-3">
                 <button
                   type="button"
