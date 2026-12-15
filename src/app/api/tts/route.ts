@@ -9,6 +9,8 @@ const allowedVoices = new Set([
   "zh-CN-XiaoyiNeural",
   "zh-CN-YunjianNeural",
   "zh-CN-XiaoxuanNeural",
+  "zh-CN-liaoning-XiaobeiNeural",
+  "zh-CN-shaanxi-XiaoniNeural",
 ])
 type WordBoundary = { part: string; start: number; end: number }
 type SynthesizedSpeech = { audio: Buffer; boundaries: Array<{ charIndex: number; start: number; end: number }> }
