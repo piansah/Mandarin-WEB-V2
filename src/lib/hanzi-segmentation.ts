@@ -78,7 +78,42 @@ export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null
       : { hanzi: char, found: false, isPunct: true })
   }
 
-  return aligned
+  // Pinyin in example sentences is often written one syllable at a time
+  // ("nǐ hǎo"), while the Hanzi dictionary treats the same text as one word
+  // ("你好"). Rejoin adjacent syllable-aligned pieces when the complete Hanzi
+  // sequence is an exact dictionary entry, so its underline and tap target
+  // follow the word rather than the spaces in the pinyin.
+  const merged: SegmentedWord[] = []
+  for (let start = 0; start < aligned.length;) {
+    if (aligned[start].isPunct) {
+      merged.push(aligned[start])
+      start += 1
+      continue
+    }
+
+    let bestMatch: { word: SegmentedWord; end: number } | null = null
+    let candidate = ""
+    for (let end = start; end < aligned.length && end < start + 4; end++) {
+      if (aligned[end].isPunct) break
+      candidate += aligned[end].hanzi
+      if (candidate.length > 4) break
+      if (end === start) continue
+
+      const exactWord = segmentText(candidate).find(word => word.hanzi === candidate && word.found)
+      if (exactWord) bestMatch = { word: exactWord, end: end + 1 }
+    }
+
+    if (bestMatch) {
+      const pinyin = aligned.slice(start, bestMatch.end).map(part => part.pinyin).filter(Boolean).join(" ")
+      merged.push({ ...bestMatch.word, pinyin: pinyin || bestMatch.word.pinyin })
+      start = bestMatch.end
+    } else {
+      merged.push(aligned[start])
+      start += 1
+    }
+  }
+
+  return merged
 }
 
 /**
