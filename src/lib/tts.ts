@@ -26,6 +26,9 @@ const edgeNeuralVoices: TtsVoice[] = [
   { id: "zh-CN-liaoning-XiaobeiNeural", name: "Xiaobei (Cewek · Liaoning)", gender: "female", provider: "edge" },
   { id: "zh-CN-shaanxi-XiaoniNeural", name: "Xiaoni (Cewek · Shaanxi)", gender: "female", provider: "edge" },
 ]
+const standardEdgeNeuralVoices = edgeNeuralVoices.filter(voice =>
+  voice.id !== "zh-CN-liaoning-XiaobeiNeural" && voice.id !== "zh-CN-shaanxi-XiaoniNeural",
+)
 
 function getBrowserVoices(): TtsVoice[] {
   if (!isSupported()) return []
@@ -208,13 +211,13 @@ function getNextVoice(text: string): TtsVoice {
   if (rotateVoices) {
     if (tapVoiceText === text && tapVoice) return tapVoice
 
-    let nextIndex = Math.floor(Math.random() * edgeNeuralVoices.length)
-    if (edgeNeuralVoices.length > 1 && nextIndex === lastVoiceIndex) {
-      nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (edgeNeuralVoices.length - 1))) % edgeNeuralVoices.length
+    let nextIndex = Math.floor(Math.random() * standardEdgeNeuralVoices.length)
+    if (standardEdgeNeuralVoices.length > 1 && nextIndex === lastVoiceIndex) {
+      nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (standardEdgeNeuralVoices.length - 1))) % standardEdgeNeuralVoices.length
     }
     lastVoiceIndex = nextIndex
     tapVoiceText = text
-    tapVoice = edgeNeuralVoices[nextIndex]
+    tapVoice = standardEdgeNeuralVoices[nextIndex]
     return tapVoice
   }
 
@@ -222,14 +225,14 @@ function getNextVoice(text: string): TtsVoice {
 }
 
 export function getEdgeVoiceForSession(): string {
-  if (!rotateVoices) return selectedVoice?.provider === "edge" ? selectedVoice.id : edgeNeuralVoices[0].id
+  if (!rotateVoices) return selectedVoice?.provider === "edge" ? selectedVoice.id : standardEdgeNeuralVoices[0].id
 
-  let nextIndex = Math.floor(Math.random() * edgeNeuralVoices.length)
-  if (edgeNeuralVoices.length > 1 && nextIndex === lastVoiceIndex) {
-    nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (edgeNeuralVoices.length - 1))) % edgeNeuralVoices.length
+  let nextIndex = Math.floor(Math.random() * standardEdgeNeuralVoices.length)
+  if (standardEdgeNeuralVoices.length > 1 && nextIndex === lastVoiceIndex) {
+    nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (standardEdgeNeuralVoices.length - 1))) % standardEdgeNeuralVoices.length
   }
   lastVoiceIndex = nextIndex
-  return edgeNeuralVoices[nextIndex].id
+  return standardEdgeNeuralVoices[nextIndex].id
 }
 
 function appendAudioChunk(sourceBuffer: SourceBuffer, chunk: Uint8Array): Promise<void> {
@@ -560,6 +563,8 @@ export function setRotateVoices(enabled: boolean) {
   rotateVoices = enabled
   if (enabled) {
     lastVoiceIndex = -1
+    tapVoiceText = null
+    tapVoice = null
   }
 }
 

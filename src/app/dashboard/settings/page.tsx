@@ -274,7 +274,7 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between p-4 rounded-lg border bg-muted/30">
             <div>
               <div className="font-medium">Rotasi Suara (Default)</div>
-              <div className="text-sm text-muted-foreground">Rotasi hanya di antara suara Edge Neural</div>
+              <div className="text-sm text-muted-foreground">Rotasi memakai 6 suara Mandarin standar; suara dialek dapat dipilih manual saat rotasi nonaktif</div>
             </div>
             <Button
               variant={rotateVoices ? "default" : "outline"}
@@ -296,44 +296,55 @@ export default function SettingsPage() {
               <div className="text-sm text-muted-foreground mb-2">
                 {rotateVoices ? "Pilihan suara (rotasi aktif - pilihan di-nonaktifkan):" : "Pilih suara:"}
               </div>
-              {ttsVoices.map((voice) => (
-                <div
-                  key={voice.id}
-                  className={`flex items-center justify-between p-4 rounded-lg border-2 transition-all ${rotateVoices
-                      ? "border-border opacity-50 cursor-not-allowed"
-                      : selectedTtsVoice?.id === voice.id
-                        ? "border-primary bg-primary/5 cursor-pointer"
-                        : "border-border hover:border-primary/50 cursor-pointer"
-                    }`}
-                  onClick={() => !rotateVoices && handleTtsVoiceChange(voice)}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-primary/10">
-                      <Mic className="h-5 w-5 text-primary" />
+              {ttsVoices.map((voice) => {
+                const dialect = voice.id === "zh-CN-liaoning-XiaobeiNeural"
+                  ? "Dialek Liaoning"
+                  : voice.id === "zh-CN-shaanxi-XiaoniNeural"
+                    ? "Dialek Shaanxi"
+                    : null
+
+                return (
+                  <div
+                    key={voice.id}
+                    className={`flex items-center justify-between p-4 rounded-lg border-2 transition-all ${rotateVoices
+                        ? "border-border opacity-50 cursor-not-allowed"
+                        : selectedTtsVoice?.id === voice.id
+                          ? "border-primary bg-primary/5 cursor-pointer"
+                          : "border-border hover:border-primary/50 cursor-pointer"
+                      }`}
+                    onClick={() => !rotateVoices && handleTtsVoiceChange(voice)}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-primary/10">
+                        <Mic className="h-5 w-5 text-primary" />
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 font-medium">
+                          {voice.name}
+                          {dialect && <Badge variant="outline" className="text-[10px]">{dialect}</Badge>}
+                        </div>
+                        <div className="text-sm text-muted-foreground capitalize">{voice.gender}</div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-medium">{voice.name}</div>
-                      <div className="text-sm text-muted-foreground capitalize">{voice.gender}</div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Dengarkan contoh suara ${voice.name}: 你好 (nǐ hǎo)`}
+                        title="Putar contoh 你好 (nǐ hǎo)"
+                        onClick={event => { event.stopPropagation(); void previewEdgeVoice(voice.id) }}
+                      >
+                        <Play className="h-4 w-4" />
+                        <span>你好</span>
+                      </Button>
+                      {selectedTtsVoice?.id === voice.id && (
+                        <Check className="h-5 w-5 text-primary" />
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Dengarkan contoh suara ${voice.name}: 你好 (nǐ hǎo)`}
-                      title="Putar contoh 你好 (nǐ hǎo)"
-                      onClick={event => { event.stopPropagation(); void previewEdgeVoice(voice.id) }}
-                    >
-                      <Play className="h-4 w-4" />
-                      <span>你好</span>
-                    </Button>
-                    {selectedTtsVoice?.id === voice.id && (
-                      <Check className="h-5 w-5 text-primary" />
-                    )}
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 
