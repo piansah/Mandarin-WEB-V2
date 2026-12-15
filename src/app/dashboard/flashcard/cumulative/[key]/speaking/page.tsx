@@ -67,7 +67,13 @@ type SpeechRecognitionResultEventLike = {
 type SpeakingResult = {
   transcript: string
   score: number
+  passThreshold: number
 }
+
+const SPEAKING_PASS_THRESHOLD = 80
+const SPEAKING_RETRY_THRESHOLD = 60
+const SPEAKING_RETRY_AFTER_FAILURES = 3
+const SPEAKING_MAX_FAILURES = 5
 
 const TONE_STYLES: Record<PronunciationTone, { badge: string; ring: string; text: string }> = {
   success: { badge: "bg-emerald-500/10 border-emerald-500/25 text-emerald-500", ring: "#34d399", text: "text-emerald-500" },
@@ -95,6 +101,7 @@ export default function SpeakingPracticePage() {
   const [interimTranscript, setInterimTranscript] = React.useState<string | null>(null)
   const [micError, setMicError] = React.useState<string | null>(null)
   const [result, setResult] = React.useState<SpeakingResult | null>(null)
+  const [failedAttempts, setFailedAttempts] = React.useState(0)
 
   const [practiceComplete, setPracticeComplete] = React.useState(false)
   const [completedCount, setCompletedCount] = React.useState(0)
@@ -159,6 +166,10 @@ export default function SpeakingPracticePage() {
   const progress = items.length ? ((currentIndex + 1) / items.length) * 100 : 0
   const verdict = result ? classifyPronunciation(result.score) : null
 
+  React.useEffect(() => {
+    setFailedAttempts(0)
+  }, [currentItem?.id])
+
   function startRecording() {
     if (!currentItem) return
     setMicError(null)
@@ -176,6 +187,9 @@ export default function SpeakingPracticePage() {
     setInterimTranscript(null)
     setResult(null)
     setIsRecording(true)
+    const passThreshold = failedAttempts >= SPEAKING_RETRY_AFTER_FAILURES
+      ? SPEAKING_RETRY_THRESHOLD
+      : SPEAKING_PASS_THRESHOLD
 
     const recognition = new SR()
     recognition.lang = "zh-CN"
@@ -192,7 +206,8 @@ export default function SpeakingPracticePage() {
       }
 
       const score = scorePronunciation(transcript, currentItem.hanzi)
-      setResult({ transcript, score })
+      setResult({ transcript, score, passThreshold })
+      if (score < passThreshold) setFailedAttempts((attempts) => Math.min(attempts + 1, SPEAKING_MAX_FAILURES))
       setInterimTranscript(null)
     }
 
@@ -255,6 +270,7 @@ export default function SpeakingPracticePage() {
     setCurrentIndex(0)
     setCompletedCount(0)
     setScores([])
+    setFailedAttempts(0)
     setPracticeComplete(false)
     setResult(null)
     setInterimTranscript(null)
@@ -413,11 +429,15 @@ export default function SpeakingPracticePage() {
             <div className="mx-auto w-full max-w-6xl px-4 py-4">
               <Button
                 onClick={result ? handleNext : handleSkip}
-                disabled={result ? (result.score ?? 0) < PRONUNCIATION_PASS_THRESHOLD : true}
+                disabled={result ? (result.score ?? 0) < result.passThreshold && failedAttempts < SPEAKING_MAX_FAILURES : true}
                 className="w-full"
                 size="lg"
               >
-                {result && (result.score ?? 0) < PRONUNCIATION_PASS_THRESHOLD ? `Akurasi ${result.score}% - butuh ${PRONUNCIATION_PASS_THRESHOLD}%` : "Lanjutkan"}
+                {result && failedAttempts >= SPEAKING_MAX_FAILURES && (result.score ?? 0) < result.passThreshold
+                  ? "5x percobaan — lanjutkan"
+                  : result && (result.score ?? 0) < result.passThreshold
+                    ? `Akurasi ${result.score}% - butuh ${result.passThreshold}%`
+                    : "Lanjutkan"}
               </Button>
             </div>
           </div>
@@ -434,11 +454,6 @@ export default function SpeakingPracticePage() {
                     <span className={`text-4xl font-bold tabular-nums ${toneStyle.text}`}>{result.score}%</span>
                     <span className="text-xs uppercase tracking-wide text-muted-foreground">Akurasi</span>
                   </div>
-                </div>
-
-                <div className="rounded-xl border border-border/60 bg-muted/30 p-4 text-center space-y-2">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Kata yang benar</p>
-                  <p className="font-hanzi text-2xl">{currentItem?.hanzi}</p>
                 </div>
 
                 <div className="rounded-xl border border-border/60 bg-muted/30 p-4 text-center">
