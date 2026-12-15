@@ -126,6 +126,14 @@ function isSupported() {
   return typeof window !== "undefined" && "speechSynthesis" in window
 }
 
+function supportsProgressiveMpeg() {
+  if (typeof window === "undefined" || typeof MediaSource === "undefined") return false
+  // Firefox may report MSE support for MP3 but still fail to create a decoder
+  // for streamed audio/mpeg. Use the normal audio Blob path there instead.
+  if (/Firefox\//.test(window.navigator.userAgent)) return false
+  return MediaSource.isTypeSupported("audio/mpeg")
+}
+
 function loadVoices() {
   if (!isSupported()) return
   voices = window.speechSynthesis.getVoices()
@@ -404,7 +412,7 @@ async function speakWithEdgeTTS(
   const controller = new AbortController()
   const requestId = ++ttsRequestId
   currentTtsController = controller
-  const progressive = typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg")
+  const progressive = supportsProgressiveMpeg()
 
   try {
     const response = await fetch("/api/tts", {
