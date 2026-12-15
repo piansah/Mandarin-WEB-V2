@@ -114,7 +114,7 @@ export default function ModulKuisPage() {
   const [matchingWrongLeftIds, setMatchingWrongLeftIds] = React.useState<string[]>([])
   const [matchingWrongRightIds, setMatchingWrongRightIds] = React.useState<string[]>([])
   const matchingWrongTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [pendingMatchLeft, setPendingMatchLeft] = React.useState<string | null>(null)
+  const [pendingMatch, setPendingMatch] = React.useState<{ id: string; side: "left" | "right" } | null>(null)
   const [speechResult, setSpeechResult] = React.useState<{ transcript: string; accuracy: number } | null>(null)
   const [speechError, setSpeechError] = React.useState<string | null>(null)
   const [isRecording, setIsRecording] = React.useState(false)
@@ -214,7 +214,7 @@ export default function ModulKuisPage() {
     setSpeechResult(currentQuestion.questionType === "speaking" && savedAnswer && typeof savedAnswer === "object" && !Array.isArray(savedAnswer) && "transcript" in savedAnswer && "accuracy" in savedAnswer
       ? { transcript: String(savedAnswer.transcript), accuracy: Number(savedAnswer.accuracy) }
       : null)
-    setPendingMatchLeft(null)
+    setPendingMatch(null)
     setSpeechError(null)
   }, [currentQuestion?.id, answers])
 
@@ -318,29 +318,40 @@ export default function ModulKuisPage() {
     recognition.start()
   }
 
-  function chooseMatchRight(rightId: string) {
-    if (!pendingMatchLeft) return
-    const correctPair = currentQuestion?.matching?.correctPairs.find((pair) => pair.leftId === pendingMatchLeft)
-    if (correctPair?.rightId !== rightId) {
-      playAnswerFeedback(false)
-      setMatchingWrongLeftIds([pendingMatchLeft])
-      setMatchingWrongRightIds([rightId])
-      if (matchingWrongTimeoutRef.current) clearTimeout(matchingWrongTimeoutRef.current)
-      matchingWrongTimeoutRef.current = setTimeout(() => {
-        setMatchingWrongLeftIds([])
-        setMatchingWrongRightIds([])
-        matchingWrongTimeoutRef.current = null
-      }, 1000)
-      return
-    }
-
-    playAnswerFeedback(true, "match")
+  function clearWrongMatch() {
     if (matchingWrongTimeoutRef.current) clearTimeout(matchingWrongTimeoutRef.current)
     matchingWrongTimeoutRef.current = null
     setMatchingWrongLeftIds([])
     setMatchingWrongRightIds([])
-    setMatchingAnswer((current) => ({ ...current, [pendingMatchLeft]: rightId }))
-    setPendingMatchLeft(null)
+  }
+
+  function chooseMatch(id: string, side: "left" | "right") {
+    const matching = currentQuestion?.matching
+    if (!matching) return
+    clearWrongMatch()
+
+    // Start from either column. Tapping another item in that same column
+    // changes the selection; tapping the same item again clears it.
+    if (!pendingMatch || pendingMatch.side === side) {
+      setPendingMatch(pendingMatch?.id === id ? null : { id, side })
+      return
+    }
+
+    const leftId = side === "left" ? id : pendingMatch.id
+    const rightId = side === "right" ? id : pendingMatch.id
+    setPendingMatch(null)
+
+    const correctPair = matching.correctPairs.find((pair) => pair.leftId === leftId)
+    if (correctPair?.rightId !== rightId) {
+      playAnswerFeedback(false)
+      setMatchingWrongLeftIds([leftId])
+      setMatchingWrongRightIds([rightId])
+      matchingWrongTimeoutRef.current = setTimeout(clearWrongMatch, 1000)
+      return
+    }
+
+    playAnswerFeedback(true, "match")
+    setMatchingAnswer((current) => ({ ...current, [leftId]: rightId }))
   }
 
   async function handleNext() {
@@ -579,32 +590,26 @@ export default function ModulKuisPage() {
           ) : null}
 
           {currentQuestion.questionType === "matching" && currentQuestion.matching ? (
-            <div className="relative z-10 grid grid-cols-2 items-stretch gap-3 sm:gap-5">
+            <div className="relative z-10 flex flex-col gap-3">
+              <p className="text-center text-sm text-muted-foreground">Pilih satu item dari kolom mana pun, lalu pilih pasangannya.</p>
+              <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5">
               {[currentQuestion.matching.left, shuffledMatchingRight].map((items, columnIndex) => (
                 <div key={columnIndex} className="grid auto-rows-fr gap-2">
                   {items.map((item) => {
+                    const side = columnIndex === 0 ? "left" : "right"
                     const matched = columnIndex === 0
                       ? matchingAnswer[item.id] !== undefined
                       : Object.values(matchingAnswer).includes(item.id)
-                    const selected = columnIndex === 0 ? pendingMatchLeft === item.id : matched
+                    const selected = pendingMatch?.side === side && pendingMatch.id === item.id
                     const matchedRight = columnIndex === 0 ? matchingAnswer[item.id] : undefined
                     const isWrong = columnIndex === 0
                       ? matchingWrongLeftIds.includes(item.id)
                       : matchingWrongRightIds.includes(item.id)
-                    return <button key={item.id} type="button" disabled={isChecked || matched} onClick={() => {
-                      if (columnIndex === 0) {
-                        if (matchingWrongTimeoutRef.current) clearTimeout(matchingWrongTimeoutRef.current)
-                        matchingWrongTimeoutRef.current = null
-                        setMatchingWrongLeftIds([])
-                        setMatchingWrongRightIds([])
-                        setPendingMatchLeft(item.id)
-                      } else {
-                        chooseMatchRight(item.id)
-                      }
-                    }} data-bottom-accent="off" className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-border/50 bg-muted/30 text-foreground" : matchedRight || (columnIndex === 1 && matched) ? "border-primary/60 bg-primary/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>{item.text}</button>
+                    return <button key={item.id} type="button" disabled={isChecked || matched} aria-pressed={selected} onClick={() => chooseMatch(item.id, side)} data-bottom-accent="off" className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-border/50 bg-muted/30 text-foreground" : matchedRight || (columnIndex === 1 && matched) ? "border-primary/60 bg-primary/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>{item.text}</button>
                   })}
                 </div>
               ))}
+              </div>
             </div>
           ) : null}
 
