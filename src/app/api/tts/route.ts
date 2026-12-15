@@ -18,6 +18,25 @@ const synthesisCache = new Map<string, SynthesizedSpeech>()
 const inFlightSyntheses = new Map<string, Promise<SynthesizedSpeech>>()
 const latestRequestByClient = new Map<string, number>()
 const STALE_REQUEST = "Speech request was replaced by a newer tap"
+const encoder = new TextEncoder()
+
+function encodeProgressiveFrame(type: 0 | 1 | 2, payload = new Uint8Array()): Uint8Array {
+  const frame = new Uint8Array(5 + payload.length)
+  frame[0] = type
+  new DataView(frame.buffer).setUint32(1, payload.length)
+  frame.set(payload, 5)
+  return frame
+}
+
+function progressiveResponse(stream: ReadableStream<Uint8Array>) {
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-edge-tts-stream",
+      "Cache-Control": "no-store",
+      "X-TTS-Progressive": "1",
+    },
+  })
+}
 
 async function synthesize(text: string, voice: string, isLatestRequest: () => boolean) {
   let lastError: unknown
@@ -113,9 +132,20 @@ export async function POST(request: Request) {
     const key = `${voice}\u0000${text}`
     const cached = synthesisCache.get(key)
     if (cached) {
-      return new Response(new Uint8Array(cached.audio), {
-        headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const boundary of cached.boundaries) {
+            controller.enqueue(encodeProgressiveFrame(1, encoder.encode(JSON.stringify(boundary))))
+          }
+          const chunkSize = 16 * 1024
+          for (let offset = 0; offset < cached.audio.length; offset += chunkSize) {
+            controller.enqueue(encodeProgressiveFrame(0, new Uint8Array(cached.audio.subarray(offset, offset + chunkSize))))
+          }
+          controller.enqueue(encodeProgressiveFrame(2))
+          controller.close()
+        },
       })
+      return progressiveResponse(stream)
     }
 
     // Start the response as soon as Edge sends its first audio frame. The
@@ -162,34 +192,42 @@ export async function POST(request: Request) {
     const audioChunks: Buffer[] = [initialChunk]
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(new Uint8Array(initialChunk))
         void (async () => {
           try {
+            let cursor = 0
+            const boundaries: SynthesizedSpeech["boundaries"] = []
+            const emitBoundary = (boundary: WordBoundary) => {
+              const charIndex = text.indexOf(boundary.part, cursor)
+              if (charIndex < 0) return
+              cursor = charIndex + boundary.part.length
+              const aligned = { charIndex, start: boundary.start, end: boundary.end }
+              boundaries.push(aligned)
+              controller.enqueue(encodeProgressiveFrame(1, encoder.encode(JSON.stringify(aligned))))
+            }
+            wordBoundaries.forEach(emitBoundary)
+            controller.enqueue(encodeProgressiveFrame(0, new Uint8Array(initialChunk)))
             while (isLatestRequest()) {
               const next = await streamIterator.next()
               if (next.done) break
               if (Buffer.isBuffer(next.value)) {
                 audioChunks.push(next.value)
-                controller.enqueue(new Uint8Array(next.value))
-              } else wordBoundaries.push(next.value)
+                controller.enqueue(encodeProgressiveFrame(0, new Uint8Array(next.value)))
+              } else {
+                wordBoundaries.push(next.value)
+                emitBoundary(next.value)
+              }
             }
             if (!isLatestRequest()) {
               controller.close()
               return
             }
             const audio = Buffer.concat(audioChunks)
-            let cursor = 0
-            const boundaries = wordBoundaries.flatMap(boundary => {
-              const foundAt = text.indexOf(boundary.part, cursor)
-              if (foundAt < 0) return []
-              cursor = foundAt + boundary.part.length
-              return [{ charIndex: foundAt, start: boundary.start, end: boundary.end }]
-            })
             synthesisCache.set(key, { audio, boundaries })
             if (synthesisCache.size > 100) {
               const oldestKey = synthesisCache.keys().next().value
               if (oldestKey) synthesisCache.delete(oldestKey)
             }
+            controller.enqueue(encodeProgressiveFrame(2))
             controller.close()
           } catch (error) {
             console.warn("Edge TTS progressive stream failed:", error)
@@ -201,13 +239,7 @@ export async function POST(request: Request) {
         await streamIterator.return(undefined).catch(() => undefined)
       },
     })
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "audio/mpeg",
-        "Cache-Control": "no-store",
-        "X-TTS-Progressive": "1",
-      },
-    })
+    return progressiveResponse(stream)
   }
 
   try {

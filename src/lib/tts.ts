@@ -261,7 +261,12 @@ function appendAudioChunk(sourceBuffer: SourceBuffer, chunk: Uint8Array): Promis
   })
 }
 
-async function playProgressiveEdgeAudio(response: Response, rate: number, signal: AbortSignal): Promise<void> {
+async function playProgressiveEdgeAudio(
+  response: Response,
+  rate: number,
+  signal: AbortSignal,
+  onBoundary?: (charIndex: number) => void,
+): Promise<void> {
   if (!response.body || typeof MediaSource === "undefined" || !MediaSource.isTypeSupported("audio/mpeg")) {
     throw new Error("Progressive MPEG playback is not supported")
   }
@@ -274,6 +279,9 @@ async function playProgressiveEdgeAudio(response: Response, rate: number, signal
   let resolvePlayback!: () => void
   let rejectPlayback!: (error: Error) => void
   let settled = false
+  let animationFrame = 0
+  let boundaryIndex = 0
+  const wordBoundaries: TtsWordBoundary[] = []
   const playback = new Promise<void>((resolve, reject) => {
     resolvePlayback = resolve
     rejectPlayback = reject
@@ -281,6 +289,7 @@ async function playProgressiveEdgeAudio(response: Response, rate: number, signal
   const finish = (error?: Error) => {
     if (settled) return
     settled = true
+    cancelAnimationFrame(animationFrame)
     audio.onended = null
     audio.onerror = null
     if (currentAudio === audio) {
@@ -298,6 +307,16 @@ async function playProgressiveEdgeAudio(response: Response, rate: number, signal
   currentAudioFinish = () => finish()
   audio.onended = () => finish()
   audio.onerror = () => finish(new Error("Failed to play streamed Edge TTS audio"))
+  const syncWordHighlight = () => {
+    const elapsedMs = audio.currentTime * 1000
+    while (wordBoundaries[boundaryIndex] && wordBoundaries[boundaryIndex].start <= elapsedMs + 20) {
+      onBoundary?.(wordBoundaries[boundaryIndex].charIndex)
+      boundaryIndex += 1
+    }
+    if (!audio.paused && !audio.ended) animationFrame = requestAnimationFrame(syncWordHighlight)
+  }
+  audio.onplay = () => { animationFrame = requestAnimationFrame(syncWordHighlight) }
+  audio.ontimeupdate = syncWordHighlight
 
   let resolveSourceOpen!: () => void
   let rejectSourceOpen!: (error: Error) => void
@@ -320,6 +339,7 @@ async function playProgressiveEdgeAudio(response: Response, rate: number, signal
     const sourceBuffer = mediaSource.addSourceBuffer("audio/mpeg")
     const reader = response.body.getReader()
     let hasStartedPlayback = false
+    let pending = new Uint8Array()
     while (true) {
       if (signal.aborted) {
         await reader.cancel()
@@ -328,13 +348,35 @@ async function playProgressiveEdgeAudio(response: Response, rate: number, signal
       const { value, done } = await reader.read()
       if (done) break
       if (!value?.length) continue
-      await appendAudioChunk(sourceBuffer, value)
-      if (!hasStartedPlayback) {
-        await audio.play()
-        hasStartedPlayback = true
+
+      const combined = new Uint8Array(pending.length + value.length)
+      combined.set(pending)
+      combined.set(value, pending.length)
+      pending = combined
+
+      while (pending.length >= 5) {
+        const frameLength = new DataView(pending.buffer, pending.byteOffset, pending.byteLength).getUint32(1)
+        if (pending.length < 5 + frameLength) break
+        const frameType = pending[0]
+        const payload = pending.slice(5, 5 + frameLength)
+        pending = pending.slice(5 + frameLength)
+
+        if (frameType === 0) {
+          await appendAudioChunk(sourceBuffer, payload)
+          if (!hasStartedPlayback) {
+            await audio.play()
+            hasStartedPlayback = true
+          }
+        } else if (frameType === 1) {
+          const boundary = JSON.parse(new TextDecoder().decode(payload)) as TtsWordBoundary
+          wordBoundaries.push(boundary)
+        } else if (frameType !== 2) {
+          throw new Error("Invalid Edge TTS stream frame")
+        }
       }
     }
     if (signal.aborted) return
+    if (pending.length > 0) throw new Error("Incomplete Edge TTS stream frame")
     if (mediaSource.readyState === "open") mediaSource.endOfStream()
     if (!hasStartedPlayback) throw new Error("Edge TTS stream contained no audio")
     await playback
@@ -362,7 +404,7 @@ async function speakWithEdgeTTS(
   const controller = new AbortController()
   const requestId = ++ttsRequestId
   currentTtsController = controller
-  const progressive = !onBoundary && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg")
+  const progressive = typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg")
 
   try {
     const response = await fetch("/api/tts", {
@@ -381,7 +423,7 @@ async function speakWithEdgeTTS(
     }
 
     if (response.headers.get("X-TTS-Progressive") === "1") {
-      await playProgressiveEdgeAudio(response, rate, controller.signal)
+      await playProgressiveEdgeAudio(response, rate, controller.signal, onBoundary)
       currentText = null
       return
     }
