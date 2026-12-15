@@ -27,7 +27,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useSupabase } from "@/hooks/use-supabase"
-import { speakMandarin, speakParagraph, cancelTTS } from "@/lib/tts"
+import { speakMandarin, speakParagraph, cancelTTS, getEdgeVoiceForSession } from "@/lib/tts"
 import { getWordClassLabelsWithLevel } from "@/lib/hanzi-utils"
 import { TonePinyinText } from "@/components/tone-pinyin"
 import { getCeritaProgress, setCeritaProgress, clearCeritaProgress } from "@/lib/cerita-progress"
@@ -57,12 +57,45 @@ type Popover = { word: string; pinyin: string; arti: string; badge?: string | nu
 const FONT_LEVELS = [16, 20, 24, 28, 32]
 
 const AUTOPLAY_SPEEDS = [
-  { rate: 1.0, label: "1.0×" },
+  { rate: 0.9, label: "1×" },
   { rate: 0.7, label: "0.7×" },
   { rate: 0.5, label: "0.5×" },
   { rate: 0.3, label: "0.3×" },
 ]
 const AUTOPLAY_SPEED_KEY = "cerita_autoplay_speed"
+
+function splitStoryForSpeech(text: string, maxChars = 1800) {
+  const sentences: Array<{ text: string; start: number; end: number }> = []
+  const sentenceRegex = /[^。！？!?\n]+[。！？!?\n]*/g
+  let match: RegExpExecArray | null
+  while ((match = sentenceRegex.exec(text)) !== null) {
+    if (match[0].trim()) sentences.push({ text: match[0], start: match.index, end: match.index + match[0].length })
+  }
+  if (!sentences.length && text.trim()) sentences.push({ text, start: 0, end: text.length })
+
+  const chunks: Array<{ text: string; start: number; end: number }> = []
+  let current: { text: string; start: number; end: number } | null = null
+  for (const sentence of sentences) {
+    if (current && current.text.length + sentence.text.length > maxChars) {
+      chunks.push(current)
+      current = null
+    }
+    if (sentence.text.length > maxChars) {
+      if (current) chunks.push(current)
+      current = null
+      for (let start = sentence.start; start < sentence.end; start += maxChars) {
+        const end = Math.min(sentence.end, start + maxChars)
+        chunks.push({ text: text.slice(start, end), start, end })
+      }
+      continue
+    }
+    current = current
+      ? { text: current.text + sentence.text, start: current.start, end: sentence.end }
+      : { ...sentence }
+  }
+  if (current) chunks.push(current)
+  return chunks
+}
 
 /**
  * Satu-satunya sumber kebenaran untuk deteksi tanda baca.
@@ -207,7 +240,6 @@ export default function CeritaReadPage() {
   const autoplayRunIdRef = React.useRef(0)
   const speedIdxRef = React.useRef(0)
   const paragraphRefs = React.useRef<(HTMLParagraphElement | null)[]>([])
-  const activeTickerRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
 
   React.useEffect(() => {
     const saved = window.localStorage.getItem(AUTOPLAY_SPEED_KEY)
@@ -347,10 +379,6 @@ export default function CeritaReadPage() {
   const stopAutoplay = React.useCallback(() => {
     autoplayStopRef.current = true
     autoplayRunIdRef.current += 1
-    if (activeTickerRef.current) {
-      clearInterval(activeTickerRef.current)
-      activeTickerRef.current = null
-    }
     cancelTTS()
     setAutoplayOn(false)
     setPlayingParaIdx(null)
@@ -381,6 +409,7 @@ export default function CeritaReadPage() {
     cancelTTS()
     autoplayStopRef.current = false
     const runId = (autoplayRunIdRef.current += 1)
+    const storyVoiceId = getEdgeVoiceForSession()
     setAutoplayOn(true)
 
     const cancelled = () => autoplayStopRef.current || runId !== autoplayRunIdRef.current
@@ -419,62 +448,17 @@ export default function CeritaReadPage() {
         sentences.push({ text: paraText, start: 0, end: paraText.length })
       }
 
-      for (const sent of sentences) {
+      const speechChunks = splitStoryForSpeech(paraText)
+      for (const sent of speechChunks) {
         if (cancelled()) return
 
         const currentRate = AUTOPLAY_SPEEDS[speedIdxRef.current]?.rate ?? 1
 
-        // Kumpulkan semua kata di kalimat ini beserta jadwal waktu relatifnya
-        const sentenceWords: { wordIdx: number; startMs: number; endMs: number; isPunctuation: boolean }[] = []
-        const baseCharMs = 245 / currentRate
-        let timeCursor = 0
-
-        for (let j = 0; j < segments.length; j++) {
-          const r = segRanges[j]
-          if (r.start >= sent.start && r.end <= sent.end) {
-            const text = segments[j].hanzi
-            const isPunctuation = isPunct(text)
-            let dur = 0
-            if (isPunctuation) {
-              if (/[，,、]/.test(text)) dur = baseCharMs * 1.1
-              else if (/[。！？!?]/.test(text)) dur = baseCharMs * 1.6
-              else dur = baseCharMs * 0.7
-            } else {
-              dur = Math.max(1, [...text].length) * baseCharMs
-            }
-
-            sentenceWords.push({
-              wordIdx: j,
-              startMs: timeCursor,
-              endMs: timeCursor + dur,
-              isPunctuation,
-            })
-            timeCursor += dur
-          }
-        }
-
-        // Jalankan ticker animasi highlight per kata (berfungsi realtime baik ada event onboundary maupun tidak)
-        let tickerInterval: ReturnType<typeof setInterval> | null = null
-        const startTime = performance.now()
-
         // Set kata pertama yang bukan tanda baca di awal kalimat
-        const firstWord = sentenceWords.find((w) => !w.isPunctuation)
-        if (firstWord) {
-          setActiveWordIdx({ paraIdx: i, wordIdx: firstWord.wordIdx })
-        }
-
-        tickerInterval = setInterval(() => {
-          if (cancelled()) {
-            if (tickerInterval) clearInterval(tickerInterval)
-            return
-          }
-          const elapsed = performance.now() - startTime
-          const active = sentenceWords.find((w) => elapsed >= w.startMs && elapsed < w.endMs)
-          if (active && !active.isPunctuation) {
-            setActiveWordIdx({ paraIdx: i, wordIdx: active.wordIdx })
-          }
-        }, 30)
-        activeTickerRef.current = tickerInterval
+        const firstWordIdx = segments.findIndex((segment, index) =>
+          segRanges[index].start >= sent.start && segRanges[index].end <= sent.end && !isPunct(segment.hanzi),
+        )
+        if (firstWordIdx >= 0) setActiveWordIdx({ paraIdx: i, wordIdx: firstWordIdx })
 
         // Bacakan kalimat utuh sampai selesai. Jika browser menembakkan event boundary, sinkronkan langsung
         await speakParagraph(sent.text, currentRate, (charIndex) => {
@@ -484,19 +468,12 @@ export default function CeritaReadPage() {
           if (match && !isPunct(segments[match.wordIdx].hanzi)) {
             setActiveWordIdx({ paraIdx: i, wordIdx: match.wordIdx })
           }
-        })
-
-        if (tickerInterval) {
-          clearInterval(tickerInterval)
-          tickerInterval = null
-        }
-        activeTickerRef.current = null
+        }, undefined, storyVoiceId)
 
         if (cancelled()) return
 
         // Update progress bar berbasis selesainya pembacaan kalimat demi kalimat oleh TTS
-        const sIdx = sentences.indexOf(sent)
-        const sentenceRatio = (sIdx + 1) / sentences.length
+        const sentenceRatio = sent.end / Math.max(1, paraText.length)
         const currentProgressRatio = (i + sentenceRatio) / data.paragraphs.length
         const calculatedPct = Math.min(100, Math.round(currentProgressRatio * 100))
 
@@ -509,15 +486,15 @@ export default function CeritaReadPage() {
           return next
         })
 
-        // Jeda napas alami antar kalimat (250ms)
-        await new Promise((resolve) => setTimeout(resolve, 250))
+        // Keep sentence transitions short; synthesis itself already provides a natural pause.
+        await new Promise((resolve) => setTimeout(resolve, 80))
       }
 
       setActiveWordIdx(null)
 
-      // Jeda wajar antar paragraf (600ms)
+      // Keep paragraph transitions responsive while preserving a brief pause.
       if (i < data.paragraphs.length - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 600))
+        await new Promise((resolve) => setTimeout(resolve, 150))
       }
       if (cancelled()) return
     }
@@ -553,6 +530,7 @@ export default function CeritaReadPage() {
     cancelTTS()
     autoplayStopRef.current = false
     const runId = (autoplayRunIdRef.current += 1)
+    const paragraphVoiceId = getEdgeVoiceForSession()
     const cancelled = () => autoplayStopRef.current || runId !== autoplayRunIdRef.current
 
     setPlayingParaIdx(pi)
@@ -582,43 +560,14 @@ export default function CeritaReadPage() {
 
     const currentRate = AUTOPLAY_SPEEDS[speedIdxRef.current]?.rate ?? 1
 
-    for (const sent of sentences) {
+    const speechChunks = splitStoryForSpeech(paraText)
+    for (const sent of speechChunks) {
       if (cancelled()) break
 
-      const sentenceWords: { wordIdx: number; startMs: number; endMs: number; isPunctuation: boolean }[] = []
-      const baseCharMs = 245 / currentRate
-      let timeCursor = 0
-
-      for (let j = 0; j < segments.length; j++) {
-        const r = segRanges[j]
-        if (r.start >= sent.start && r.end <= sent.end) {
-          const text = segments[j].hanzi
-          const isPunctuation = isPunct(text)
-          let dur = 0
-          if (isPunctuation) {
-            if (/[，,、]/.test(text)) dur = baseCharMs * 1.1
-            else if (/[。！？!?]/.test(text)) dur = baseCharMs * 1.6
-            else dur = baseCharMs * 0.7
-          } else {
-            dur = Math.max(1, [...text].length) * baseCharMs
-          }
-          sentenceWords.push({ wordIdx: j, startMs: timeCursor, endMs: timeCursor + dur, isPunctuation })
-          timeCursor += dur
-        }
-      }
-
-      const firstWord = sentenceWords.find((w) => !w.isPunctuation)
-      if (firstWord) setActiveWordIdx({ paraIdx: pi, wordIdx: firstWord.wordIdx })
-
-      let tickerInterval: ReturnType<typeof setInterval> | null = null
-      const startTime = performance.now()
-      tickerInterval = setInterval(() => {
-        if (cancelled()) { if (tickerInterval) clearInterval(tickerInterval); return }
-        const elapsed = performance.now() - startTime
-        const active = sentenceWords.find((w) => elapsed >= w.startMs && elapsed < w.endMs)
-        if (active && !active.isPunctuation) setActiveWordIdx({ paraIdx: pi, wordIdx: active.wordIdx })
-      }, 30)
-      activeTickerRef.current = tickerInterval
+      const firstWordIdx = segments.findIndex((segment, index) =>
+        segRanges[index].start >= sent.start && segRanges[index].end <= sent.end && !isPunct(segment.hanzi),
+      )
+      if (firstWordIdx >= 0) setActiveWordIdx({ paraIdx: pi, wordIdx: firstWordIdx })
 
       await speakParagraph(sent.text, currentRate, (charIndex) => {
         if (cancelled()) return
@@ -627,13 +576,10 @@ export default function CeritaReadPage() {
         if (match && !isPunct(segments[match.wordIdx].hanzi)) {
           setActiveWordIdx({ paraIdx: pi, wordIdx: match.wordIdx })
         }
-      })
-
-      if (tickerInterval) { clearInterval(tickerInterval); tickerInterval = null }
-      activeTickerRef.current = null
+      }, undefined, paragraphVoiceId)
 
       if (cancelled()) break
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      await new Promise((resolve) => setTimeout(resolve, 80))
     }
 
     if (runId === autoplayRunIdRef.current) {

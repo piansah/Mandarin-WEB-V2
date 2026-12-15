@@ -789,11 +789,7 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
     })
     const first = ranges.find(range => isHanzi(playableSegments[range.index].hanzi[0] ?? ""))
     setActiveSegment(first?.index ?? 0)
-    let playbackRate = 1
-    const totalChars = Math.max(1, sentence.length)
-    let lastActiveCharIndex = 0
     let lastActiveSegment = first?.index ?? -1
-    const startedAt = performance.now()
     const findWordRange = (charIndex: number) => {
       const exact = ranges.find(range => charIndex >= range.start && charIndex < range.end)
       if (exact && isHanzi(playableSegments[exact.index].hanzi[0] ?? "")) return exact
@@ -814,21 +810,7 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
         setActiveSegment(range.index)
       }
     }
-    const fallback = window.setInterval(() => {
-      if (playbackId.current !== currentPlaybackId) return
-      // Normal tetap 260 ms. Pelan/Lambat dipercepat agar highlight tidak
-      // tertinggal dari audio pada voice browser yang lebih cepat.
-      const msPerChar = playbackRate >= 0.95 ? 260 : playbackRate >= 0.5 ? 350 : 450
-      const estimatedIndex = Math.min(totalChars - 1, Math.floor((performance.now() - startedAt) / msPerChar))
-      if (estimatedIndex > lastActiveCharIndex) {
-        // Batasi satu langkah karakter per tick agar tab yang sempat tertahan
-        // tidak membuat highlight meloncat beberapa kata sekaligus.
-        lastActiveCharIndex = Math.min(estimatedIndex, lastActiveCharIndex + 1)
-        applyCharacterIndex(lastActiveCharIndex)
-      }
-    }, 50)
-    void speakParagraph(sentence, undefined, undefined, rate => { playbackRate = rate }).finally(() => {
-      window.clearInterval(fallback)
+    void speakParagraph(sentence, undefined, applyCharacterIndex).finally(() => {
       if (playbackId.current === currentPlaybackId) setActiveSegment(null)
     })
   }, [segments, sentence])
