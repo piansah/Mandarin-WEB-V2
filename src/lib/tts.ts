@@ -58,6 +58,7 @@ let tapCount = 0
 let tapTimer: ReturnType<typeof setTimeout> | null = null
 let badgeTimer: ReturnType<typeof setTimeout> | null = null
 let pendingTapSpeakId = 0
+let lastTapSpeakAt = 0
 let voicesListenerReady = false
 let voicesLoadAttempted = false
 let currentText: string | null = null
@@ -571,7 +572,10 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   // rapid taps from opening several Edge WebSockets; only the newest tap is
   // sent to Edge.
   stopActiveEdgePlayback()
-  await new Promise(resolve => setTimeout(resolve, 90))
+  const now = Date.now()
+  const coalesceDelay = now - lastTapSpeakAt < 250 ? 80 : 0
+  lastTapSpeakAt = now
+  if (coalesceDelay) await new Promise(resolve => setTimeout(resolve, coalesceDelay))
   if (tapSpeakId !== pendingTapSpeakId) return
   const speed = selectTapSpeed(text)
 

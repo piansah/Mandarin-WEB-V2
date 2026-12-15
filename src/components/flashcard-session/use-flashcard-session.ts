@@ -238,7 +238,9 @@ export function useFlashcardSession({
     const nextCard = nextIndex < totalOriginal
       ? orderedCards[nextIndex]
       : repeatQueue[nextIndex - totalOriginal]
-    if (nextCard?.hanzi) prefetchTts(nextCard.hanzi)
+    if (!nextCard?.hanzi) return
+    const timer = setTimeout(() => prefetchTts(nextCard.hanzi), 1200)
+    return () => clearTimeout(timer)
   }, [done, idx, totalOriginal, orderedCards, repeatQueue])
 
   React.useEffect(() => {
