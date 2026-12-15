@@ -90,8 +90,6 @@ export default function CumulativeFlashcardSessionPage() {
     })
     const first = ranges.find(range => !segments[range.index].isPunct)
     if (first) setActivePlayback({ itemId: item.id, segmentIndex: first.index })
-    let playbackRate = 1
-    const startedAt = performance.now()
     const findWordRange = (charIndex: number) => {
       const exact = ranges.find(entry => charIndex >= entry.start && charIndex < entry.end)
       if (exact && !segments[exact.index].isPunct) return exact
@@ -103,8 +101,6 @@ export default function CumulativeFlashcardSessionPage() {
         .filter(entry => entry.end <= charIndex)
         .at(-1)
     }
-    const totalChars = Math.max(1, item.hanzi.length)
-    let lastActiveCharIndex = 0
     let lastActiveSegment = first?.index ?? -1
     const applyCharacterIndex = (charIndex: number) => {
       const range = findWordRange(charIndex)
@@ -113,21 +109,7 @@ export default function CumulativeFlashcardSessionPage() {
         setActivePlayback({ itemId: item.id, segmentIndex: range.index })
       }
     }
-    const fallback = window.setInterval(() => {
-      if (playbackId.current !== currentPlaybackId) return
-      // Normal tetap 260 ms. Pelan/Lambat dipercepat agar highlight tidak
-      // tertinggal dari audio pada voice browser yang lebih cepat.
-      const msPerChar = playbackRate >= 0.95 ? 260 : playbackRate >= 0.5 ? 350 : 450
-      const estimatedIndex = Math.min(totalChars - 1, Math.floor((performance.now() - startedAt) / msPerChar))
-      if (estimatedIndex > lastActiveCharIndex) {
-        // Batasi satu langkah karakter per tick agar keterlambatan frame tidak
-        // membuat highlight meloncat melewati beberapa kosakata.
-        lastActiveCharIndex = Math.min(estimatedIndex, lastActiveCharIndex + 1)
-        applyCharacterIndex(lastActiveCharIndex)
-      }
-    }, 50)
-    void speakParagraph(item.hanzi, undefined, undefined, rate => { playbackRate = rate }).finally(() => {
-      window.clearInterval(fallback)
+    void speakParagraph(item.hanzi, undefined, applyCharacterIndex).finally(() => {
       if (playbackId.current === currentPlaybackId) setActivePlayback(null)
     })
   }, [segmentedItems])

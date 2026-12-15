@@ -9,6 +9,44 @@ const speeds: TtsSpeed[] = [
   { rate: 0.4, label: "🐌 Lambat" },
 ]
 
+export type TtsVoice = {
+  id: string
+  name: string
+  gender: "male" | "female" | "unknown"
+  provider: "edge" | "browser"
+}
+
+const edgeNeuralVoices: TtsVoice[] = [
+  { id: "zh-CN-XiaoxiaoNeural", name: "Xiaoxiao (Cewek)", gender: "female", provider: "edge" },
+  { id: "zh-CN-YunxiNeural", name: "Yunxi (Cowok)", gender: "male", provider: "edge" },
+  { id: "zh-CN-YunyangNeural", name: "Yunyang (Cowok)", gender: "male", provider: "edge" },
+  { id: "zh-CN-XiaoyiNeural", name: "Xiaoyi (Cewek)", gender: "female", provider: "edge" },
+  { id: "zh-CN-YunjianNeural", name: "Yunjian (Cowok)", gender: "male", provider: "edge" },
+  { id: "zh-CN-XiaoxuanNeural", name: "Xiaoxuan (Cewek)", gender: "female", provider: "edge" },
+]
+
+function getBrowserVoices(): TtsVoice[] {
+  if (!isSupported()) return []
+  loadVoices()
+
+  // Filter hanya voice Mandarin dari browser
+  const zhVoices = voices.filter(voice =>
+    voice.lang === "zh-CN" ||
+    voice.lang === "zh-TW" ||
+    voice.lang === "zh-HK" ||
+    voice.lang.startsWith("zh") ||
+    /mandarin|chinese/i.test(voice.name),
+  )
+
+  return zhVoices.map(voice => ({
+    id: voice.name,
+    name: voice.name,
+    gender: voice.name.toLowerCase().includes("female") || voice.name.toLowerCase().includes("xiaoxiao") || voice.name.toLowerCase().includes("xiaoyi") || voice.name.toLowerCase().includes("xiaoxuan") ? "female" :
+           voice.name.toLowerCase().includes("male") || voice.name.toLowerCase().includes("yunxi") || voice.name.toLowerCase().includes("yunyang") || voice.name.toLowerCase().includes("yunjian") ? "male" : "unknown",
+    provider: "browser" as const,
+  }))
+}
+
 let voices: SpeechSynthesisVoice[] = []
 let tapText: string | null = null
 let tapCount = 0
@@ -20,6 +58,40 @@ let voicesLoadAttempted = false
 let currentText: string | null = null
 let badgePositionObserver: ResizeObserver | null = null
 let badgePositionTarget: HTMLElement | null = null
+let selectedVoice: TtsVoice | null = edgeNeuralVoices[0]
+let lastVoiceIndex = -1
+let tapVoiceText: string | null = null
+let tapVoice: TtsVoice | null = null
+let rotateVoices = true
+let currentAudio: HTMLAudioElement | null = null
+let currentAudioUrl: string | null = null
+let currentAudioFinish: (() => void) | null = null
+let currentTtsController: AbortController | null = null
+const ttsClientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+let ttsRequestId = 0
+type TtsWordBoundary = { charIndex: number; start: number; end: number }
+
+function stopActiveEdgePlayback() {
+  currentTtsController?.abort()
+  currentTtsController = null
+
+  const audio = currentAudio
+  const audioUrl = currentAudioUrl
+  const finish = currentAudioFinish
+  currentAudio = null
+  currentAudioUrl = null
+  currentAudioFinish = null
+
+  if (audio) {
+    audio.onended = null
+    audio.onerror = null
+    audio.pause()
+    audio.removeAttribute("src")
+    audio.load()
+  }
+  if (audioUrl) URL.revokeObjectURL(audioUrl)
+  finish?.()
+}
 
 function positionSpeedBadge(badge: HTMLElement) {
   const content = document.querySelector<HTMLElement>('[data-slot="sidebar-inset"]')
@@ -129,28 +201,149 @@ function findBestMandarinVoice(): SpeechSynthesisVoice | null {
   return mainland || zhVoices[0]
 }
 
-export function speakMandarin(text: string, options: { silent?: boolean; rate?: number } = {}) {
+function getNextVoice(text: string): TtsVoice {
+  // Edge neural voices only. Browser speech voices are intentionally disabled.
+  if (rotateVoices) {
+    if (tapVoiceText === text && tapVoice) return tapVoice
+
+    let nextIndex = Math.floor(Math.random() * edgeNeuralVoices.length)
+    if (edgeNeuralVoices.length > 1 && nextIndex === lastVoiceIndex) {
+      nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (edgeNeuralVoices.length - 1))) % edgeNeuralVoices.length
+    }
+    lastVoiceIndex = nextIndex
+    tapVoiceText = text
+    tapVoice = edgeNeuralVoices[nextIndex]
+    return tapVoice
+  }
+
+  return selectedVoice?.provider === "edge" ? selectedVoice : edgeNeuralVoices[0]
+}
+
+export function getEdgeVoiceForSession(): string {
+  if (!rotateVoices) return selectedVoice?.provider === "edge" ? selectedVoice.id : edgeNeuralVoices[0].id
+
+  let nextIndex = Math.floor(Math.random() * edgeNeuralVoices.length)
+  if (edgeNeuralVoices.length > 1 && nextIndex === lastVoiceIndex) {
+    nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (edgeNeuralVoices.length - 1))) % edgeNeuralVoices.length
+  }
+  lastVoiceIndex = nextIndex
+  return edgeNeuralVoices[nextIndex].id
+}
+
+async function speakWithEdgeTTS(
+  text: string,
+  voiceId: string,
+  rate = 1,
+  onBoundary?: (charIndex: number) => void,
+): Promise<void> {
+  stopActiveEdgePlayback()
+  const controller = new AbortController()
+  const requestId = ++ttsRequestId
+  currentTtsController = controller
+
+  try {
+    const response = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: voiceId, clientId: ttsClientId, requestId }),
+      signal: controller.signal,
+    })
+
+    if (controller.signal.aborted) return
+    if (response.status === 204 || response.status === 409) return
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.warn("Edge TTS API error:", errorText)
+      throw new Error("Failed to synthesize speech")
+    }
+
+    let wordBoundaries: TtsWordBoundary[] = []
+    const encodedBoundaries = response.headers.get("X-TTS-Boundaries")
+    if (encodedBoundaries) {
+      try {
+        const base64 = encodedBoundaries.replace(/-/g, "+").replace(/_/g, "/")
+        const binary = atob(base64)
+        const bytes = Uint8Array.from(binary, character => character.charCodeAt(0))
+        wordBoundaries = JSON.parse(new TextDecoder().decode(bytes)) as TtsWordBoundary[]
+      } catch {
+        wordBoundaries = []
+      }
+    }
+
+    const audioUrl = URL.createObjectURL(await response.blob())
+    if (controller.signal.aborted) {
+      URL.revokeObjectURL(audioUrl)
+      return
+    }
+
+    const audio = new Audio(audioUrl)
+    audio.playbackRate = rate
+    audio.preservesPitch = true
+    currentAudio = audio
+    currentAudioUrl = audioUrl
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false
+      let boundaryIndex = 0
+      let animationFrame = 0
+      const syncWordHighlight = () => {
+        const elapsedMs = audio.currentTime * 1000
+        while (wordBoundaries[boundaryIndex] && wordBoundaries[boundaryIndex].start <= elapsedMs + 20) {
+          onBoundary?.(wordBoundaries[boundaryIndex].charIndex)
+          boundaryIndex += 1
+        }
+        if (!audio.paused && !audio.ended) animationFrame = requestAnimationFrame(syncWordHighlight)
+      }
+      const finish = (error?: Error) => {
+        if (settled) return
+        settled = true
+        cancelAnimationFrame(animationFrame)
+        audio.onended = null
+        audio.onerror = null
+        audio.onplay = null
+        audio.ontimeupdate = null
+        if (currentAudio === audio) {
+          currentAudio = null
+          currentAudioUrl = null
+          currentAudioFinish = null
+          URL.revokeObjectURL(audioUrl)
+        }
+        if (error) reject(error)
+        else resolve()
+      }
+      currentAudioFinish = () => finish()
+      audio.onended = () => finish()
+      audio.onerror = () => finish(new Error("Failed to play synthesized speech"))
+      audio.onplay = () => { animationFrame = requestAnimationFrame(syncWordHighlight) }
+      audio.ontimeupdate = syncWordHighlight
+      void audio.play().catch(error => {
+        finish(error instanceof Error ? error : new Error("Failed to play synthesized speech"))
+      })
+    })
+  } catch (error) {
+    if (!controller.signal.aborted) throw error
+  } finally {
+    if (currentTtsController === controller) currentTtsController = null
+  }
+}
+
+function speakWithBrowserTTS(text: string, rate: number, voice?: SpeechSynthesisVoice | null) {
   if (!isSupported() || !text.trim()) return
-
-  const now = Date.now()
-  // Remove cooldown for first tap to make it more responsive
-  if (now - lastSpeakAt < 100 && tapCount > 0) return
-  lastSpeakAt = now
-
-  ensureVoiceListener()
-  if (!voices.length) loadVoices()
-
-  const speed = selectTapSpeed(text)
-
-  if (!options.silent) showSpeedBadge(speed.label)
 
   window.speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = "zh-CN"
-  utterance.rate = options.rate ?? speed.rate
+  utterance.rate = rate
   utterance.pitch = 1
   utterance.volume = 1
-  utterance.voice = findBestMandarinVoice()
+
+  // Pastikan voice adalah SpeechSynthesisVoice yang valid
+  if (voice && typeof voice.name === "string" && typeof voice.lang === "string") {
+    utterance.voice = voice
+  } else {
+    utterance.voice = findBestMandarinVoice()
+  }
+
   utterance.onend = () => { currentText = null }
   utterance.onerror = () => { currentText = null }
 
@@ -158,71 +351,92 @@ export function speakMandarin(text: string, options: { silent?: boolean; rate?: 
   window.speechSynthesis.speak(utterance)
 }
 
-export function speakParagraph(
-  text: string,
-  rate: number | undefined = undefined,
-  onBoundary?: (charIndex: number) => void,
-  onRate?: (rate: number) => void
-): Promise<void> {
-  return new Promise((resolve) => {
-    if (!isSupported() || !text.trim()) {
-      resolve()
+export async function speakMandarin(text: string, options: { silent?: boolean; rate?: number } = {}) {
+  if (!text.trim()) return
+
+  const now = Date.now()
+  // Remove cooldown for first tap to make it more responsive
+  if (now - lastSpeakAt < 100 && tapCount > 0) return
+  lastSpeakAt = now
+
+  const speed = selectTapSpeed(text)
+
+  if (!options.silent) showSpeedBadge(speed.label)
+
+  const voiceToUse = getNextVoice(text)
+
+  if (voiceToUse && "provider" in voiceToUse && voiceToUse.provider === "edge") {
+    try {
+      await speakWithEdgeTTS(text, voiceToUse.id, options.rate ?? speed.rate)
+      currentText = null
+      return
+    } catch (error) {
+      console.warn("Edge TTS failed:", error)
       return
     }
-    ensureVoiceListener()
-    if (!voices.length) loadVoices()
+  }
+}
 
-    const selectedSpeed = rate === undefined ? selectTapSpeed(text) : null
-    const effectiveRate = rate ?? selectedSpeed?.rate ?? 1
-    onRate?.(effectiveRate)
-    if (selectedSpeed) showSpeedBadge(selectedSpeed.label)
+export async function speakParagraph(
+  text: string,
+  rate: number | undefined = undefined,
+  _onBoundary?: (charIndex: number) => void,
+  onRate?: (rate: number) => void,
+  voiceId?: string,
+): Promise<void> {
+  if (!text.trim()) return
 
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = "zh-CN"
-    utterance.rate = effectiveRate
-    utterance.pitch = 1
-    utterance.volume = 1
-    utterance.voice = findBestMandarinVoice()
+  const selectedSpeed = rate === undefined ? selectTapSpeed(text) : null
+  const effectiveRate = rate ?? selectedSpeed?.rate ?? 1
+  onRate?.(effectiveRate)
+  if (selectedSpeed) showSpeedBadge(selectedSpeed.label)
 
-    let settled = false
-    const finish = () => {
-      if (settled) return
-      settled = true
-      currentText = null
-      resolve()
-    }
-
-    if (onBoundary) {
-      utterance.onboundary = (e) => {
-        if (typeof e.charIndex === "number") {
-          onBoundary(e.charIndex)
-        }
-      }
-    }
-
-    // Safety timeout untuk mencegah macet jika browser tidak menembakkan event onend
-    const maxDurationMs = Math.max(5000, Math.round((text.length / Math.max(effectiveRate, 0.3)) * 600) + 4000)
-    const timer = setTimeout(finish, maxDurationMs)
-
-    const wrappedFinish = () => {
-      clearTimeout(timer)
-      finish()
-    }
-    utterance.onend = wrappedFinish
-    utterance.onerror = wrappedFinish
-
-    currentText = text
-    window.speechSynthesis.speak(utterance)
-  })
+  try {
+    await speakWithEdgeTTS(text, voiceId ?? getNextVoice(text).id, effectiveRate, _onBoundary)
+    currentText = null
+  } catch (error) {
+    console.warn("Edge TTS failed:", error)
+  }
 }
 
 export function cancelTTS() {
-  if (!isSupported()) return
   currentText = null
+  stopActiveEdgePlayback()
   tapText = null
   tapCount = 0
   if (tapTimer) clearTimeout(tapTimer)
   tapTimer = null
-  window.speechSynthesis.cancel()
+  if (isSupported()) window.speechSynthesis.cancel()
+}
+
+export function getAvailableVoices(): TtsVoice[] {
+  return edgeNeuralVoices
+}
+
+export async function previewEdgeVoice(voiceId: string): Promise<void> {
+  if (!edgeNeuralVoices.some(voice => voice.id === voiceId)) return
+  try {
+    await speakWithEdgeTTS("你好", voiceId, 1)
+  } catch (error) {
+    console.warn("Edge TTS voice preview failed:", error)
+  }
+}
+
+export function setSelectedVoice(voice: TtsVoice | null) {
+  selectedVoice = voice?.provider === "edge" ? voice : edgeNeuralVoices[0]
+}
+
+export function getSelectedVoice(): TtsVoice | null {
+  return selectedVoice
+}
+
+export function setRotateVoices(enabled: boolean) {
+  rotateVoices = enabled
+  if (enabled) {
+    lastVoiceIndex = -1
+  }
+}
+
+export function getRotateVoices(): boolean {
+  return rotateVoices
 }

@@ -15,8 +15,10 @@ import { Badge } from "@/components/ui/badge"
 import { BugReportDialog } from "@/components/bug-report-dialog"
 import { fetchUserSettings, updateDisplayName, updateHanziMode, updateHanziFont, signOut, type UserSettings } from "@/lib/user-settings"
 import type { HanziMode } from "@/lib/placement"
-import { User, Mic, LogOut, Save, Check, Type, Smartphone, Download, Share, Bug } from "lucide-react"
+import { User, Mic, LogOut, Save, Check, Type, Smartphone, Download, Share, Bug, Volume2, Shuffle, Play } from "lucide-react"
 import { usePwaInstall } from "@/hooks/use-pwa-install"
+import { getAvailableVoices, getSelectedVoice, setSelectedVoice, getRotateVoices, setRotateVoices, previewEdgeVoice } from "@/lib/tts"
+import type { TtsVoice } from "@/lib/tts"
 export default function SettingsPage() {
   const router = useRouter()
   const [settings, setSettings] = React.useState<UserSettings | null>(null)
@@ -29,6 +31,16 @@ export default function SettingsPage() {
   const [saveSuccess, setSaveSuccess] = React.useState(false)
   const [bugReportOpen, setBugReportOpen] = React.useState(false)
   const { status: pwaStatus, installing: pwaInstalling, installPwa } = usePwaInstall()
+  const [ttsVoices, setTtsVoices] = React.useState<TtsVoice[]>([])
+  const [selectedTtsVoice, setSelectedTtsVoice] = React.useState<TtsVoice | null>(getSelectedVoice())
+  const [rotateVoices, setRotateVoicesState] = React.useState(getRotateVoices())
+
+  React.useEffect(() => {
+    // Load voices after a short delay to ensure browser voices are loaded
+    setTimeout(() => {
+      setTtsVoices(getAvailableVoices())
+    }, 500)
+  }, [])
 
   React.useEffect(() => {
     loadSettings()
@@ -93,6 +105,19 @@ export default function SettingsPage() {
   function showSaveSuccess() {
     setSaveSuccess(true)
     setTimeout(() => setSaveSuccess(false), 2000)
+  }
+
+  function handleTtsVoiceChange(voice: TtsVoice | null) {
+    setSelectedTtsVoice(voice)
+    setSelectedVoice(voice)
+    // Voice selection is just a preference, doesn't disable rotation
+    showSaveSuccess()
+  }
+
+  function handleRotateVoicesChange(enabled: boolean) {
+    setRotateVoicesState(enabled)
+    setRotateVoices(enabled)
+    showSaveSuccess()
   }
 
   async function handleSignOut() {
@@ -231,6 +256,95 @@ export default function SettingsPage() {
               <Button onClick={handleSaveHanziFont} disabled={saving}>
                 {saving ? "Menyimpan..." : "Simpan Perubahan"}
               </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* TTS Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Volume2 className="h-5 w-5" />
+            Suara TTS (Text-to-Speech)
+          </CardTitle>
+          <CardDescription>Pilih suara untuk pengucapan Mandarin</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between p-4 rounded-lg border bg-muted/30">
+            <div>
+              <div className="font-medium">Rotasi Suara (Default)</div>
+              <div className="text-sm text-muted-foreground">Rotasi hanya di antara suara Edge Neural</div>
+            </div>
+            <Button
+              variant={rotateVoices ? "default" : "outline"}
+              onClick={() => handleRotateVoicesChange(!rotateVoices)}
+            >
+              {rotateVoices ? <Shuffle className="h-4 w-4 mr-2" /> : null}
+              {rotateVoices ? "Aktif" : "Nonaktif"}
+            </Button>
+          </div>
+
+          {ttsVoices.length === 0 ? (
+            <div className="p-4 rounded-lg border bg-muted/30">
+              <div className="text-sm text-muted-foreground">
+                Suara Edge Neural tidak tersedia.
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              <div className="text-sm text-muted-foreground mb-2">
+                {rotateVoices ? "Pilihan suara (rotasi aktif - pilihan di-nonaktifkan):" : "Pilih suara:"}
+              </div>
+              {ttsVoices.map((voice) => (
+                <div
+                  key={voice.id}
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 transition-all ${rotateVoices
+                      ? "border-border opacity-50 cursor-not-allowed"
+                      : selectedTtsVoice?.id === voice.id
+                        ? "border-primary bg-primary/5 cursor-pointer"
+                        : "border-border hover:border-primary/50 cursor-pointer"
+                    }`}
+                  onClick={() => !rotateVoices && handleTtsVoiceChange(voice)}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-primary/10">
+                      <Mic className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <div className="font-medium">{voice.name}</div>
+                      <div className="text-sm text-muted-foreground capitalize">{voice.gender}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Dengarkan contoh suara ${voice.name}: 你好 (nǐ hǎo)`}
+                      title="Putar contoh 你好 (nǐ hǎo)"
+                      onClick={event => { event.stopPropagation(); void previewEdgeVoice(voice.id) }}
+                    >
+                      <Play className="h-4 w-4" />
+                      <span>你好</span>
+                    </Button>
+                    {selectedTtsVoice?.id === voice.id && (
+                      <Check className="h-5 w-5 text-primary" />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {rotateVoices && (
+            <div className="p-4 rounded-lg border bg-muted/30">
+              <div className="flex items-center gap-3">
+                <Shuffle className="h-5 w-5 text-primary" />
+                <div className="text-sm text-muted-foreground">
+                  Suara akan bergantian di antara suara Edge Neural. Suara Google dan suara bawaan browser tidak digunakan.
+                </div>
+              </div>
             </div>
           )}
         </CardContent>
