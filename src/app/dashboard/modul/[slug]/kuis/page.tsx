@@ -597,15 +597,12 @@ export default function ModulKuisPage() {
                 }) : <span className="text-sm text-muted-foreground">Ketuk kata untuk menyusun kalimat...</span>}
               </div>
               <div className="flex flex-wrap justify-center gap-2">
-                {shuffledWordBank.map((token) => {
-                  const used = wordAnswer.includes(token.id)
-                  return (
-                    <button key={token.id} type="button" disabled={isChecked || used} onClick={() => { setWordAnswer((current) => [...current, token.id]); if (!answersArePinyin) speakMandarin(token.text) }} className="flex flex-col items-center gap-1 rounded-xl border border-border/70 bg-card px-4 py-3 text-lg font-medium transition-colors hover:border-primary/60 disabled:opacity-35">
+                {shuffledWordBank.filter((token) => !wordAnswer.includes(token.id)).map((token) => (
+                    <button key={token.id} type="button" disabled={isChecked} onClick={() => { setWordAnswer((current) => [...current, token.id]); if (!answersArePinyin) speakMandarin(token.text) }} className="flex flex-col items-center gap-1 rounded-xl border border-border/70 bg-card px-4 py-3 text-lg font-medium transition-colors hover:border-primary/60 disabled:opacity-35">
                       {answersArePinyin ? <TonePinyin text={token.text} /> : <span>{token.text}</span>}
                       {!answersArePinyin && token.pinyin ? <TonePinyin text={token.pinyin} className="text-xs" /> : null}
                     </button>
-                  )
-                })}
+                ))}
               </div>
             </div>
           ) : null}
