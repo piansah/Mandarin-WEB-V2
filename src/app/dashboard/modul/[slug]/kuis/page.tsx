@@ -17,7 +17,6 @@ import { fetchModuleQuiz, fetchSavedModuleQuizResult, saveQuizResult, type Modul
 import { speakMandarin } from "@/lib/tts"
 import { scorePronunciation } from "@/lib/pronunciation-scoring"
 import { shuffle } from "@/lib/array-utils"
-import { useSidebar } from "@/components/ui/sidebar"
 
 type SavedQuizState = {
   answers?: Record<string, string>
@@ -27,16 +26,20 @@ type SavedQuizState = {
 
 type SpeechRecognitionLike = {
   lang: string
+  continuous: boolean
   interimResults: boolean
   maxAlternatives: number
-  onresult: ((event: { results: { 0: { isFinal: boolean; 0: { transcript: string } } } }) => void) | null
+  onresult: ((event: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null
   onerror: (() => void) | null
   onend: (() => void) | null
   start: () => void
   stop: () => void
 }
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
-const MODULE_SPEAKING_PASS_THRESHOLD = 0
+const MODULE_SPEAKING_PASS_THRESHOLD = 80
+const MODULE_SPEAKING_RETRY_THRESHOLD = 60
+const MODULE_SPEAKING_FAILED_ATTEMPTS_BEFORE_RETRY = 3
+const MODULE_SPEAKING_MAX_FAILED_ATTEMPTS = 5
 
 function parsedAnswer(value: string | undefined): unknown {
   if (!value) return null
@@ -77,7 +80,10 @@ function answerIsCorrect(question: ModulQuiz["questions"][number], answer: strin
   if (question.questionType === "speaking") {
     const result = parsedAnswer(answer)
     const minimumAccuracy = MODULE_SPEAKING_PASS_THRESHOLD
-    return Boolean(result && typeof result === "object" && "accuracy" in result && Number(result.accuracy) >= minimumAccuracy)
+    const passThreshold = result && typeof result === "object" && "passThreshold" in result
+      ? Number(result.passThreshold)
+      : minimumAccuracy
+    return Boolean(result && typeof result === "object" && "accuracy" in result && Number(result.accuracy) >= passThreshold)
   }
   return answer === question.correctOptionId
 }
@@ -111,8 +117,6 @@ function readQuizState(): Record<string, SavedQuizState> {
 export default function ModulKuisPage() {
   const params = useParams<{ slug: string }>()
   const router = useRouter()
-  const { pinned, isMobile } = useSidebar()
-  const sidebarOffset = pinned && !isMobile ? '280px' : '0px'
   const [quiz, setQuiz] = React.useState<ModulQuiz | null>(null)
   const [savedQuizResult, setSavedQuizResult] = React.useState<ModulQuizResult | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -129,7 +133,8 @@ export default function ModulKuisPage() {
   const [matchingWrongRightIds, setMatchingWrongRightIds] = React.useState<string[]>([])
   const matchingWrongTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const [pendingMatchId, setPendingMatchId] = React.useState<{ id: string; side: "left" | "right" } | null>(null)
-  const [speechResult, setSpeechResult] = React.useState<{ transcript: string; accuracy: number } | null>(null)
+  const [speechResult, setSpeechResult] = React.useState<{ transcript: string; accuracy: number; passThreshold: number } | null>(null)
+  const [speakingFailedAttempts, setSpeakingFailedAttempts] = React.useState(0)
   const [speechError, setSpeechError] = React.useState<string | null>(null)
   const [isRecording, setIsRecording] = React.useState(false)
   const [feedbackDismissed, setFeedbackDismissed] = React.useState(false)
@@ -226,11 +231,15 @@ export default function ModulKuisPage() {
     setMatchingWrongLeftIds([])
     setMatchingWrongRightIds([])
     setSpeechResult(currentQuestion.questionType === "speaking" && savedAnswer && typeof savedAnswer === "object" && !Array.isArray(savedAnswer) && "transcript" in savedAnswer && "accuracy" in savedAnswer
-      ? { transcript: String(savedAnswer.transcript), accuracy: Number(savedAnswer.accuracy) }
+      ? { transcript: String(savedAnswer.transcript), accuracy: Number(savedAnswer.accuracy), passThreshold: "passThreshold" in savedAnswer ? Number(savedAnswer.passThreshold) : MODULE_SPEAKING_PASS_THRESHOLD }
       : null)
     setPendingMatchId(null)
     setSpeechError(null)
   }, [currentQuestion?.id, answers])
+
+  React.useEffect(() => {
+    setSpeakingFailedAttempts(0)
+  }, [currentQuestion?.id])
 
   React.useEffect(() => () => {
     recognitionRef.current?.stop()
@@ -256,6 +265,11 @@ export default function ModulKuisPage() {
 
   function handleCheckAnswer() {
     if (!currentQuestion || isChecked) return
+    if (currentQuestion.questionType === "speaking" && recognitionRef.current) {
+      recognitionRef.current.stop()
+      recognitionRef.current = null
+      setIsRecording(false)
+    }
     let answerValue: string | null = null
     if (currentQuestion.questionType === "word_order") {
       if (!currentQuestion.correctOrder?.length || wordAnswer.length !== currentQuestion.correctOrder.length) return
@@ -312,25 +326,47 @@ export default function ModulKuisPage() {
       return
     }
     setSpeechResult(null)
+    const attemptPassThreshold = speakingFailedAttempts >= MODULE_SPEAKING_FAILED_ATTEMPTS_BEFORE_RETRY
+      ? MODULE_SPEAKING_RETRY_THRESHOLD
+      : MODULE_SPEAKING_PASS_THRESHOLD
     const recognition = new Recognition()
     recognition.lang = "zh-CN"
+    recognition.continuous = false
     recognition.interimResults = true
     recognition.maxAlternatives = 1
+    let recognizedTranscript = ""
     recognition.onresult = (event) => {
-      const spoken = event.results[0]
-      const transcript = spoken[0].transcript.trim()
-      if (!spoken.isFinal) return
-      setSpeechResult({ transcript, accuracy: scorePronunciation(transcript, target) })
-      setIsRecording(false)
+      recognizedTranscript = Array.from({ length: event.results.length }, (_, index) => event.results[index])
+        .map((result) => result[0].transcript.trim())
+        .filter(Boolean)
+        .join(" ")
+      if (recognizedTranscript) {
+        const accuracy = scorePronunciation(recognizedTranscript, target)
+        setSpeechResult({ transcript: recognizedTranscript, accuracy, passThreshold: attemptPassThreshold })
+      }
     }
     recognition.onerror = () => {
       setSpeechError("Gagal mendengarkan. Pastikan izin mikrofon diberikan, lalu coba lagi.")
       setIsRecording(false)
     }
-    recognition.onend = () => setIsRecording(false)
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null
+      setIsRecording(false)
+      if (recognizedTranscript) {
+        const accuracy = scorePronunciation(recognizedTranscript, target)
+        setSpeechResult({ transcript: recognizedTranscript, accuracy, passThreshold: attemptPassThreshold })
+        if (accuracy < attemptPassThreshold) setSpeakingFailedAttempts((attempts) => Math.min(attempts + 1, MODULE_SPEAKING_MAX_FAILED_ATTEMPTS))
+      }
+    }
     recognitionRef.current = recognition
     setIsRecording(true)
-    recognition.start()
+    try {
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setIsRecording(false)
+      setSpeechError("Mikrofon belum siap. Tunggu sebentar, lalu tekan rekam lagi.")
+    }
   }
 
   function clearWrongMatch() {
@@ -458,15 +494,15 @@ export default function ModulKuisPage() {
         {syncError ? <p className="relative z-10 max-w-sm text-center text-xs text-amber-500">Nilai hanya tersedia di perangkat ini: {syncError}</p> : null}
 
         <div className="relative z-10 flex flex-wrap justify-center gap-2">
-          <div className="flex items-center gap-2 rounded-full border border-border/25 bg-muted/10 py-1.5 pl-2 pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted/15 text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold tabular-nums text-foreground">{correctCount}</span>
-            <span className="text-xs text-muted-foreground">Benar</span>
+          <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-1.5 pl-2 pr-3">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+            <span className="text-sm font-semibold tabular-nums text-emerald-400">{correctCount}</span>
+            <span className="text-xs text-emerald-300">Benar</span>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-border/25 bg-muted/10 py-1.5 pl-2 pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted/15 text-muted-foreground"><XCircle className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold tabular-nums text-foreground">{resolvedWrongCount}</span>
-            <span className="text-xs text-muted-foreground">Salah</span>
+          <div className="flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 py-1.5 pl-2 pr-3">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-400"><XCircle className="h-3.5 w-3.5" /></span>
+            <span className="text-sm font-semibold tabular-nums text-red-400">{resolvedWrongCount}</span>
+            <span className="text-xs text-red-300">Salah</span>
           </div>
         </div>
 
@@ -499,6 +535,8 @@ export default function ModulKuisPage() {
     ? completeFillBlankSentence(currentQuestion.questionText, correctAnswerText)
     : ""
   const questionHanziMark = currentQuestion.questionText.match(/[\u3400-\u9fff]/)?.[0] ?? "学"
+  const speakingTargetText = currentQuestion.speakingTarget ?? correctAnswerText
+  const speakingHanziCount = (speakingTargetText.match(/[\u3400-\u9fff]/g) ?? []).length
   const feedbackValues = (value: string | string[] | undefined) =>
     value === undefined ? [] : Array.isArray(value) ? value : [value]
   const feedbackHanzi = feedbackValues(currentQuestion.feedback?.hanzi)
@@ -521,12 +559,12 @@ export default function ModulKuisPage() {
     : currentQuestion.questionType === "matching"
       ? Boolean(currentQuestion.matching?.left.length && currentQuestion.matching.correctPairs.length === currentQuestion.matching.left.length && Object.keys(matchingAnswer).length === currentQuestion.matching.left.length)
       : currentQuestion.questionType === "speaking"
-        ? Boolean(speechResult)
+        ? Boolean(speechResult && (speechResult.accuracy >= speechResult.passThreshold || speakingFailedAttempts >= MODULE_SPEAKING_MAX_FAILED_ATTEMPTS))
         : Boolean(selectedOptionId)
   const promptParts = currentQuestion.questionText.split(/(__+|_{2,})/g)
 
   return (
-    <div className="relative flex h-[calc(100dvh-5rem)] min-w-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <PracticeHeader
         title={quiz.title}
         subtitle={`${questions.length} soal · Kuis Modul`}
@@ -536,7 +574,7 @@ export default function ModulKuisPage() {
       />
 
       <main className="flex w-full flex-1 flex-col overflow-hidden">
-        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-8 pb-32">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-5 sm:px-6 sm:pt-8 sm:pb-8">
           <section className="relative isolate flex flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-border/70 bg-card p-5 pt-14 sm:p-8 sm:pt-16 max-w-5xl mx-auto w-full min-h-0">
           <span aria-hidden="true" className="pointer-events-none absolute -bottom-12 -right-4 z-0 select-none font-hanzi text-[11rem] font-black leading-none text-primary/[0.045] sm:-bottom-16 sm:right-2 sm:text-[14rem]">{questionHanziMark}</span>
           <div className="absolute left-5 right-5 top-5 z-10 flex items-center justify-between sm:left-8 sm:right-8 sm:top-8">
@@ -624,7 +662,11 @@ export default function ModulKuisPage() {
                       return <button key={item.id} type="button" disabled={isChecked || matched} onClick={(event) => {
                         event.currentTarget.blur()
                         chooseMatch(item.id, columnIndex === 0 ? "left" : "right")
-                      }} data-bottom-accent="off" className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-red-500 bg-red-500/10 text-foreground" : matchedRight || (columnIndex === 1 && matched) ? "border-primary/60 bg-primary/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>{item.pinyin ? <TonePinyin text={item.pinyin} /> : <span>{item.text}</span>}</button>
+                      }} data-bottom-accent="off" className={`relative z-10 h-full min-h-14 rounded-2xl border p-3 text-sm font-medium transition-colors sm:p-4 sm:text-base ${selected && !isWrong ? "quiz-choice-selected" : ""} ${isWrong ? "border-red-500 bg-red-500/10 text-foreground" : matchedRight || (columnIndex === 1 && matched) ? "border-primary/60 bg-primary/5" : selected ? "border-primary bg-primary/10" : "border-border/70 hover:border-border hover:bg-muted/40"}`}>
+                        {columnIndex === 1 && item.pinyin
+                          ? <TonePinyin text={item.pinyin} />
+                          : <span className={columnIndex === 0 ? "font-hanzi" : undefined}>{item.text}</span>}
+                      </button>
                     })}
                   </div>
                 ))}
@@ -633,13 +675,14 @@ export default function ModulKuisPage() {
           ) : null}
 
           {currentQuestion.questionType === "speaking" ? (
-            <div className="relative z-10 flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-background/50 p-5 text-center">
-              <p className="text-3xl font-bold tracking-wide text-foreground"><TonePinyin text={currentQuestion.speakingTarget ?? correctAnswerText} /></p>
+            <div className="relative z-10 flex flex-col items-center gap-4 text-center">
+              <div className="relative flex min-h-52 w-full items-center justify-center rounded-2xl border border-border/60 bg-background/50 px-14 pb-10 pt-20 sm:min-h-60 sm:pb-12 sm:pt-24">
+                <button type="button" data-bottom-accent="off" aria-label="Putar suara Hanzi" onClick={() => speakMandarin(speakingTargetText)} className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"><Volume2 className="h-5 w-5" /></button>
+                <p className={`max-w-full text-center font-bold tracking-wide text-foreground ${speakingHanziCount <= 6 ? "whitespace-nowrap text-[clamp(1.25rem,7vw,3rem)] sm:text-5xl" : "line-clamp-2 text-4xl sm:text-5xl"}`}><TonePinyin text={speakingTargetText} /></p>
+              </div>
               <button type="button" disabled={isChecked || isRecording} onClick={startSpeakingAttempt} className="grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95 disabled:opacity-50"><Mic className="h-7 w-7" /></button>
-              {isRecording ? <button type="button" data-bottom-accent="off" onClick={() => recognitionRef.current?.stop()} className="text-sm font-medium text-muted-foreground">Berhenti merekam</button> : null}
-              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong><TonePinyin text={speechResult.transcript} /></strong></p><p className="font-semibold text-primary">Akurasi {speechResult.accuracy}% · batas lulus {MODULE_SPEAKING_PASS_THRESHOLD}%</p></div> : null}
+              {speechResult ? <div className="space-y-1 text-sm"><p>Hasil yang terdengar: <strong><TonePinyin text={speechResult.transcript} /></strong></p><p className="font-semibold text-primary">Akurasi {speechResult.accuracy}% · batas lulus {speechResult.passThreshold}%</p>{speakingFailedAttempts >= MODULE_SPEAKING_MAX_FAILED_ATTEMPTS ? <p className="text-red-400">Batas percobaan tercapai. Jawaban ditandai salah.</p> : speakingFailedAttempts >= MODULE_SPEAKING_FAILED_ATTEMPTS_BEFORE_RETRY ? <p className="text-muted-foreground">Batas percobaan berikutnya turun menjadi {MODULE_SPEAKING_RETRY_THRESHOLD}%.</p> : null}</div> : null}
               {speechError ? <p className="text-sm text-red-500">{speechError}</p> : null}
-              {speechResult && !isChecked ? <button type="button" data-bottom-accent="off" onClick={startSpeakingAttempt} className="text-sm text-primary hover:underline">Rekam ulang</button> : null}
             </div>
           ) : null}
 
@@ -648,11 +691,8 @@ export default function ModulKuisPage() {
       </main>
 
       {!isChecked || feedbackDismissed ? (
-        <div
-          className="fixed bottom-0 right-0 z-30 border-t border-border/40 bg-background/95 backdrop-blur-md transition-[left] duration-200 ease-linear"
-          style={{ left: sidebarOffset }}
-        >
-          <div className="flex w-full items-center justify-between gap-3 px-4 py-4 md:px-8 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <div className="shrink-0 border-t border-border/40 bg-background/95 backdrop-blur-md">
+          <div className="flex w-full items-center justify-between gap-3 px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-8">
             <button
               type="button"
               disabled={currentIndex === 0}
@@ -674,7 +714,7 @@ export default function ModulKuisPage() {
             ) : (
               <button
                 type="button"
-                disabled={!canCheckAnswer || isRecording}
+                disabled={!canCheckAnswer || (isRecording && currentQuestion.questionType !== "speaking")}
                 onClick={handleCheckAnswer}
                 className="h-11 min-w-32 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
