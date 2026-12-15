@@ -68,6 +68,10 @@ let lastVoiceIndex = -1
 let tapVoiceText: string | null = null
 let tapVoice: TtsVoice | null = null
 let rotateVoices = true
+const voiceByText = new Map<string, TtsVoice>()
+const prefetches = new Map<string, Promise<void>>()
+const prefetchClientId = `tts-prefetch-${Date.now()}-${Math.random().toString(36).slice(2)}`
+let prefetchRequestId = 0
 let currentAudio: HTMLAudioElement | null = null
 let currentAudioUrl: string | null = null
 let currentAudioFinish: (() => void) | null = null
@@ -217,7 +221,8 @@ function findBestMandarinVoice(): SpeechSynthesisVoice | null {
 function getNextVoice(text: string): TtsVoice {
   // Edge neural voices only. Browser speech voices are intentionally disabled.
   if (rotateVoices) {
-    if (tapVoiceText === text && tapVoice) return tapVoice
+    const knownVoice = voiceByText.get(text)
+    if (knownVoice) return knownVoice
 
     let nextIndex = Math.floor(Math.random() * standardEdgeNeuralVoices.length)
     if (standardEdgeNeuralVoices.length > 1 && nextIndex === lastVoiceIndex) {
@@ -226,10 +231,38 @@ function getNextVoice(text: string): TtsVoice {
     lastVoiceIndex = nextIndex
     tapVoiceText = text
     tapVoice = standardEdgeNeuralVoices[nextIndex]
+    voiceByText.set(text, tapVoice)
+    if (voiceByText.size > 500) {
+      const oldestText = voiceByText.keys().next().value
+      if (oldestText) voiceByText.delete(oldestText)
+    }
     return tapVoice
   }
 
   return selectedVoice?.provider === "edge" ? selectedVoice : edgeNeuralVoices[0]
+}
+
+/** Warm the server audio cache for a card that is likely to be opened next. */
+export function prefetchTts(text: string) {
+  const normalizedText = text.trim()
+  if (!normalizedText || normalizedText.length > 2000 || typeof window === "undefined") return
+  const voiceId = getNextVoice(normalizedText).id
+  const key = `${voiceId}\u0000${normalizedText}`
+  if (prefetches.has(key)) return
+
+  const requestId = ++prefetchRequestId
+  const pending = fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: normalizedText, voice: voiceId, clientId: prefetchClientId, requestId, progressive: true }),
+  }).then(async response => {
+    if (response.ok) await response.arrayBuffer()
+  }).catch(() => {})
+  prefetches.set(key, pending)
+  if (prefetches.size > 500) {
+    const oldestKey = prefetches.keys().next().value
+    if (oldestKey) prefetches.delete(oldestKey)
+  }
 }
 
 export function getEdgeVoiceForSession(): string {
@@ -538,7 +571,7 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   // rapid taps from opening several Edge WebSockets; only the newest tap is
   // sent to Edge.
   stopActiveEdgePlayback()
-  await new Promise(resolve => setTimeout(resolve, 22))
+  await new Promise(resolve => setTimeout(resolve, 90))
   if (tapSpeakId !== pendingTapSpeakId) return
   const speed = selectTapSpeed(text)
 

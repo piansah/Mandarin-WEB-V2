@@ -3,7 +3,7 @@ import * as React from "react"
 import { useSupabase } from "@/hooks/use-supabase"
 import { SwipeFlashcard, FlashcardPrefs, SessionHeaderStats } from "./types"
 import { shuffleArray, loadPrefs, savePrefs, normalizeChinese, getSimilarity } from "./utils"
-import { speakMandarin } from "@/lib/tts"
+import { prefetchTts, speakMandarin } from "@/lib/tts"
 import { SrsState, getCardSrsState, countSaved, todayStr, isCardDue, recordSrsReview, recordSrsReviewBatch, countSwipeMastered, computeSessionAccuracy, computeSessionStats } from "@/lib/srs"
 
 type SpeechRecognitionLike = {
@@ -231,6 +231,15 @@ export function useFlashcardSession({
       speakMandarin(card.hanzi)
     }
   }, [flip, idx, isRecording, card?.hanzi, prefs.autoPlayTts])
+
+  React.useEffect(() => {
+    if (done) return
+    const nextIndex = idx + 1
+    const nextCard = nextIndex < totalOriginal
+      ? orderedCards[nextIndex]
+      : repeatQueue[nextIndex - totalOriginal]
+    if (nextCard?.hanzi) prefetchTts(nextCard.hanzi)
+  }, [done, idx, totalOriginal, orderedCards, repeatQueue])
 
   React.useEffect(() => {
     if (!done || cards.length === 0 || scoreSavedRef.current) return
