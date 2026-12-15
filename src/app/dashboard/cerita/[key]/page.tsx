@@ -759,6 +759,30 @@ export default function CeritaReadPage() {
       <div className="mx-auto w-full max-w-3xl px-4 pt-6 sm:px-6">
         {data.paragraphs.map((para, pi) => {
           const segments = storySegments[pi] ?? []
+          const displaySegments: Array<{
+            segment: SegmentedWord
+            wordIdx: number
+            prefix: string
+            suffix: string
+          }> = []
+          let pendingPrefix = ""
+          segments.forEach((segment, wordIdx) => {
+            if (isPunct(segment.hanzi)) {
+              // Keep closing punctuation with the preceding word so it cannot
+              // wrap by itself to the start of the next line.
+              if (displaySegments.length > 0 && !/^[（［｛《「『【〔〈〖〘〚“‘(\[{<]/u.test(segment.hanzi)) {
+                displaySegments[displaySegments.length - 1].suffix += segment.hanzi
+              } else {
+                pendingPrefix += segment.hanzi
+              }
+              return
+            }
+            displaySegments.push({ segment, wordIdx, prefix: pendingPrefix, suffix: "" })
+            pendingPrefix = ""
+          })
+          if (pendingPrefix && displaySegments.length > 0) {
+            displaySegments[displaySegments.length - 1].suffix += pendingPrefix
+          }
           const isWordActive = activeWordIdx?.paraIdx === pi
           const isParaPlaying = playingParaIdx === pi
           return (
@@ -789,44 +813,44 @@ export default function CeritaReadPage() {
                 style={{ fontSize }}
                 className="font-hanzi flex-1 leading-loose text-foreground"
               >
-                {segments.map((seg, si) => {
-                  const isPunctuation = isPunct(seg.hanzi)
-
+                {displaySegments.map(({ segment: seg, wordIdx, prefix, suffix }) => {
                   // Highlight hanya untuk kosakata yang levelnya PAS sama dengan
                   // target HSK cerita ini. Kata lain tampil sebagai teks biasa
                   // (tidak di-highlight, tidak bisa diklik) — sengaja.
                   const shouldHighlight =
-                    !isPunctuation && seg.found && (targetHskLevel === null || seg.hsk === targetHskLevel)
+                    seg.found && (targetHskLevel === null || seg.hsk === targetHskLevel)
 
                   // Tanda baca tidak pernah jadi "kata aktif" saat autoplay
-                  const isCurrentWord = !isPunctuation && isWordActive && activeWordIdx?.wordIdx === si
+                  const isCurrentWord = isWordActive && activeWordIdx?.wordIdx === wordIdx
 
-                  return !shouldHighlight ? (
-                    <span
-                      key={si}
-                      className={`inline-block mr-1 transition-all ${
-                        isCurrentWord ? "bg-primary/25 text-primary font-bold px-1 rounded shadow-xs" : ""
-                      }`}
-                    >
-                      {seg.hanzi}
+                  return (
+                    <span key={wordIdx} className="mr-1 inline-flex whitespace-nowrap align-baseline">
+                      {prefix}
+                      {!shouldHighlight ? (
+                        <span className={`transition-all ${
+                          isCurrentWord ? "bg-primary/25 text-primary font-bold px-1 rounded shadow-xs" : ""
+                        }`}>
+                          {seg.hanzi}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          data-bottom-accent="off"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openWordPopover(seg, e)
+                          }}
+                          className={`rounded-sm px-1 transition-all ${
+                            isCurrentWord
+                              ? "bg-primary text-primary-foreground font-bold shadow-sm scale-105"
+                              : "text-primary bg-primary/10 hover:bg-primary/20"
+                          }`}
+                        >
+                          {seg.hanzi}
+                        </button>
+                      )}
+                      {suffix}
                     </span>
-                  ) : (
-                    <button
-                      key={si}
-                      type="button"
-                      data-bottom-accent="off"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        openWordPopover(seg, e)
-                      }}
-                      className={`rounded-sm px-1 transition-all ${
-                        isCurrentWord
-                          ? "bg-primary text-primary-foreground font-bold shadow-sm scale-105"
-                          : "text-primary bg-primary/10 hover:bg-primary/20"
-                      }`}
-                    >
-                      {seg.hanzi}
-                    </button>
                   )
                 })}
               </p>
