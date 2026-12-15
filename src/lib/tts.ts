@@ -57,7 +57,7 @@ let tapText: string | null = null
 let tapCount = 0
 let tapTimer: ReturnType<typeof setTimeout> | null = null
 let badgeTimer: ReturnType<typeof setTimeout> | null = null
-let lastSpeakAt = 0
+let pendingTapSpeakId = 0
 let voicesListenerReady = false
 let voicesLoadAttempted = false
 let currentText: string | null = null
@@ -525,11 +525,13 @@ function speakWithBrowserTTS(text: string, rate: number, voice?: SpeechSynthesis
 export async function speakMandarin(text: string, options: { silent?: boolean; rate?: number } = {}) {
   if (!text.trim()) return
 
-  const now = Date.now()
-  // Remove cooldown for first tap to make it more responsive
-  if (now - lastSpeakAt < 100 && tapCount > 0) return
-  lastSpeakAt = now
-
+  const tapSpeakId = ++pendingTapSpeakId
+  // Stop the current sound immediately. A short coalescing window prevents
+  // rapid taps from opening several Edge WebSockets; only the newest tap is
+  // sent to Edge.
+  stopActiveEdgePlayback()
+  await new Promise(resolve => setTimeout(resolve, 55))
+  if (tapSpeakId !== pendingTapSpeakId) return
   const speed = selectTapSpeed(text)
 
   if (!options.silent) showSpeedBadge(speed.label)
@@ -557,6 +559,7 @@ export async function speakParagraph(
 ): Promise<void> {
   if (!text.trim()) return
 
+  pendingTapSpeakId += 1
   const selectedSpeed = rate === undefined ? selectTapSpeed(text) : null
   const effectiveRate = rate ?? selectedSpeed?.rate ?? 1
   onRate?.(effectiveRate)
@@ -571,6 +574,7 @@ export async function speakParagraph(
 }
 
 export function cancelTTS() {
+  pendingTapSpeakId += 1
   currentText = null
   stopActiveEdgePlayback()
   tapText = null
