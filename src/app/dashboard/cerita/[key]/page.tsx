@@ -116,7 +116,7 @@ export default function CeritaReadPage() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
 
-  const [fontLevel, setFontLevel] = React.useState(0)
+  const [fontLevel, setFontLevel] = React.useState(2)
   const [pct, setPct] = React.useState(0)
   const [popoverWordClassExpanded, setPopoverWordClassExpanded] = React.useState(false)
   const [popover, setPopover] = React.useState<Popover | null>(null)
@@ -240,6 +240,15 @@ export default function CeritaReadPage() {
   const autoplayRunIdRef = React.useRef(0)
   const speedIdxRef = React.useRef(0)
   const paragraphRefs = React.useRef<(HTMLParagraphElement | null)[]>([])
+  const readingVoiceIdRef = React.useRef<string | null>(null)
+
+  React.useEffect(() => {
+    setFontLevel(window.matchMedia("(max-width: 767px)").matches ? 0 : 2)
+  }, [])
+
+  React.useEffect(() => {
+    readingVoiceIdRef.current = null
+  }, [key])
 
   React.useEffect(() => {
     const saved = window.localStorage.getItem(AUTOPLAY_SPEED_KEY)
@@ -409,7 +418,8 @@ export default function CeritaReadPage() {
     cancelTTS()
     autoplayStopRef.current = false
     const runId = (autoplayRunIdRef.current += 1)
-    const storyVoiceId = getEdgeVoiceForSession()
+    const storyVoiceId = readingVoiceIdRef.current ?? getEdgeVoiceForSession()
+    readingVoiceIdRef.current = storyVoiceId
     setAutoplayOn(true)
 
     const cancelled = () => autoplayStopRef.current || runId !== autoplayRunIdRef.current
@@ -530,7 +540,8 @@ export default function CeritaReadPage() {
     cancelTTS()
     autoplayStopRef.current = false
     const runId = (autoplayRunIdRef.current += 1)
-    const paragraphVoiceId = getEdgeVoiceForSession()
+    const paragraphVoiceId = readingVoiceIdRef.current ?? getEdgeVoiceForSession()
+    readingVoiceIdRef.current = paragraphVoiceId
     const cancelled = () => autoplayStopRef.current || runId !== autoplayRunIdRef.current
 
     setPlayingParaIdx(pi)

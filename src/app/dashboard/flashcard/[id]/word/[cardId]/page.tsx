@@ -746,6 +746,8 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
     const first = ranges.find(range => isHanzi(playableSegments[range.index].hanzi[0] ?? ""))
     setActiveSegment(first?.index ?? 0)
     let lastActiveSegment = first?.index ?? -1
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null
+    let boundaryClockMs = 0
     const findWordRange = (charIndex: number) => {
       const exact = ranges.find(range => charIndex >= range.start && charIndex < range.end)
       if (exact && isHanzi(playableSegments[exact.index].hanzi[0] ?? "")) return exact
@@ -759,14 +761,39 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
         .filter(range => range.end <= charIndex)
         .at(-1)
     }
-    const applyCharacterIndex = (charIndex: number) => {
+    const applyCharacterIndex = (charIndex: number, startMs?: number, endMs?: number) => {
       const range = findWordRange(charIndex)
-      if (range && range.index > lastActiveSegment) {
-        lastActiveSegment = range.index
+      if (!range || range.index <= lastActiveSegment) return
+      if (fallbackTimer) clearInterval(fallbackTimer)
+
+      const missed = ranges
+        .slice(lastActiveSegment + 1, range.index)
+        .filter(item => isHanzi(playableSegments[item.index].hanzi[0] ?? ""))
+      const previousBoundaryEndMs = boundaryClockMs
+      lastActiveSegment = range.index
+      boundaryClockMs = endMs ?? startMs ?? boundaryClockMs
+
+      if (missed.length === 0) {
         setActiveSegment(range.index)
+        return
       }
+
+      const boundaryGap = Math.max(1, (startMs ?? boundaryClockMs) - previousBoundaryEndMs)
+      const stepMs = Math.max(70, Math.min(240, boundaryGap / (missed.length + 1)))
+      let next = 0
+      const revealNext = () => {
+        if (next < missed.length) setActiveSegment(missed[next++].index)
+        else {
+          if (fallbackTimer) clearInterval(fallbackTimer)
+          fallbackTimer = null
+          setActiveSegment(range.index)
+        }
+      }
+      setActiveSegment(missed[next++].index)
+      fallbackTimer = setInterval(revealNext, stepMs)
     }
     void speakParagraph(sentence, undefined, applyCharacterIndex).finally(() => {
+      if (fallbackTimer) clearInterval(fallbackTimer)
       if (playbackId.current === currentPlaybackId) setActiveSegment(null)
     })
   }, [segments, sentence])
