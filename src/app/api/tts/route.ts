@@ -1,4 +1,7 @@
+import { createClient } from "@supabase/supabase-js"
+import { after } from "next/server"
 import { EdgeTTS } from "node-edge-tts"
+import { MAX_STORED_CHARS, TTS_BUCKET, ttsStorageKey } from "@/lib/tts-key"
 
 export const runtime = "nodejs"
 
@@ -21,6 +24,55 @@ const encoder = new TextEncoder()
 type EdgeWaiter = { isLatest: () => boolean; signal: AbortSignal; resolve: (release: (() => void) | null) => void; onAbort: () => void }
 let edgeSlotBusy = false
 const edgeWaiters: EdgeWaiter[] = []
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+const supabaseSecret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
+const storageAdmin = supabaseUrl && supabaseSecret
+  ? createClient(supabaseUrl, supabaseSecret, { auth: { persistSession: false, autoRefreshToken: false } })
+  : null
+const savedToStorage = new Set<string>()
+// Hanya teks yang ada di tabel ini yang disimpan (mencegah Storage diisi teks sembarang).
+const TEXT_TABLES = ["flashcard_cards", "word_compounds", "word_examples", "hanzi_items"]
+
+async function isKnownText(text: string) {
+  for (const table of TEXT_TABLES) {
+    const { data, error } = await storageAdmin!.from(table).select("hanzi").eq("hanzi", text).limit(1)
+    if (error) console.warn(`TTS text lookup failed (${table}):`, error.message)
+    else if (data?.length) return true
+  }
+  return false
+}
+
+async function saveToStorage(voice: string, text: string, speech: SynthesizedSpeech) {
+  if (!storageAdmin || text.length > MAX_STORED_CHARS) return
+  const base = ttsStorageKey(voice, text)
+  if (savedToStorage.has(base)) return
+  savedToStorage.add(base)
+
+  try {
+    if (!await isKnownText(text)) {
+      savedToStorage.delete(base)
+      return
+    }
+    const bucket = storageAdmin.storage.from(TTS_BUCKET)
+    // JSON dulu, mp3 terakhir: kalau mp3 ada, boundaries pasti sudah ada.
+    const json = await bucket.upload(`${base}.json`, Buffer.from(JSON.stringify(speech.boundaries)), {
+      contentType: "application/json",
+      cacheControl: "31536000",
+      upsert: true,
+    })
+    if (json.error) throw json.error
+    const mp3 = await bucket.upload(`${base}.mp3`, speech.audio, {
+      contentType: "audio/mpeg",
+      cacheControl: "31536000",
+      upsert: false,
+    })
+    if (mp3.error && !/exists|duplicate/i.test(mp3.error.message)) throw mp3.error
+  } catch (error) {
+    savedToStorage.delete(base)
+    console.warn("TTS storage upload failed:", error)
+  }
+}
 
 function makeEdgeSlotRelease() {
   let released = false
@@ -210,6 +262,7 @@ export async function POST(request: Request) {
     const key = `${voice}\u0000${text}`
     const cached = synthesisCache.get(key)
     if (cached) {
+      after(() => saveToStorage(voice, text, cached))
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           for (const boundary of cached.boundaries) {
@@ -290,6 +343,13 @@ export async function POST(request: Request) {
       void streamIterator.return(undefined).catch(() => undefined)
     }
     request.signal.addEventListener("abort", abortStream, { once: true })
+    // after() didaftarkan di sini (masih dalam scope request); hasilnya diisi saat stream selesai.
+    let settleSpeech!: (speech: SynthesizedSpeech | null) => void
+    const completedSpeech = new Promise<SynthesizedSpeech | null>(resolve => { settleSpeech = resolve })
+    after(async () => {
+      const speech = await completedSpeech
+      if (speech) await saveToStorage(voice, text, speech)
+    })
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         void (async () => {
@@ -324,6 +384,7 @@ export async function POST(request: Request) {
             }
             const audio = Buffer.concat(audioChunks)
             synthesisCache.set(key, { audio, boundaries })
+            settleSpeech({ audio, boundaries })
             if (synthesisCache.size > 100) {
               const oldestKey = synthesisCache.keys().next().value
               if (oldestKey) synthesisCache.delete(oldestKey)
@@ -337,11 +398,13 @@ export async function POST(request: Request) {
             console.warn("Edge TTS progressive stream failed:", error)
             controller.error(error)
           } finally {
+            settleSpeech(null) // diabaikan kalau sudah terisi
             releaseProgressiveSlot?.()
           }
         })()
       },
       async cancel() {
+        settleSpeech(null)
         streamCancelled = true
         request.signal.removeEventListener("abort", abortStream)
         await streamIterator.return(undefined).catch(() => undefined)
@@ -353,6 +416,7 @@ export async function POST(request: Request) {
 
   try {
     const audio = await getOrSynthesize(text, voice, isLatestRequest, request.signal)
+    after(() => saveToStorage(voice, text, audio))
     if (!isLatestRequest()) return new Response(null, { status: 204 })
     const encodedBoundaries = Buffer.from(JSON.stringify(audio.boundaries), "utf8").toString("base64url")
     return new Response(new Uint8Array(audio.audio), {
