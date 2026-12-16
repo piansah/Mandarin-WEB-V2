@@ -15,10 +15,55 @@ const allowedVoices = new Set([
 type WordBoundary = { part: string; start: number; end: number }
 type SynthesizedSpeech = { audio: Buffer; boundaries: Array<{ charIndex: number; start: number; end: number }> }
 const synthesisCache = new Map<string, SynthesizedSpeech>()
-const inFlightSyntheses = new Map<string, Promise<SynthesizedSpeech>>()
 const latestRequestByClient = new Map<string, number>()
 const STALE_REQUEST = "Speech request was replaced by a newer tap"
 const encoder = new TextEncoder()
+type EdgeWaiter = { isLatest: () => boolean; signal: AbortSignal; resolve: (release: (() => void) | null) => void; onAbort: () => void }
+let edgeSlotBusy = false
+const edgeWaiters: EdgeWaiter[] = []
+
+function makeEdgeSlotRelease() {
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    while (edgeWaiters.length) {
+      const waiter = edgeWaiters.shift()!
+      waiter.signal.removeEventListener("abort", waiter.onAbort)
+      if (waiter.signal.aborted || !waiter.isLatest()) {
+        waiter.resolve(null)
+        continue
+      }
+      waiter.resolve(makeEdgeSlotRelease())
+      return
+    }
+    edgeSlotBusy = false
+  }
+}
+
+function acquireEdgeSlot(isLatest: () => boolean, signal: AbortSignal): Promise<(() => void) | null> {
+  if (signal.aborted || !isLatest()) return Promise.resolve(null)
+  if (!edgeSlotBusy) {
+    edgeSlotBusy = true
+    return Promise.resolve(makeEdgeSlotRelease())
+  }
+
+  return new Promise(resolve => {
+    const waiter: EdgeWaiter = {
+      isLatest,
+      signal,
+      resolve,
+      onAbort: () => {
+        const index = edgeWaiters.indexOf(waiter)
+        if (index >= 0) edgeWaiters.splice(index, 1)
+        resolve(null)
+      },
+    }
+    edgeWaiters.push(waiter)
+    signal.addEventListener("abort", waiter.onAbort, { once: true })
+    if (signal.aborted) waiter.onAbort()
+  })
+}
 
 async function nextUnlessAborted<T>(iterator: AsyncGenerator<T>, signal: AbortSignal) {
   if (signal.aborted) {
@@ -74,9 +119,11 @@ function progressiveResponse(stream: ReadableStream<Uint8Array>) {
   })
 }
 
-async function synthesize(text: string, voice: string, isLatestRequest: () => boolean) {
+async function synthesize(text: string, voice: string, isLatestRequest: () => boolean, signal: AbortSignal) {
   let lastError: unknown
   for (let attempt = 0; attempt < 3; attempt++) {
+    const releaseEdgeSlot = await acquireEdgeSlot(isLatestRequest, signal)
+    if (!releaseEdgeSlot) throw new Error(STALE_REQUEST)
     try {
       if (!isLatestRequest()) throw new Error(STALE_REQUEST)
 
@@ -101,36 +148,30 @@ async function synthesize(text: string, voice: string, isLatestRequest: () => bo
       lastError = error
       if (error instanceof Error && error.message === STALE_REQUEST) throw error
       if (!isLatestRequest()) throw new Error(STALE_REQUEST)
-      if (attempt < 2) {
-        const isRateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
-        const waitMs = isRateLimited ? 2_000 * (attempt + 1) : 500
-        await new Promise(resolve => setTimeout(resolve, waitMs))
-      }
+    } finally {
+      releaseEdgeSlot()
+    }
+    if (attempt < 2) {
+      const isRateLimited = lastError instanceof Error && /429|too many requests/i.test(lastError.message)
+      const waitMs = isRateLimited ? 2_000 * (attempt + 1) : 500
+      if (!await waitForRetry(waitMs, signal)) throw new Error(STALE_REQUEST)
     }
   }
   throw lastError instanceof Error ? lastError : new Error("Edge TTS synthesis failed")
 }
 
-function getOrSynthesize(text: string, voice: string, isLatestRequest: () => boolean) {
+function getOrSynthesize(text: string, voice: string, isLatestRequest: () => boolean, signal: AbortSignal) {
   const key = `${voice}\u0000${text}`
   const existing = synthesisCache.get(key)
   if (existing) return Promise.resolve(existing)
-  const inFlight = inFlightSyntheses.get(key)
-  if (inFlight) return inFlight
-
-  const pending = synthesize(text, voice, isLatestRequest)
-  inFlightSyntheses.set(key, pending)
-  void pending.then(audio => {
+  return synthesize(text, voice, isLatestRequest, signal).then(audio => {
     synthesisCache.set(key, audio)
-    inFlightSyntheses.delete(key)
     if (synthesisCache.size > 100) {
       const oldestKey = synthesisCache.keys().next().value
       if (oldestKey) synthesisCache.delete(oldestKey)
     }
-  }, () => {
-    inFlightSyntheses.delete(key)
+    return audio
   })
-  return pending
 }
 
 export async function POST(request: Request) {
@@ -191,14 +232,21 @@ export async function POST(request: Request) {
     let firstChunk: Buffer | null = null
     let wordBoundaries: WordBoundary[] = []
     let lastError: unknown
+    let releaseEdgeSlot: (() => void) | null = null
     for (let attempt = 0; attempt < 3 && !firstChunk; attempt++) {
       try {
         if (!isLatestRequest()) return new Response(null, { status: 204 })
+        releaseEdgeSlot = await acquireEdgeSlot(isLatestRequest, request.signal)
+        if (!releaseEdgeSlot) return new Response(null, { status: 204 })
         wordBoundaries = []
         iterator = new EdgeTTS({ voice, lang: "zh-CN", saveSubtitles: true, timeout: 20_000 }).streamAudio(text)
         while (true) {
           const first = await nextUnlessAborted(iterator, request.signal)
-          if (!first) return new Response(null, { status: 204 })
+          if (!first) {
+            releaseEdgeSlot()
+            releaseEdgeSlot = null
+            return new Response(null, { status: 204 })
+          }
           if (first.done) throw new Error("Edge TTS returned no audio")
           if (Buffer.isBuffer(first.value)) {
             if (first.value.length === 0) continue
@@ -211,6 +259,8 @@ export async function POST(request: Request) {
         lastError = error
         await iterator?.return(undefined).catch(() => undefined)
         iterator = null
+        releaseEdgeSlot?.()
+        releaseEdgeSlot = null
         if (error instanceof Error && error.message === STALE_REQUEST) {
           return new Response(null, { status: 204 })
         }
@@ -224,12 +274,15 @@ export async function POST(request: Request) {
       }
     }
     if (!iterator || !firstChunk) {
+      releaseEdgeSlot?.()
       console.warn("Edge TTS progressive synthesis failed:", lastError)
       return Response.json({ error: "Speech synthesis failed" }, { status: 502 })
     }
 
     const streamIterator = iterator
     const initialChunk = firstChunk
+    const releaseProgressiveSlot = releaseEdgeSlot
+    releaseEdgeSlot = null
     const audioChunks: Buffer[] = [initialChunk]
     let streamCancelled = false
     const abortStream = () => {
@@ -283,6 +336,8 @@ export async function POST(request: Request) {
             if (streamCancelled) return
             console.warn("Edge TTS progressive stream failed:", error)
             controller.error(error)
+          } finally {
+            releaseProgressiveSlot?.()
           }
         })()
       },
@@ -290,13 +345,14 @@ export async function POST(request: Request) {
         streamCancelled = true
         request.signal.removeEventListener("abort", abortStream)
         await streamIterator.return(undefined).catch(() => undefined)
+        releaseProgressiveSlot?.()
       },
     })
     return progressiveResponse(stream)
   }
 
   try {
-    const audio = await getOrSynthesize(text, voice, isLatestRequest)
+    const audio = await getOrSynthesize(text, voice, isLatestRequest, request.signal)
     if (!isLatestRequest()) return new Response(null, { status: 204 })
     const encodedBoundaries = Buffer.from(JSON.stringify(audio.boundaries), "utf8").toString("base64url")
     return new Response(new Uint8Array(audio.audio), {

@@ -33,8 +33,53 @@ function normalizeWordPinyin(value: string | null | undefined): string {
   return stripTones(value ?? "").toLowerCase().replace(/[^a-zü]/g, "")
 }
 
+const PINYIN_TONE_MARKS: Record<string, number> = {
+  ā: 1, á: 2, ǎ: 3, à: 4, ē: 1, é: 2, ě: 3, è: 4,
+  ī: 1, í: 2, ǐ: 3, ì: 4, ō: 1, ó: 2, ǒ: 3, ò: 4,
+  ū: 1, ú: 2, ǔ: 3, ù: 4, ǖ: 1, ǘ: 2, ǚ: 3, ǜ: 4,
+}
+
+function pinyinSyllables(value: string | null | undefined): Array<{ base: string; tone: number | null }> {
+  const syllables = value?.toLowerCase().match(/[a-züvāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]+[1-5]?/gu) ?? []
+  return syllables.map(syllable => {
+    const numberedTone = syllable.match(/[1-5]$/)?.[0]
+    const markedTone = [...syllable].map(char => PINYIN_TONE_MARKS[char]).find(Boolean)
+    const rawBase = syllable.replace(/[1-5]$/, "")
+    return {
+      base: stripTones(rawBase.replace(/[üǖǘǚǜ]/g, "v")).toLowerCase(),
+      tone: numberedTone ? Number(numberedTone) : markedTone ?? null,
+    }
+  })
+}
+
+function pinyinMatches(expectedValue: string | null | undefined, actualValue: string | null | undefined): boolean {
+  const expected = pinyinSyllables(expectedValue)
+  const actual = pinyinSyllables(actualValue)
+  if (expected.length === 0 || actual.length === 0) return false
+  if (expected.length !== actual.length) return normalizeWordPinyin(expectedValue) === normalizeWordPinyin(actualValue)
+  return expected.every((syllable, index) => {
+    const heard = actual[index]
+    return syllable.base === heard.base && (syllable.tone === null || heard.tone === null || syllable.tone === heard.tone)
+  })
+}
+
+function compoundContainsPronunciation(segment: SegmentedWord, hanzi: string, pinyin: string | null | undefined): boolean {
+  const segmentSyllables = pinyinSyllables(segment.pinyin)
+  const targetSyllables = pinyinSyllables(pinyin)
+  if (targetSyllables.length !== hanzi.length || segmentSyllables.length !== segment.hanzi.length) return false
+  let offset = segment.hanzi.indexOf(hanzi)
+  while (offset >= 0) {
+    const candidateSyllables = segmentSyllables.slice(offset, offset + targetSyllables.length)
+    if (candidateSyllables.length === targetSyllables.length && targetSyllables.every((target, index) =>
+      target.base === candidateSyllables[index].base && (target.tone === null || candidateSyllables[index].tone === null || target.tone === candidateSyllables[index].tone),
+    )) return true
+    offset = segment.hanzi.indexOf(hanzi, offset + 1)
+  }
+  return false
+}
+
 /** Align pinyin word groups with Hanzi by syllable count, then attach dictionary metadata. */
-export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null): SegmentedWord[] {
+export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null, sentenceMeaning?: string | null): SegmentedWord[] {
   if (!sentence) return []
   if (!pinyin?.trim()) return segmentText(sentence)
 
@@ -67,7 +112,7 @@ export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null
 
     const dictionaryWord = segmentText(hanzi).find(segment => segment.hanzi === hanzi)
     aligned.push(dictionaryWord
-      ? { ...dictionaryWord, pinyin: dictionaryWord.pinyin || pinyinGroup }
+      ? { ...dictionaryWord, pinyin: pinyinGroup || dictionaryWord.pinyin }
       : { hanzi, pinyin: pinyinGroup, found: false })
   }
 
@@ -100,7 +145,18 @@ export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null
       if (end === start) continue
 
       const exactWord = segmentText(candidate).find(word => word.hanzi === candidate && word.found)
-      if (exactWord) bestMatch = { word: exactWord, end: end + 1 }
+      if (exactWord) {
+        // In context, prefer a multi-character dictionary entry only when its
+        // meaning fits the sentence. If a constituent clearly fits instead,
+        // keep the pinyin-aligned pieces separate (e.g. 大 in 房子不大).
+        const compoundMeaningForComparison = exactWord.arti?.replace(/\b(?:tidak|bukan|belum|jangan)\b/gi, " ")
+        const compoundMeaningMatch = sentenceMeaningMatches(compoundMeaningForComparison, sentenceMeaning)
+        const constituentMeaningMatch = aligned.slice(start, end + 1)
+          .some(part => sentenceMeaningMatches(part.arti, sentenceMeaning) === true)
+        if (!(compoundMeaningMatch === false && constituentMeaningMatch)) {
+          bestMatch = { word: exactWord, end: end + 1 }
+        }
+      }
     }
 
     if (bestMatch) {
@@ -125,9 +181,9 @@ export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null
  * segments are joined and compared with the target. Matches always start and
  * end on a segment boundary, so a word is never matched inside a larger one.
  */
-export function sentenceContainsExactWord(sentence: string, hanzi: string, pinyin?: string | null, sentencePinyin?: string | null): boolean {
-  const targetPinyin = normalizeWordPinyin(pinyin)
-  const segments = segmentSentenceByPinyin(sentence, sentencePinyin)
+export function sentenceContainsExactWord(sentence: string, hanzi: string, pinyin?: string | null, sentencePinyin?: string | null, sentenceMeaning?: string | null): boolean {
+  if (!pinyin?.trim() || !sentencePinyin?.trim()) return false
+  const segments = segmentSentenceByPinyin(sentence, sentencePinyin, sentenceMeaning)
 
   for (let start = 0; start < segments.length; start++) {
     if (segments[start].isPunct) continue
@@ -138,10 +194,10 @@ export function sentenceContainsExactWord(sentence: string, hanzi: string, pinyi
       const segment = segments[end]
       if (segment.isPunct) break
       joinedHanzi += segment.hanzi
-      joinedPinyin += normalizeWordPinyin(segment.pinyin)
+      joinedPinyin += ` ${segment.pinyin ?? ""}`
 
       if (joinedHanzi === hanzi) {
-        if (!targetPinyin || !joinedPinyin || joinedPinyin === targetPinyin) return true
+        if (pinyinMatches(pinyin, joinedPinyin)) return true
         break
       }
       if (!hanzi.startsWith(joinedHanzi)) break
@@ -149,6 +205,13 @@ export function sentenceContainsExactWord(sentence: string, hanzi: string, pinyi
   }
 
   return false
+}
+
+export function sentenceContainsWordInCompound(sentence: string, hanzi: string, pinyin?: string | null, sentencePinyin?: string | null, sentenceMeaning?: string | null): boolean {
+  if (!pinyin?.trim() || !sentencePinyin?.trim()) return false
+  return segmentSentenceByPinyin(sentence, sentencePinyin, sentenceMeaning).some(segment =>
+    segment.hanzi !== hanzi && compoundContainsPronunciation(segment, hanzi, pinyin),
+  )
 }
 
 const MEANING_STOP_WORDS = new Set(["dan", "atau", "dengan", "dari", "untuk", "pada", "dalam", "adalah", "sebagai"])
