@@ -20,6 +20,42 @@ const latestRequestByClient = new Map<string, number>()
 const STALE_REQUEST = "Speech request was replaced by a newer tap"
 const encoder = new TextEncoder()
 
+async function nextUnlessAborted<T>(iterator: AsyncGenerator<T>, signal: AbortSignal) {
+  if (signal.aborted) {
+    void iterator.return(undefined).catch(() => undefined)
+    return null
+  }
+
+  let onAbort: (() => void) | undefined
+  const aborted = new Promise<null>(resolve => {
+    onAbort = () => {
+      void iterator.return(undefined).catch(() => undefined)
+      resolve(null)
+    }
+    signal.addEventListener("abort", onAbort, { once: true })
+  })
+  try {
+    return await Promise.race([iterator.next(), aborted])
+  } finally {
+    if (onAbort) signal.removeEventListener("abort", onAbort)
+  }
+}
+
+function waitForRetry(ms: number, signal: AbortSignal) {
+  if (signal.aborted) return Promise.resolve(false)
+  return new Promise<boolean>(resolve => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort)
+      resolve(true)
+    }, ms)
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve(false)
+    }
+    signal.addEventListener("abort", onAbort, { once: true })
+  })
+}
+
 function encodeProgressiveFrame(type: 0 | 1 | 2, payload = new Uint8Array()): Uint8Array {
   const frame = new Uint8Array(5 + payload.length)
   frame[0] = type
@@ -161,7 +197,8 @@ export async function POST(request: Request) {
         wordBoundaries = []
         iterator = new EdgeTTS({ voice, lang: "zh-CN", saveSubtitles: true, timeout: 20_000 }).streamAudio(text)
         while (true) {
-          const first = await iterator.next()
+          const first = await nextUnlessAborted(iterator, request.signal)
+          if (!first) return new Response(null, { status: 204 })
           if (first.done) throw new Error("Edge TTS returned no audio")
           if (Buffer.isBuffer(first.value)) {
             if (first.value.length === 0) continue
@@ -180,7 +217,9 @@ export async function POST(request: Request) {
         if (!isLatestRequest()) return new Response(null, { status: 204 })
         if (attempt < 2) {
           const isRateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
-          await new Promise(resolve => setTimeout(resolve, isRateLimited ? 2_000 * (attempt + 1) : 500))
+          if (!await waitForRetry(isRateLimited ? 2_000 * (attempt + 1) : 500, request.signal)) {
+            return new Response(null, { status: 204 })
+          }
         }
       }
     }
@@ -193,6 +232,11 @@ export async function POST(request: Request) {
     const initialChunk = firstChunk
     const audioChunks: Buffer[] = [initialChunk]
     let streamCancelled = false
+    const abortStream = () => {
+      streamCancelled = true
+      void streamIterator.return(undefined).catch(() => undefined)
+    }
+    request.signal.addEventListener("abort", abortStream, { once: true })
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         void (async () => {
@@ -210,7 +254,8 @@ export async function POST(request: Request) {
             wordBoundaries.forEach(emitBoundary)
             controller.enqueue(encodeProgressiveFrame(0, new Uint8Array(initialChunk)))
             while (isLatestRequest()) {
-              const next = await streamIterator.next()
+              const next = await nextUnlessAborted(streamIterator, request.signal)
+              if (!next) break
               if (next.done) break
               if (Buffer.isBuffer(next.value)) {
                 audioChunks.push(next.value)
@@ -232,7 +277,9 @@ export async function POST(request: Request) {
             }
             controller.enqueue(encodeProgressiveFrame(2))
             controller.close()
+            request.signal.removeEventListener("abort", abortStream)
           } catch (error) {
+            request.signal.removeEventListener("abort", abortStream)
             if (streamCancelled) return
             console.warn("Edge TTS progressive stream failed:", error)
             controller.error(error)
@@ -241,6 +288,7 @@ export async function POST(request: Request) {
       },
       async cancel() {
         streamCancelled = true
+        request.signal.removeEventListener("abort", abortStream)
         await streamIterator.return(undefined).catch(() => undefined)
       },
     })

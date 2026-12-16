@@ -58,7 +58,6 @@ let tapCount = 0
 let tapTimer: ReturnType<typeof setTimeout> | null = null
 let badgeTimer: ReturnType<typeof setTimeout> | null = null
 let pendingTapSpeakId = 0
-let lastTapSpeakAt = 0
 let voicesListenerReady = false
 let voicesLoadAttempted = false
 let currentText: string | null = null
@@ -73,6 +72,7 @@ const voiceByText = new Map<string, TtsVoice>()
 const prefetches = new Map<string, Promise<void>>()
 const prefetchClientId = `tts-prefetch-${Date.now()}-${Math.random().toString(36).slice(2)}`
 let prefetchRequestId = 0
+let activePrefetchController: AbortController | null = null
 let currentAudio: HTMLAudioElement | null = null
 let currentAudioUrl: string | null = null
 let currentAudioFinish: (() => void) | null = null
@@ -246,19 +246,25 @@ function getNextVoice(text: string): TtsVoice {
 /** Warm the server audio cache for a card that is likely to be opened next. */
 export function prefetchTts(text: string) {
   const normalizedText = text.trim()
-  if (!normalizedText || normalizedText.length > 2000 || typeof window === "undefined") return
+  if (!normalizedText || normalizedText.length > 2000 || typeof window === "undefined" || currentTtsController) return
   const voiceId = getNextVoice(normalizedText).id
   const key = `${voiceId}\u0000${normalizedText}`
   if (prefetches.has(key)) return
 
   const requestId = ++prefetchRequestId
+  const controller = new AbortController()
+  activePrefetchController = controller
   const pending = fetch("/api/tts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text: normalizedText, voice: voiceId, clientId: prefetchClientId, requestId, progressive: true }),
+    signal: controller.signal,
   }).then(async response => {
     if (response.ok) await response.arrayBuffer()
-  }).catch(() => {})
+  }).catch(() => {}).finally(() => {
+    if (activePrefetchController === controller) activePrefetchController = null
+    if (controller.signal.aborted) prefetches.delete(key)
+  })
   prefetches.set(key, pending)
   if (prefetches.size > 500) {
     const oldestKey = prefetches.keys().next().value
@@ -568,14 +574,10 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   if (!text.trim()) return
 
   const tapSpeakId = ++pendingTapSpeakId
-  // Stop the current sound immediately. A short coalescing window prevents
-  // rapid taps from opening several Edge WebSockets; only the newest tap is
-  // sent to Edge.
+  // User taps have priority over background prefetch and previous playback.
+  activePrefetchController?.abort()
+  activePrefetchController = null
   stopActiveEdgePlayback()
-  const now = Date.now()
-  const coalesceDelay = now - lastTapSpeakAt < 250 ? 80 : 0
-  lastTapSpeakAt = now
-  if (coalesceDelay) await new Promise(resolve => setTimeout(resolve, coalesceDelay))
   if (tapSpeakId !== pendingTapSpeakId) return
   const speed = selectTapSpeed(text)
 
@@ -584,13 +586,20 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   const voiceToUse = getNextVoice(text)
 
   if (voiceToUse && "provider" in voiceToUse && voiceToUse.provider === "edge") {
-    try {
-      await speakWithEdgeTTS(text, voiceToUse.id, options.rate ?? speed.rate)
-      currentText = null
-      return
-    } catch (error) {
-      console.warn("Edge TTS failed:", error)
-      return
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await speakWithEdgeTTS(text, voiceToUse.id, options.rate ?? speed.rate)
+        currentText = null
+        return
+      } catch (error) {
+        if (tapSpeakId !== pendingTapSpeakId) return
+        if (attempt === 1) {
+          console.warn("Edge TTS failed after retry:", error)
+          return
+        }
+        await new Promise(resolve => setTimeout(resolve, 250))
+        if (tapSpeakId !== pendingTapSpeakId) return
+      }
     }
   }
 }
@@ -605,16 +614,28 @@ export async function speakParagraph(
   if (!text.trim()) return
 
   pendingTapSpeakId += 1
+  activePrefetchController?.abort()
+  activePrefetchController = null
   const selectedSpeed = rate === undefined ? selectTapSpeed(text) : null
   const effectiveRate = rate ?? selectedSpeed?.rate ?? 1
   onRate?.(effectiveRate)
   if (selectedSpeed) showSpeedBadge(selectedSpeed.label)
 
-  try {
-    await speakWithEdgeTTS(text, voiceId ?? getNextVoice(text).id, effectiveRate, _onBoundary)
-    currentText = null
-  } catch (error) {
-    console.warn("Edge TTS failed:", error)
+  const tapSpeakId = pendingTapSpeakId
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await speakWithEdgeTTS(text, voiceId ?? getNextVoice(text).id, effectiveRate, _onBoundary)
+      currentText = null
+      return
+    } catch (error) {
+      if (tapSpeakId !== pendingTapSpeakId) return
+      if (attempt === 1) {
+        console.warn("Edge TTS failed after retry:", error)
+        return
+      }
+      await new Promise(resolve => setTimeout(resolve, 250))
+      if (tapSpeakId !== pendingTapSpeakId) return
+    }
   }
 }
 
