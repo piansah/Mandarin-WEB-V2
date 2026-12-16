@@ -12,7 +12,7 @@ type TtsSpeed = {
 }
 
 const speeds: TtsSpeed[] = [
-  { rate: 1, label: "🔊 Normal" },
+  { rate: 0.9, label: "🔊 Normal" },
   { rate: 0.6, label: "🐢 Pelan" },
   { rate: 0.4, label: "🐌 Lambat" },
 ]
@@ -247,7 +247,7 @@ function playStoredAudio(
   text: string,
   voiceId: string,
   rate: number,
-  onBoundary?: (charIndex: number) => void,
+  onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
 ): Promise<boolean> {
   const url = storedUrl(text, voiceId, "mp3")
   if (!url || knownMissing.has(url)) return Promise.resolve(false)
@@ -279,7 +279,7 @@ function playStoredAudio(
       cancelAnimationFrame(frame)
       const elapsedMs = audio.currentTime * 1000
       while (boundaries[index] && boundaries[index].start <= elapsedMs + 20) {
-        onBoundary?.(boundaries[index].charIndex)
+        onBoundary?.(Array.from(text.slice(0, boundaries[index].charIndex)).length, boundaries[index].start, boundaries[index].end)
         index += 1
       }
       if (!settled && !audio.paused && !audio.ended) frame = requestAnimationFrame(sync)
@@ -349,6 +349,34 @@ export function prefetchTts(text: string) {
   }
 }
 
+/** Ask the server to fill Storage for a small set of visible content. */
+export function prefetchTtsBatch(texts: string[]) {
+  if (typeof window === "undefined" || texts.length === 0 || currentTtsController) return
+  activePrefetchController?.abort()
+  const controller = new AbortController()
+  activePrefetchController = controller
+  const voiceId = rotateVoices ? standardEdgeNeuralVoices[0].id : selectedVoice?.id ?? standardEdgeNeuralVoices[0].id
+  void fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ batch: true, texts: [...new Set(texts.map(text => text.trim()).filter(Boolean))].slice(0, 30), voice: voiceId }),
+    signal: controller.signal,
+  }).then(async response => {
+    if (!response.ok) {
+      const details = await response.text().catch(() => "")
+      console.warn("TTS storage batch failed:", response.status, details)
+      return
+    }
+    const result = await response.json() as { results?: Array<{ text: string; status: string }> }
+    const failed = result.results?.filter(item => item.status === "failed" || item.status === "rate_limited") ?? []
+    if (failed.length) console.warn("TTS storage batch incomplete:", failed)
+  }).catch(error => {
+    if (!controller.signal.aborted) console.warn("TTS storage batch request failed:", error)
+  }).finally(() => {
+    if (activePrefetchController === controller) activePrefetchController = null
+  })
+}
+
 export function getEdgeVoiceForSession(): string {
   if (!rotateVoices) return selectedVoice?.provider === "edge" ? selectedVoice.id : standardEdgeNeuralVoices[0].id
 
@@ -390,7 +418,7 @@ async function playProgressiveEdgeAudio(
   response: Response,
   rate: number,
   signal: AbortSignal,
-  onBoundary?: (charIndex: number) => void,
+  onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
 ): Promise<void> {
   if (!response.body || typeof MediaSource === "undefined" || !MediaSource.isTypeSupported("audio/mpeg")) {
     throw new Error("Progressive MPEG playback is not supported")
@@ -435,7 +463,7 @@ async function playProgressiveEdgeAudio(
   const syncWordHighlight = () => {
     const elapsedMs = audio.currentTime * 1000
     while (wordBoundaries[boundaryIndex] && wordBoundaries[boundaryIndex].start <= elapsedMs + 20) {
-      onBoundary?.(wordBoundaries[boundaryIndex].charIndex)
+      onBoundary?.(wordBoundaries[boundaryIndex].charIndex, wordBoundaries[boundaryIndex].start, wordBoundaries[boundaryIndex].end)
       boundaryIndex += 1
     }
     if (!audio.paused && !audio.ended) animationFrame = requestAnimationFrame(syncWordHighlight)
@@ -523,7 +551,7 @@ async function speakWithEdgeTTS(
   text: string,
   voiceId: string,
   rate = 1,
-  onBoundary?: (charIndex: number) => void,
+  onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
 ): Promise<void> {
   stopActiveEdgePlayback()
   const controller = new AbortController()
@@ -588,7 +616,7 @@ async function speakWithEdgeTTS(
       const syncWordHighlight = () => {
         const elapsedMs = audio.currentTime * 1000
         while (wordBoundaries[boundaryIndex] && wordBoundaries[boundaryIndex].start <= elapsedMs + 20) {
-          onBoundary?.(wordBoundaries[boundaryIndex].charIndex)
+          onBoundary?.(Array.from(text.slice(0, wordBoundaries[boundaryIndex].charIndex)).length, wordBoundaries[boundaryIndex].start, wordBoundaries[boundaryIndex].end)
           boundaryIndex += 1
         }
         if (!audio.paused && !audio.ended) animationFrame = requestAnimationFrame(syncWordHighlight)
@@ -691,7 +719,7 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
 export async function speakParagraph(
   text: string,
   rate: number | undefined = undefined,
-  _onBoundary?: (charIndex: number) => void,
+  _onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
   onRate?: (rate: number) => void,
   voiceId?: string,
 ): Promise<void> {
@@ -701,7 +729,7 @@ export async function speakParagraph(
   activePrefetchController?.abort()
   activePrefetchController = null
   const selectedSpeed = rate === undefined ? selectTapSpeed(text) : null
-  const effectiveRate = rate ?? selectedSpeed?.rate ?? 1
+  const effectiveRate = rate ?? selectedSpeed?.rate ?? 0.9
   onRate?.(effectiveRate)
   if (selectedSpeed) showSpeedBadge(selectedSpeed.label)
 

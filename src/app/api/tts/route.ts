@@ -43,6 +43,19 @@ async function isKnownText(text: string) {
   return false
 }
 
+async function isStored(voice: string, text: string) {
+  if (!storageAdmin) return false
+  const base = ttsStorageKey(voice, text)
+  const folder = base.slice(0, base.lastIndexOf("/"))
+  const objectName = base.slice(base.lastIndexOf("/") + 1)
+  const { data, error } = await storageAdmin.storage.from(TTS_BUCKET).list(folder, { search: objectName, limit: 10 })
+  if (error) {
+    console.warn("TTS storage lookup failed:", error.message)
+    return false
+  }
+  return Boolean(data?.some(file => file.name === `${objectName}.mp3`))
+}
+
 async function saveToStorage(voice: string, text: string, speech: SynthesizedSpeech) {
   if (!storageAdmin || text.length > MAX_STORED_CHARS) return
   const base = ttsStorageKey(voice, text)
@@ -50,7 +63,9 @@ async function saveToStorage(voice: string, text: string, speech: SynthesizedSpe
   savedToStorage.add(base)
 
   try {
+    if (await isStored(voice, text)) return
     if (!await isKnownText(text)) {
+      console.warn("TTS storage skipped: text is not registered in content tables", { text, voice })
       savedToStorage.delete(base)
       return
     }
@@ -68,6 +83,7 @@ async function saveToStorage(voice: string, text: string, speech: SynthesizedSpe
       upsert: false,
     })
     if (mp3.error && !/exists|duplicate/i.test(mp3.error.message)) throw mp3.error
+    console.info("TTS audio saved to Storage", { text, voice, bytes: speech.audio.length })
   } catch (error) {
     savedToStorage.delete(base)
     console.warn("TTS storage upload failed:", error)
@@ -192,8 +208,9 @@ async function synthesize(text: string, voice: string, isLatestRequest: () => bo
       const boundaries = wordBoundaries.flatMap(boundary => {
         const foundAt = text.indexOf(boundary.part, cursor)
         if (foundAt < 0) return []
+        const codePointIndex = Array.from(text.slice(0, foundAt)).length
         cursor = foundAt + boundary.part.length
-        return [{ charIndex: foundAt, start: boundary.start, end: boundary.end }]
+        return [{ charIndex: codePointIndex, start: boundary.start, end: boundary.end }]
       })
       return { audio, boundaries }
     } catch (error) {
@@ -226,13 +243,49 @@ function getOrSynthesize(text: string, voice: string, isLatestRequest: () => boo
   })
 }
 
+async function synthesizeAndStore(text: string, voice: string, signal: AbortSignal) {
+  if (signal.aborted) return "cancelled"
+  if (await isStored(voice, text)) return "stored"
+  if (signal.aborted) return "cancelled"
+  if (!await isKnownText(text)) return "unknown"
+
+  const key = `${voice}\u0000${text}`
+  const speech = synthesisCache.get(key) ?? await synthesize(text, voice, () => !signal.aborted, signal)
+  if (signal.aborted) return "cancelled"
+  synthesisCache.set(key, speech)
+  await saveToStorage(voice, text, speech)
+  return "stored"
+}
+
 export async function POST(request: Request) {
-  let body: { text?: unknown; voice?: unknown; clientId?: unknown; requestId?: unknown; progressive?: unknown }
+  let body: { text?: unknown; voice?: unknown; clientId?: unknown; requestId?: unknown; progressive?: unknown; batch?: unknown; texts?: unknown }
 
   try {
     body = await request.json()
   } catch {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 })
+  }
+
+  if (body.batch === true) {
+    if (!Array.isArray(body.texts) || body.texts.length > 30 || !body.texts.every(text => typeof text === "string")) {
+      return Response.json({ error: "texts must contain at most 30 strings" }, { status: 400 })
+    }
+    if (!storageAdmin) return Response.json({ error: "TTS Storage is not configured on the server" }, { status: 503 })
+    const texts = [...new Set((body.texts as string[]).map(text => text.trim()).filter(text => text && text.length <= MAX_STORED_CHARS))]
+    const voice = typeof body.voice === "string" && allowedVoices.has(body.voice) ? body.voice : "zh-CN-XiaoxiaoNeural"
+    const results: Array<{ text: string; status: string }> = []
+    for (const text of texts) {
+      if (request.signal.aborted) break
+      try {
+        results.push({ text, status: await synthesizeAndStore(text, voice, request.signal) })
+      } catch (error) {
+        const rateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
+        console.warn("TTS batch item failed:", { text, error })
+        results.push({ text, status: rateLimited ? "rate_limited" : "failed" })
+        if (rateLimited) break
+      }
+    }
+    return Response.json({ results })
   }
 
   const text = typeof body.text === "string" ? body.text.trim() : ""
@@ -354,13 +407,14 @@ export async function POST(request: Request) {
       start(controller) {
         void (async () => {
           try {
-            let cursor = 0
             const boundaries: SynthesizedSpeech["boundaries"] = []
             const emitBoundary = (boundary: WordBoundary) => {
-              const charIndex = text.indexOf(boundary.part, cursor)
-              if (charIndex < 0) return
-              cursor = charIndex + boundary.part.length
-              const aligned = { charIndex, start: boundary.start, end: boundary.end }
+              const match = new RegExp(boundary.part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gu")
+              const matches = [...text.matchAll(match)]
+              const nextMatch = matches.find(item => item.index !== undefined && Array.from(text.slice(0, item.index)).length >= (boundaries.at(-1)?.charIndex ?? -1) + Array.from(boundary.part).length)
+              const charIndex = nextMatch?.index
+              if (charIndex === undefined) return
+              const aligned = { charIndex: Array.from(text.slice(0, charIndex)).length, start: boundary.start, end: boundary.end }
               boundaries.push(aligned)
               controller.enqueue(encodeProgressiveFrame(1, encoder.encode(JSON.stringify(aligned))))
             }

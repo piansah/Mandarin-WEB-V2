@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/drawer"
 import { Music, Layers, Edit2, ListChecks, CheckCircle2 } from "lucide-react"
 import { TonePinyin } from "@/components/tone-pinyin"
-import { speakMandarin } from "@/lib/tts"
+import { prefetchTtsBatch, speakMandarin } from "@/lib/tts"
 import { fetchCharacterDictionary } from "@/lib/character-dictionary"
 import { getTone, isHanzi, IDS_LABELS, decompParts } from "@/lib/hanzi-utils"
 import { useSidebar } from "@/components/ui/sidebar"
@@ -198,6 +198,12 @@ export default function FlashcardDeckPage() {
     load()
   }, [deckId])
 
+  React.useEffect(() => {
+    if (loading || cards.length === 0) return
+    const timer = window.setTimeout(() => prefetchTtsBatch(cards.slice(0, 30).map(card => card.hanzi)), 800)
+    return () => window.clearTimeout(timer)
+  }, [loading, cards])
+
   // Status gating untuk modal "Pilih Latihan" — terpisah dari load() di atas
   // supaya tidak ikut nge-block render kartu kalau lambat.
   // Di-refresh juga saat user kembali ke halaman ini setelah latihan selesai.
@@ -321,6 +327,11 @@ export default function FlashcardDeckPage() {
 
       setExamples([...hskExamples, ...userExamples])
       setExamplesLoading(false)
+      const visibleSentences = [...hskExamples, ...userExamples]
+        .map(example => example.hanzi ?? "")
+        .filter(Boolean)
+        .slice(0, 10)
+      window.setTimeout(() => prefetchTtsBatch([activeCard.hanzi, ...visibleSentences]), 500)
     }
 
     loadExamples()
