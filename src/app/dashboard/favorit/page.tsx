@@ -75,7 +75,7 @@ export default function FavoritesPage() {
     const result = await addCard(deckId, {
       hanzi: card.hanzi,
       pinyin: card.pinyin,
-      arti: card.arti,
+      arti: card.arti || "",
       word_class: card.word_class,
       catatan: card.catatan,
     })
@@ -112,7 +112,7 @@ export default function FavoritesPage() {
     const cardResult = await addCard(deckResult.id, {
       hanzi: favoriteToAdd.hanzi,
       pinyin: favoriteToAdd.pinyin,
-      arti: favoriteToAdd.arti,
+      arti: favoriteToAdd.arti || "",
       word_class: favoriteToAdd.word_class,
       catatan: favoriteToAdd.catatan,
     })
