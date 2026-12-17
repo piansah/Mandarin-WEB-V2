@@ -19,7 +19,7 @@ const HSK_COLORS: Record<number, string> = {
 }
 
 const COMMON_CLASS = "bg-teal-500/15 text-teal-400 border-teal-500/30"
-const NATIVE_CLASS = "bg-fuchsia-500/15 text-fuchsia-400 border-fuchsia-500/30"
+const NATIVE_CLASS = "bg-slate-500/15 text-slate-300 border-slate-400/30"
 const DEFAULT_CLASS = "bg-muted/50 text-muted-foreground border-border/50"
 
 /**
