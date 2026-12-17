@@ -30,7 +30,7 @@ import type { Card, DetailTab, ExampleSentence, CompoundWord, DictionaryEntry, D
 import { ColorPinyin } from "./components"
 import { HskBadge } from "@/components/hsk-badge"
 import { ReportModal } from "@/components/report-modal"
-import { SwipeToReport } from "@/components/swipe-to-report"
+import { SwipeToReport } from "@/components/swipe-to-like"
 import { getDeckPracticeScores, getEstafetPracticeScores } from "@/lib/user-scores"
 import { sortRelatedWords } from "@/lib/flashcard-related-words"
 import { getWordDetailPath } from "@/lib/hanzi-segmentation"

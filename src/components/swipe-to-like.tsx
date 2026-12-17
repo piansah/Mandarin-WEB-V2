@@ -34,22 +34,28 @@ export function SwipeToReport({ children, onReport, onFavorite, actionMode: expl
   const [open, setOpen] = React.useState(false)
   const [isDragging, setIsDragging] = React.useState(false)
   const dragStartRef = React.useRef<{ x: number; base: number; pointerId: number } | null>(null)
+  const dragXRef = React.useRef(0)
   const movedRef = React.useRef(false)
+
+  function setPosition(next: number) {
+    dragXRef.current = next
+    setDragX(next)
+  }
 
   React.useEffect(() => {
     if (reported) {
       setOpen(false)
-      setDragX(0)
+      setPosition(0)
     }
   }, [reported])
 
   function close() {
     setOpen(false)
-    setDragX(0)
+    setPosition(0)
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (reported) return
+    if (reported || (e.pointerType === "mouse" && e.button !== 0)) return
     // Cuma catat titik awal & pointerId di sini — TIDAK langsung capture.
     // FIX: sebelumnya setPointerCapture dipanggil di pointerdown untuk
     // SETIAP interaksi (termasuk tap biasa tanpa gerakan sama sekali).
@@ -61,7 +67,7 @@ export function SwipeToReport({ children, onReport, onFavorite, actionMode: expl
     // di handlePointerMove, dan HANYA kalau gerakan horizontal sudah
     // melewati ambang batas (baru dianggap gesture geser beneran) — tap
     // biasa jadi tidak pernah menyentuh setPointerCapture sama sekali.
-    dragStartRef.current = { x: e.clientX, base: dragX, pointerId: e.pointerId }
+    dragStartRef.current = { x: e.clientX, base: dragXRef.current, pointerId: e.pointerId }
     movedRef.current = false
     setIsDragging(true)
   }
@@ -81,7 +87,7 @@ export function SwipeToReport({ children, onReport, onFavorite, actionMode: expl
       }
     }
     const next = Math.min(0, Math.max(-REVEAL_WIDTH, dragStartRef.current.base + delta))
-    setDragX(next)
+    setPosition(next)
   }
 
   function endDrag() {
@@ -89,9 +95,9 @@ export function SwipeToReport({ children, onReport, onFavorite, actionMode: expl
     dragStartRef.current = null
     setIsDragging(false)
     const wasDrag = movedRef.current
-    const shouldOpen = dragX <= -OPEN_THRESHOLD
+    const shouldOpen = dragXRef.current <= -OPEN_THRESHOLD
     setOpen(shouldOpen)
-    setDragX(shouldOpen ? -REVEAL_WIDTH : 0)
+    setPosition(shouldOpen ? -REVEAL_WIDTH : 0)
     // Kalau ini beneran gesture drag, browser bakal nembak event "click"
     // susulan tepat setelah pointerup ini (di elemen yang sama). Klik
     // susulan itu HARUS diabaikan di handleClickCapture — bukan dianggap

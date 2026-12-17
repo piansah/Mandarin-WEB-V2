@@ -17,7 +17,7 @@ import { BookOpen, Flag, Heart, MoreHorizontal, Plus, Trash2 } from "lucide-reac
 import { TonePinyin } from "@/components/tone-pinyin"
 import { speakMandarin } from "@/lib/tts"
 import { getWordDetailPath } from "@/lib/hanzi-segmentation"
-import { SwipeToReport } from "@/components/swipe-to-report"
+import { SwipeToReport } from "@/components/swipe-to-like"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 const DEFAULT_THEME_NAME = "Deck Pribadi"

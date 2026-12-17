@@ -19,7 +19,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFo
 import { speakMandarin } from "@/lib/tts"
 import { HskBadge } from "@/components/hsk-badge"
 import { createClient } from "@/lib/supabase/browser"
-import { SwipeToReport } from "@/components/swipe-to-report"
+import { SwipeToReport } from "@/components/swipe-to-like"
 import { ReportModal } from "@/components/report-modal"
 import { getVocabularyOrder } from "@/lib/flashcard-related-words"
 import { listFavorites, toggleFavorite } from "@/lib/personal-decks"
