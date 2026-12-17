@@ -70,8 +70,12 @@ function compoundContainsPronunciation(segment: SegmentedWord, hanzi: string, pi
   let offset = segment.hanzi.indexOf(hanzi)
   while (offset >= 0) {
     const candidateSyllables = segmentSyllables.slice(offset, offset + targetSyllables.length)
+    // A character can change tone when it appears inside a compound (for
+    // example 好 hǎo → 好客 hàokè). Match the syllable's base here and let
+    // the sentence's own pinyin carry the contextual tone. Keep initials and
+    // finals strict so unrelated readings such as 行 xíng / háng stay apart.
     if (candidateSyllables.length === targetSyllables.length && targetSyllables.every((target, index) =>
-      target.base === candidateSyllables[index].base && (target.tone === null || candidateSyllables[index].tone === null || target.tone === candidateSyllables[index].tone),
+      target.base === candidateSyllables[index].base,
     )) return true
     offset = segment.hanzi.indexOf(hanzi, offset + 1)
   }
@@ -79,7 +83,12 @@ function compoundContainsPronunciation(segment: SegmentedWord, hanzi: string, pi
 }
 
 /** Align pinyin word groups with Hanzi by syllable count, then attach dictionary metadata. */
+export function normalizeHanziSpacing(text: string): string {
+  return text.replace(/(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu, "")
+}
+
 export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null, sentenceMeaning?: string | null): SegmentedWord[] {
+  sentence = normalizeHanziSpacing(sentence)
   if (!sentence) return []
   if (!pinyin?.trim()) return segmentText(sentence)
 
@@ -181,10 +190,8 @@ export function segmentSentenceByPinyin(sentence: string, pinyin?: string | null
  * segments are joined and compared with the target. Matches always start and
  * end on a segment boundary, so a word is never matched inside a larger one.
  */
-export function sentenceContainsExactWord(sentence: string, hanzi: string, pinyin?: string | null, sentencePinyin?: string | null, sentenceMeaning?: string | null): boolean {
-  if (!pinyin?.trim() || !sentencePinyin?.trim()) return false
-  const segments = segmentSentenceByPinyin(sentence, sentencePinyin, sentenceMeaning)
-
+function segmentsContainExactWord(segments: SegmentedWord[], hanzi: string, pinyin?: string | null): boolean {
+  if (!pinyin?.trim()) return false
   for (let start = 0; start < segments.length; start++) {
     if (segments[start].isPunct) continue
     let joinedHanzi = ""
@@ -207,14 +214,34 @@ export function sentenceContainsExactWord(sentence: string, hanzi: string, pinyi
   return false
 }
 
-export function sentenceContainsWordInCompound(sentence: string, hanzi: string, pinyin?: string | null, sentencePinyin?: string | null, sentenceMeaning?: string | null): boolean {
-  if (!pinyin?.trim() || !sentencePinyin?.trim()) return false
-  return segmentSentenceByPinyin(sentence, sentencePinyin, sentenceMeaning).some(segment =>
+function segmentsContainWordInCompound(segments: SegmentedWord[], hanzi: string, pinyin?: string | null): boolean {
+  if (!pinyin?.trim()) return false
+  return segments.some(segment =>
     segment.hanzi !== hanzi && compoundContainsPronunciation(segment, hanzi, pinyin),
   )
 }
 
+export function sentenceContainsExactWord(sentence: string, hanzi: string, pinyin?: string | null, sentencePinyin?: string | null, sentenceMeaning?: string | null): boolean {
+  if (!sentencePinyin?.trim()) return false
+  return segmentsContainExactWord(segmentSentenceByPinyin(sentence, sentencePinyin, sentenceMeaning), hanzi, pinyin)
+}
+
+export function sentenceContainsWordInCompound(sentence: string, hanzi: string, pinyin?: string | null, sentencePinyin?: string | null, sentenceMeaning?: string | null): boolean {
+  if (!sentencePinyin?.trim()) return false
+  return segmentsContainWordInCompound(segmentSentenceByPinyin(sentence, sentencePinyin, sentenceMeaning), hanzi, pinyin)
+}
+
 const MEANING_STOP_WORDS = new Set(["dan", "atau", "dengan", "dari", "untuk", "pada", "dalam", "adalah", "sebagai"])
+const INDONESIAN_MEANING_SYNONYMS = [
+  ["aku", "saya", "gue"],
+  ["kamu", "anda", "engkau"],
+  ["halo", "hai"],
+  ["ingin", "mau"],
+  ["suka", "gemar"],
+  ["membeli", "beli"],
+  ["membantu", "menolong"],
+  ["berbicara", "bicara"],
+]
 
 function splitMeaningAlternatives(value: string): string[] {
   const alternatives: string[] = []
@@ -243,11 +270,17 @@ export function sentenceMeaningMatches(wordMeaning?: string | null, sentenceMean
     .split(/[\s-]+/)
     .filter(token => token.length >= 3 && !MEANING_STOP_WORDS.has(token))
   const sentenceWords = new Set(normalize(sentenceMeaning))
+  for (const group of INDONESIAN_MEANING_SYNONYMS) {
+    if (group.some(word => sentenceWords.has(word))) group.forEach(word => sentenceWords.add(word))
+  }
   if (sentenceWords.size === 0) return null
 
   let hasComparableMeaning = false
   for (const alternative of splitMeaningAlternatives(wordMeaning)) {
     const targetWords = normalize(alternative)
+    for (const group of INDONESIAN_MEANING_SYNONYMS) {
+      if (group.some(word => targetWords.includes(word))) targetWords.push(...group.filter(word => !targetWords.includes(word)))
+    }
     if (targetWords.length === 0) continue
     hasComparableMeaning = true
     if (targetWords.length === 1) {
@@ -277,6 +310,19 @@ export function getWordDetailPath(word: {
 
 let _globalSearchCache: GlobalWord[] | null = null
 let _initPromise: Promise<void> | null = null
+let _segmentWordMapSource: GlobalWord[] | null = null
+let _segmentWordMap = new Map<string, GlobalWord>()
+
+function getSegmentWordMap(): Map<string, GlobalWord> {
+  if (_segmentWordMapSource === _globalSearchCache) return _segmentWordMap
+
+  _segmentWordMap = new Map()
+  for (const word of _globalSearchCache ?? []) {
+    if (word.hanzi && !_segmentWordMap.has(word.hanzi)) _segmentWordMap.set(word.hanzi, word)
+  }
+  _segmentWordMapSource = _globalSearchCache
+  return _segmentWordMap
+}
 
 const DB_NAME = "hanzi_cache_db"
 const STORE_NAME = "hanzi_store"
@@ -533,13 +579,7 @@ export async function performSmartSearch(raw: string, filter: "all" | "hsk" | "c
 }
 
 export function segmentText(text: string): SegmentedWord[] {
-  const cache = _globalSearchCache || []
-  const hanziMap = new Map<string, GlobalWord>()
-  cache.forEach((c) => {
-    if (c.hanzi && !hanziMap.has(c.hanzi)) {
-      hanziMap.set(c.hanzi, c)
-    }
-  })
+  const hanziMap = getSegmentWordMap()
 
   const maxLen = 4
   const result: SegmentedWord[] = []

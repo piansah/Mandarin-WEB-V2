@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/drawer"
 import { Music, Layers, Edit2, ListChecks, CheckCircle2 } from "lucide-react"
 import { TonePinyin } from "@/components/tone-pinyin"
-import { prefetchTtsBatch, speakMandarin } from "@/lib/tts"
+import { cancelTtsPrefetch, prefetchTtsBatch, speakMandarin } from "@/lib/tts"
 import { fetchCharacterDictionary } from "@/lib/character-dictionary"
 import { getTone, isHanzi, IDS_LABELS, decompParts } from "@/lib/hanzi-utils"
 import { useSidebar } from "@/components/ui/sidebar"
@@ -244,6 +244,7 @@ export default function FlashcardDeckPage() {
   }
 
   function openDetail(card: Card) {
+    cancelTtsPrefetch()
     router.push(`/dashboard/flashcard/${deckId}/word/${card.id}`)
   }
 
