@@ -350,6 +350,11 @@ export default function DashboardPage() {
           .order("hsk_level", { ascending: true })
           .order("sort_order", { ascending: true }),
         getHanziReadProgressBySet(),
+        supa
+          .from("user_scores")
+          .select("key, score")
+          .eq("user_id", user.id)
+          .eq("type", "kal"),
       ])
       fetchModulOverview()
         .then((overview) => {
@@ -580,12 +585,16 @@ export default function DashboardPage() {
 
       // Load next estafet (cumulative flashcard)
       setNextEstafet(null)
-      const [estafetSetsResult, readProgress] = await estafetDataPromise
+      const [estafetSetsResult, readProgress, estafetQuizScoresResult] = await estafetDataPromise
       const estafetSets = estafetSetsResult.data
       if (estafetSets && estafetSets.length > 0) {
         const itemCounts: Record<string, number> = {}
+        const estafetQuizScoreBySet = new Map<string, number>()
         estafetSets.forEach(set => {
           itemCounts[set.key] = set.hanzi_items?.[0]?.count ?? 0
+        })
+        estafetQuizScoresResult.data?.forEach(row => {
+          if (typeof row.score === "number") estafetQuizScoreBySet.set(row.key, row.score)
         })
 
         // Database is authoritative when available; localStorage is only an
@@ -612,12 +621,11 @@ export default function DashboardPage() {
           }
         }
 
-        // Show the first Estafet set that the Estafet page itself considers
-        // unlocked and that still has unread items. Jika semua set yang terbuka
-        // sudah selesai dibaca, tetap tampilkan set terakhir yang terbuka agar
-        // user dapat membuka dan latihan dari dashboard (tidak disabled/belum tersedia).
+        // Show the first unlocked Estafet set with unread paragraphs. Keep an
+        // unlocked set available for its quiz if reading is complete but its
+        // quiz has not passed; hide it once both parts are complete.
         let targetEstafet: typeof estafetSets[0] | null = null
-        let latestUnlockedSet: typeof estafetSets[0] | null = null
+        let latestUnfinishedSet: typeof estafetSets[0] | null = null
 
         for (let i = 0; i < estafetSets.length; i++) {
           const set = estafetSets[i]
@@ -631,7 +639,9 @@ export default function DashboardPage() {
             continue
           }
 
-          latestUnlockedSet = set
+          const readComplete = itemCounts[set.key] > 0 && readCounts[set.key] >= itemCounts[set.key]
+          const quizPassed = (estafetQuizScoreBySet.get(set.key) ?? 0) >= 70
+          if (!readComplete || !quizPassed) latestUnfinishedSet = set
 
           // Estafet tetap berurutan: level berikutnya baru masuk sesi setelah
           // semua kalimat di level sebelumnya selesai dibaca.
@@ -646,7 +656,7 @@ export default function DashboardPage() {
           }
         }
 
-        setNextEstafet(targetEstafet ?? latestUnlockedSet)
+        setNextEstafet(targetEstafet ?? latestUnfinishedSet)
       }
     } catch (e) {
       console.error(e)
