@@ -377,6 +377,11 @@ export function prefetchTtsBatch(texts: string[]) {
   })
 }
 
+export function cancelTtsPrefetch() {
+  activePrefetchController?.abort()
+  activePrefetchController = null
+}
+
 export function getEdgeVoiceForSession(): string {
   if (!rotateVoices) return selectedVoice?.provider === "edge" ? selectedVoice.id : standardEdgeNeuralVoices[0].id
 

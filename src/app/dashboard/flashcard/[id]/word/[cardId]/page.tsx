@@ -22,13 +22,13 @@ import { AddSentenceModal } from "@/components/add-sentence-modal"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SwipeToReport } from "@/components/swipe-to-report"
 import { isHanzi, IDS_LABELS, formatWordClassLabel, getWordClassLabels, getWordClassLabelsWithLevel, decompParts } from "@/lib/hanzi-utils"
-import { getWordDetailPath, initGlobalSearchCache, segmentSentenceByPinyin, sentenceContainsExactWord, sentenceContainsWordInCompound, type SegmentedWord } from "@/lib/hanzi-segmentation"
+import { getWordDetailPath, initGlobalSearchCache, normalizeHanziSpacing, segmentSentenceByPinyin, sentenceContainsExactWord, sentenceMeaningMatches, type SegmentedWord } from "@/lib/hanzi-segmentation"
 import styles from "./page.module.css"
 import { sortRelatedWords } from "@/lib/flashcard-related-words"
 
 type DetailTab = "kalimat" | "stroke" | "karakter" | "kata"
 type Card = { id: string; set_id: number | string; hanzi: string; pinyin: string; arti: string; catatan?: string | null; word_class?: string | null; hsk_level?: number | null; badge?: string | null }
-type ExampleSentence = { id: number; hanzi: string | null; pinyin: string | null; arti: string | null; section_label?: string | null; linkedToWord?: boolean; word_hanzi?: string | null; added_by?: string | null; source?: "hanzi_items" | "word_examples"; isOwn?: boolean; exampleKind?: "simple" | "compound" }
+type ExampleSentence = { id: number; hanzi: string | null; pinyin: string | null; arti: string | null; section_label?: string | null; linkedToWord?: boolean; word_hanzi?: string | null; added_by?: string | null; source?: "hanzi_items" | "word_examples"; isOwn?: boolean }
 type CompoundWord = { id?: string | number; set_id?: number; source?: "hsk" | "compound"; hanzi: string; pinyin: string | null; arti: string | null; badge?: string | null }
 type WordPopoverState = { hanzi: string; pinyin: string; arti: string; badge?: string | null; word_class?: string | null; x: number; top?: number; bottom?: number; arrowLeft: number; placeAbove: boolean }
 type DictionaryMap = CharacterDictionary
@@ -116,19 +116,11 @@ export default function WordDetailPage() {
   const [deleteConfirmModal, setDeleteConfirmModal] = React.useState<{ isOpen: boolean; example: ExampleSentence | null }>({ isOpen: false, example: null })
   const fromSearch = searchParams.get('from') === 'search'
   const relevantExamples = React.useMemo(() => {
-    const filtered = examples.filter(example => {
-      if (!cacheReady || !example.hanzi || !card) return false
-
-      const exactWordMatch = sentenceContainsExactWord(example.hanzi, card.hanzi, card.pinyin, example.pinyin, example.arti)
-      const compoundMatch = sentenceContainsWordInCompound(example.hanzi, card.hanzi, card.pinyin, example.pinyin, example.arti)
-      if (!exactWordMatch && !compoundMatch) return false
-
-      return true
-    })
-    return filtered.map(example => {
-      const hasExactWord = sentenceContainsExactWord(example.hanzi ?? "", card?.hanzi ?? "", card?.pinyin, example.pinyin, example.arti)
-      const hasCompoundWord = Boolean(card && sentenceContainsWordInCompound(example.hanzi ?? "", card.hanzi, card.pinyin, example.pinyin, example.arti))
-      return { ...example, exampleKind: !hasExactWord && hasCompoundWord ? "compound" as const : "simple" as const }
+    return examples.flatMap(example => {
+      if (!cacheReady || !example.hanzi || !card) return []
+      if (!sentenceContainsExactWord(example.hanzi, card.hanzi, card.pinyin, example.pinyin, example.arti)) return []
+      if (example.linkedToWord) return [example]
+      return sentenceMeaningMatches(card.arti, example.arti) === false ? [] : [example]
     })
   }, [examples, card, cacheReady])
   React.useEffect(() => {
@@ -174,6 +166,10 @@ export default function WordDetailPage() {
       // spinner, bukan pesan error.
       if (!cardId || cardId === "undefined" || cardId === "null") return
       setLoading(true)
+      setCard(null)
+      setExamples([])
+      setCompounds([])
+      setTabLoading(false)
       let cardRes = await supa.from("flashcard_cards").select("id, set_id, hanzi, pinyin, arti, catatan, word_class").eq("id", cardId).single()
       if (cardRes.error) cardRes = await supa.from("flashcard_cards").select("id, set_id, hanzi, pinyin, arti").eq("id", cardId).single()
       if (cardRes.data) {
@@ -272,18 +268,20 @@ export default function WordDetailPage() {
   }, [])
 
   React.useEffect(() => {
-    if (!card) return
+    if (!card || tab !== "kalimat") return
     const activeCard = card
     let cancelled = false
     async function loadExamples() {
       setTabLoading(true)
-      const userId = (await supa.auth.getUser()).data.user?.id
-      const [hanziRes, directRes, sentenceRes] = await Promise.all([
+      setExamples([])
+      const [userRes, hanziRes, directRes, sentenceRes] = await Promise.all([
+        supa.auth.getUser(),
         supa.from("hanzi_items").select("id, section_label, hanzi, pinyin, arti").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(50),
         supa.from("word_examples").select("id, word_hanzi, hanzi, pinyin, arti, added_by").eq("word_hanzi", activeCard.hanzi).order("id"),
         supa.from("word_examples").select("id, word_hanzi, hanzi, pinyin, arti, added_by").ilike("hanzi", `%${activeCard.hanzi}%`).order("id").limit(50),
       ])
       if (cancelled) return
+      const userId = userRes.data.user?.id
       const seen = new Set<string>()
       setExamples([
         ...(hanziRes.data ?? []).map(item => ({ ...item, linkedToWord: false, source: "hanzi_items" as const })),
@@ -293,7 +291,7 @@ export default function WordDetailPage() {
       setTabLoading(false)
     }
     loadExamples(); return () => { cancelled = true }
-  }, [card])
+  }, [card, tab, supa])
 
   // Extract loadExamples function untuk bisa dipanggil manual
   const reloadExamples = React.useCallback(async () => {
@@ -370,7 +368,7 @@ export default function WordDetailPage() {
       }
     }
     loadCompounds(); return () => { cancelled = true }
-  }, [card, tab])
+  }, [card, tab, supa])
 
   React.useEffect(() => {
     if (!card || tab !== "karakter") return
@@ -690,8 +688,6 @@ function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { ca
 }
 
 function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport, onDelete }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
-  const simpleExamples = examples.filter(example => example.exampleKind !== "compound")
-  const compoundExamples = examples.filter(example => example.exampleKind === "compound")
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
@@ -705,26 +701,18 @@ function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport
           Tambah Contoh Kalimat
         </button>
       </div>
-      {simpleExamples.length + compoundExamples.length === 0 ? (
+      <div className={styles.sentenceGroupTitle}>{examples.length} contoh kalimat</div>
+      {examples.length === 0 ? (
         <EmptyLine label="Belum ada contoh kalimat." />
       ) : (
-        <>
-          {simpleExamples.length > 0 ? <section className="mb-8">
-            <div className={styles.sentenceGroupTitle}>{simpleExamples.length} contoh kalimat dari kata sederhana · 单纯词 (dānchúncí)</div>
-            <div className={styles.sentenceList}>{simpleExamples.map(example => <SentenceCard key={`${example.id}-${example.hanzi}`} example={example} cacheReady={cacheReady} onWordOpen={onWordOpen} onReport={onReport} onDelete={onDelete} />)}</div>
-          </section> : null}
-          {compoundExamples.length > 0 ? <section>
-            <div className={styles.sentenceGroupTitle}>{compoundExamples.length} contoh kalimat dari kata majemuk · 复合词 (fùhécí)</div>
-            <div className={styles.sentenceList}>{compoundExamples.map(example => <SentenceCard key={`${example.id}-${example.hanzi}`} example={example} cacheReady={cacheReady} onWordOpen={onWordOpen} onReport={onReport} onDelete={onDelete} />)}</div>
-          </section> : null}
-        </>
+        <div className={styles.sentenceList}>{examples.map(example => <SentenceCard key={`${example.id}-${example.hanzi}`} example={example} cacheReady={cacheReady} onWordOpen={onWordOpen} onReport={onReport} onDelete={onDelete} />)}</div>
       )}
     </div>
   )
 }
 
 function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: { example: ExampleSentence; cacheReady: boolean; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
-  const sentence = example.hanzi || ""
+  const sentence = normalizeHanziSpacing(example.hanzi || "")
   const [activeSegment, setActiveSegment] = React.useState<number | null>(null)
   const playbackId = React.useRef(0)
 
