@@ -1319,6 +1319,7 @@ export type Database = {
           hanzi: string
           id: number
           pinyin: string
+          word_class: string | null
         }
         Insert: {
           arti?: string | null
@@ -1327,6 +1328,7 @@ export type Database = {
           hanzi: string
           id?: number
           pinyin: string
+          word_class?: string | null
         }
         Update: {
           arti?: string | null
@@ -1335,6 +1337,7 @@ export type Database = {
           hanzi?: string
           id?: number
           pinyin?: string
+          word_class?: string | null
         }
         Relationships: []
       }

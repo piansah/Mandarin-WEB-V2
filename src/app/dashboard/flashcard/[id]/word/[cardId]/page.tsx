@@ -214,7 +214,7 @@ export default function WordDetailPage() {
         return
       }
 
-      const compoundRes = await supa.from("word_compounds").select("id, hanzi, pinyin, arti, badge").eq("id", Number(cardId)).maybeSingle()
+      const compoundRes = await supa.from("word_compounds").select("id, hanzi, pinyin, arti, badge, word_class").eq("id", Number(cardId)).maybeSingle()
       if (cancelled) return
       if (compoundRes.data) {
         setCard({
@@ -224,6 +224,7 @@ export default function WordDetailPage() {
           pinyin: compoundRes.data.pinyin ?? "",
           arti: compoundRes.data.arti ?? "",
           badge: compoundRes.data.badge,
+          word_class: compoundRes.data.word_class,
         })
       } else {
         setCard(null)

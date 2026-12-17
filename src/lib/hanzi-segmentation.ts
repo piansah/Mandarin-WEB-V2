@@ -434,7 +434,7 @@ export async function initGlobalSearchCache(forceRefresh = false) {
     const cards = await fetchAll<{ id: string | number; set_id?: number; hanzi: string; pinyin: string | null; arti: string | null; word_class?: string | null }>("flashcard_cards", "id, set_id, hanzi, pinyin, arti, word_class")
 
     // Fetch Compounds
-    const compounds = await fetchAll<{ id: string | number; hanzi: string; pinyin: string | null; arti: string | null; badge?: string | null }>("word_compounds", "id, hanzi, pinyin, arti, badge")
+    const compounds = await fetchAll<{ id: string | number; hanzi: string; pinyin: string | null; arti: string | null; badge?: string | null; word_class?: string | null }>("word_compounds", "id, hanzi, pinyin, arti, badge, word_class")
 
     const hskMapped: GlobalWord[] = (cards || []).map((c) => ({
       ...c,
