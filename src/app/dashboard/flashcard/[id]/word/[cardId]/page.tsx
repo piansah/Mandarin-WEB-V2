@@ -17,6 +17,7 @@ import { toggleFavorite, checkFavorite, listFavorites } from "@/lib/personal-dec
 import { ReportModal } from "@/components/report-modal"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
+import { HskBadge } from "@/components/hsk-badge"
 import { Button } from "@/components/ui/button"
 import { AddSentenceModal } from "@/components/add-sentence-modal"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -861,22 +862,12 @@ function SentenceToken({ segment, active, onOpen }: { segment: SegmentedWord; ac
   )
 }
 
-function getVocabularyBadge(badge?: string | null) {
-  const normalized = badge?.trim().toLowerCase() ?? ""
-  const hsk = normalized.match(/hsk\s*([1-6])/)
-  if (hsk) return { label: `HSK ${hsk[1]}`, tone: `wordBadgeHsk${hsk[1]}` }
-  if (normalized === "common") return { label: "Common", tone: "wordBadgeCommon" }
-  if (normalized === "native" || !normalized) return { label: "Native", tone: "wordBadgeNative" }
-  return { label: badge ?? "Native", tone: "wordBadgeNative" }
-}
-
 function WordTab({ compounds, favoriteWords, isScrolling, onSpeak, onOpen, onReport, onFavorite }: { compounds: CompoundWord[]; favoriteWords: Set<string>; isScrolling: boolean; onSpeak: (hanzi: string) => void; onOpen: (word: CompoundWord) => void; onReport: (word: CompoundWord) => void; onFavorite: (word: CompoundWord) => void }) {
   if (compounds.length === 0) return <EmptyLine label="Tidak ada kata gabungan ditemukan." />
   return <div className={styles.wordList}>{compounds.map((word, index) => <SwipeToReport key={`${word.hanzi}-${word.id ?? index}`} onFavorite={() => onFavorite(word)} favorited={favoriteWords.has(word.hanzi)}><WordRow word={word} count={index + 1} isScrolling={isScrolling} onSpeak={onSpeak} onOpen={onOpen} onReport={onReport} /></SwipeToReport>)}</div>
 }
 
 function WordRow({ word, count, isScrolling, onSpeak, onOpen, onReport }: { word: CompoundWord; count: number; isScrolling: boolean; onSpeak: (hanzi: string) => void; onOpen: (word: CompoundWord) => void; onReport: (word: CompoundWord) => void }) {
-  const badge = getVocabularyBadge(word.badge)
   return (
     <div className={styles.wordRow}>
       <button type="button" data-bottom-accent="off" className={styles.wordRowLink} onClick={() => onSpeak(word.hanzi)} aria-label={`Dengarkan ${word.hanzi}`}>
@@ -887,7 +878,7 @@ function WordRow({ word, count, isScrolling, onSpeak, onOpen, onReport }: { word
         </span>
       </button>
       <div className={styles.wordActions}>
-        <span className={`${styles.wordBadge} ${styles[badge.tone]}`}>{badge.label}</span>
+        <HskBadge badge={word.badge ?? "native"} className="min-w-[54px] justify-center" />
         {isScrolling ? (
           <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-full px-1 text-[11px] font-medium tabular-nums text-muted-foreground animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none" aria-label={`Kosakata ${count}`}>
             #{count}

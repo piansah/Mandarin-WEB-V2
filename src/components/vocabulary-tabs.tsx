@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { BookOpen, Search, Camera, Loader2, Clock, X, Volume2, Sparkles, ChevronDown, SlidersHorizontal } from "lucide-react"
+import { BookOpen, Search, Camera, Loader2, Clock, X, Sparkles, ChevronDown, SlidersHorizontal, MoreHorizontal, Flag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import dynamic from "next/dynamic"
 
@@ -19,6 +19,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFo
 import { speakMandarin } from "@/lib/tts"
 import { HskBadge } from "@/components/hsk-badge"
 import { createClient } from "@/lib/supabase/browser"
+import { SwipeToReport } from "@/components/swipe-to-report"
+import { ReportModal } from "@/components/report-modal"
+import { getVocabularyOrder } from "@/lib/flashcard-related-words"
 
 const HISTORY_KEY = "hanzi_search_history"
 const HISTORY_LIMIT = 8
@@ -94,6 +97,7 @@ function VocabularySearch() {
   const [radicalEntries, setRadicalEntries] = React.useState<RadicalEntry[] | null>(null)
   const [component, setComponent] = React.useState("")
   const [componentCharacters, setComponentCharacters] = React.useState<string[] | null>(null)
+  const [reportItem, setReportItem] = React.useState<GlobalWord | SegmentedWord | null>(null)
   const [cacheReady, setCacheReady] = React.useState(false)
   const historyRef = React.useRef<HTMLDivElement>(null)
   const supabase = React.useMemo(() => createClient(), [])
@@ -156,7 +160,9 @@ function VocabularySearch() {
       if (radical && radicalCharacters && !chars.some(char => radicalCharacters.includes(char))) return false
       if (component && componentCharacters && !chars.some(char => componentCharacters.includes(char))) return false
       return true
-    })
+    }).map((word, index) => ({ word, index }))
+      .sort((a, b) => getVocabularyOrder(a.word) - getVocabularyOrder(b.word) || a.index - b.index)
+      .map(({ word }) => word)
   }, [activeFacets, cacheReady, component, componentCharacters, hskLevel, query, radical, radicalCharacters, results, searchFilter])
 
   React.useEffect(() => {
@@ -225,6 +231,11 @@ function VocabularySearch() {
     })
   }, [])
 
+  const clearSearchHistory = React.useCallback(() => {
+    setSearchHistory([])
+    window.localStorage.removeItem(HISTORY_KEY)
+  }, [])
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!query.trim()) return
@@ -264,11 +275,6 @@ function VocabularySearch() {
       { label: "Bahasa, angka & garis", items: ["言", "讠", "音", "文", "日", "一", "二", "十", "八", "丶", "丨", "丿", "亅", "卜"] },
       { label: "Abstrak & lainnya", items: ["力", "厶", "卜", "厂", "小", "心", "己", "巳", "幺", "曰", "彡", "支", "无", "尤", "夕", "玄", "文", "甘", "白", "示", "礻", "肉", "艮", "色", "西", "面", "采", "辛", "青", "非", "食", "香", "鬼", "黄", "黑", "齐", "乙", "七", "长"] },
     ]
-    // Fisher-Yates shuffle - keep Populer at index 0, shuffle the rest
-    for (let i = groups.length - 1; i > 1; i--) {
-      const j = Math.floor(Math.random() * (i - 1 + 1)) + 1
-      ;[groups[i], groups[j]] = [groups[j], groups[i]]
-    }
     return groups
   }, [])
   const currentRadicalGroup = radicalGroups.find(group => group.label === radicalGroup) ?? radicalGroups[0]
@@ -304,10 +310,10 @@ function VocabularySearch() {
         </div>
       </section>
       <section className="border-t border-border/70 pt-4">
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Filter lanjutan</h2>{activeFilterCount > 0 && <button type="button" onClick={() => { setHskLevel(null); setRadical(""); setStrokeRange(""); setComponent(""); setRadicalQuery(""); setSearchFilter("all"); setSearchType("all") }} className="text-xs text-primary hover:underline">Reset</button>}</div>
+        <div className="mb-3 flex min-w-0 items-center justify-between gap-2"><h2 className="min-w-0 text-sm font-semibold">Filter lanjutan</h2>{activeFilterCount > 0 && <Button type="button" variant="ghost" size="xs" data-bottom-accent="off" onClick={() => { setHskLevel(null); setRadical(""); setStrokeRange(""); setComponent(""); setRadicalQuery(""); setSearchFilter("all"); setSearchType("all") }} className="h-7 shrink-0 whitespace-nowrap px-2 text-xs text-primary hover:bg-primary/10 hover:text-primary">Reset</Button>}</div>
         <label htmlFor="radical-search" className="mb-2 block text-sm font-medium">Radikal</label>
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input id="radical-search" value={radicalQuery} onChange={event => setRadicalQuery(event.target.value)} placeholder="Cari radikal karakter" className="h-10 rounded-xl pl-9" /></div>
-        <div className="mt-3 grid grid-cols-2 gap-2">{radicalGroups.map(group => <button type="button" key={group.label} onClick={() => { setRadicalGroup(group.label); setRadicalQuery("") }} className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${radicalGroup === group.label ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/40"}`}>{group.label}</button>)}</div>
+        <div className="mt-3 grid grid-cols-2 gap-2">{radicalGroups.map(group => <button type="button" key={group.label} aria-pressed={radicalGroup === group.label} onClick={() => { setRadicalGroup(group.label); setRadicalQuery("") }} className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${radicalGroup === group.label ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:border-primary/40"}`}>{group.label}</button>)}</div>
         <div className="mt-3 grid grid-cols-6 gap-1.5">{filteredRadicals.slice(0, 48).map(item => <button type="button" key={item} title={`Pilih radikal ${item}`} aria-pressed={radical === item} onClick={() => { setRadicalValue(radical === item ? "" : item); setStrokeRange("") }} className={`aspect-square rounded-lg text-lg transition-colors ${radical === item ? "bg-primary text-primary-foreground" : "bg-muted/60 hover:bg-primary/10"}`}>{item}</button>)}</div>
         {filteredRadicals.length === 0 && <p className="mt-2 text-xs text-muted-foreground">Radikal tidak ditemukan pada kategori ini.</p>}
         {radical && selectedRadicalEntry && <div className="mt-3 rounded-xl border border-border/70 bg-background/70 p-3"><div className="flex items-center gap-2"><span className="font-hanzi text-3xl">{radical}</span><span className="text-sm font-semibold">{selectedRadicalPinyin}</span><span className="text-sm text-muted-foreground">{selectedRadicalEntry.definition ?? "Radikal"}</span></div>{selectedRadicalEntry.etymology_hint && <p className="mt-2 text-xs text-muted-foreground">{selectedRadicalEntry.etymology_hint}</p>}</div>}
@@ -345,7 +351,7 @@ function VocabularySearch() {
         variant="outline"
         size="icon"
         data-bottom-accent="on"
-        className="fixed bottom-20 right-6 h-10 w-10 rounded-full border-2 border-primary text-primary bg-transparent hover:bg-primary/10 transition-all hover:scale-105 active:scale-95 z-50 flex items-center justify-center shadow-lg"
+        className="fixed bottom-20 right-6 z-50 flex h-10 w-10 items-center justify-center rounded-full border-2 border-primary bg-transparent text-primary shadow-lg transition-all hover:scale-105 hover:bg-primary/10 active:scale-95 md:hidden"
         onClick={() => setShowScanner(true)}
         title="Scan Hanzi dengan Kamera"
       >
@@ -392,25 +398,32 @@ function VocabularySearch() {
               <div className="p-2">
                 <div className="flex items-center justify-between mb-2 px-2">
                   <span className="text-xs text-muted-foreground">Riwayat Pencarian</span>
-                  <Clock className="h-3 w-3 text-muted-foreground" />
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="ghost" size="xs" data-bottom-accent="off" onClick={clearSearchHistory} className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">Hapus semua</Button>
+                    <Clock className="h-3 w-3 text-muted-foreground" />
+                  </div>
                 </div>
                 {searchHistory.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    data-bottom-accent="off"
-                    onClick={() => handleHistoryClick(item)}
-                    className="w-full text-left px-2 py-1.5 text-sm hover:bg-muted rounded flex items-center justify-between group"
-                  >
-                    <span>{item}</span>
-                    <X
-                      className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        removeHistoryItem(item)
-                      }}
-                    />
-                  </button>
+                  <div key={item} className="group flex items-center rounded hover:bg-muted">
+                    <button
+                      type="button"
+                      data-bottom-accent="off"
+                      onClick={() => handleHistoryClick(item)}
+                      className="min-w-0 flex-1 rounded px-2 py-1.5 text-left text-sm"
+                    >
+                      <span className="block truncate">{item}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-bottom-accent="off"
+                      aria-label={`Hapus pencarian ${item} dari riwayat`}
+                      title="Hapus dari riwayat"
+                      onClick={() => removeHistoryItem(item)}
+                      className="mr-1 grid h-8 w-8 shrink-0 place-items-center rounded text-muted-foreground opacity-70 transition-colors hover:bg-background hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -452,7 +465,7 @@ function VocabularySearch() {
         <div className="flex flex-col gap-3">
           <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
             <h2 className="text-sm font-semibold">Cari arti kata</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Ketik Hanzi, pinyin dengan atau tanpa nada, atau arti Indonesia. Pilih level untuk melihat kosakata yang tersedia.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Ketik Hanzi, pinyin dengan atau tanpa nada, atau arti Indonesia. Nada bisa ditulis dengan tanda (wǒ) atau angka (wo3). Pilih level untuk melihat kosakata yang tersedia.</p>
             <div className="mt-3 flex flex-wrap gap-2">{["你好", "wo", "makan", "谢谢", "jia"].map(example => <button type="button" key={example} onClick={() => { setQuery(example); saveHistory(example); handleSearch(example, searchFilter, searchType) }} className="rounded-full border border-border px-3 py-1.5 text-sm transition-colors hover:border-primary/50 hover:bg-primary/5">{example}</button>)}</div>
           </section>
           {!activeFacets && <div className="flex min-h-40 flex-col items-center justify-center py-8 text-center"><Sparkles className="mb-3 h-9 w-9 text-muted-foreground/70" /><p className="text-sm text-muted-foreground">Mulai dengan kata contoh atau buka filter untuk menyaring kosakata</p></div>}
@@ -477,50 +490,63 @@ function VocabularySearch() {
           {(isSentenceMode ? segmented : visibleResults).map((item, i) => {
             const hskLevel = 'hsk_level' in item ? (item.hsk_level ?? null) : ('hsk' in item ? (item.hsk ?? null) : null)
             const arti = 'arti' in item ? (item.arti ?? null) : null
+            const badge = 'badge' in item ? (item.badge ?? null) : null
             return (
-              <VocabularyRow
-                key={i}
-                item={item}
-                hskLevel={hskLevel}
-                arti={arti}
-                onOpen={() => {
-                  const path = getWordDetailPath(item)
-                  if (path) router.push(`${path}?from=search`)
-                }}
-              />
+              <SwipeToReport key={`${item.hanzi}-${i}`} onReport={() => setReportItem(item)} reportLabel="Laporkan kosakata">
+                <VocabularyRow
+                  item={item}
+                  hskLevel={hskLevel}
+                  badge={badge}
+                  arti={arti}
+                  onOpen={() => {
+                    const path = getWordDetailPath(item)
+                    if (path) router.push(`${path}?from=search`)
+                  }}
+                  onReport={() => setReportItem(item)}
+                />
+              </SwipeToReport>
             )
           })}
         </div>
       )}
       </main>
+      <ReportModal
+        isOpen={reportItem !== null}
+        onClose={() => setReportItem(null)}
+        contentType="kosakata"
+        contentId={reportItem?.id ?? reportItem?.hanzi ?? ""}
+        contentLabel={reportItem?.hanzi ?? ""}
+      />
     </div>
   )
 }
 
-function VocabularyRow({ item, hskLevel, arti, onOpen }: { item: GlobalWord | SegmentedWord; hskLevel: number | null; arti: string | null; onOpen: () => void }) {
-  const pressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  const didHold = React.useRef(false)
-  const startPoint = React.useRef({ x: 0, y: 0 })
-  const clearPress = () => { if (pressTimer.current) clearTimeout(pressTimer.current); pressTimer.current = null }
-
-  React.useEffect(() => clearPress, [])
-
+function VocabularyRow({ item, hskLevel, badge, arti, onOpen, onReport }: { item: GlobalWord | SegmentedWord; hskLevel: number | null; badge: string | null; arti: string | null; onOpen: () => void; onReport: () => void }) {
   const hanzi = item.hanzi
   const pinyin = 'pinyin' in item ? item.pinyin : null
 
-  return <div className="flex cursor-pointer items-center gap-4 rounded-xl border border-border/40 bg-card/40 p-4 transition-colors hover:bg-muted/30" onPointerDown={event => { didHold.current = false; startPoint.current = { x: event.clientX, y: event.clientY }; pressTimer.current = setTimeout(() => { didHold.current = true; if (navigator.vibrate) navigator.vibrate(40); speakMandarin(hanzi) }, 550) }} onPointerMove={event => { const point = startPoint.current; if (Math.abs(event.clientX - point.x) > 18 || Math.abs(event.clientY - point.y) > 18) clearPress() }} onPointerUp={clearPress} onPointerCancel={clearPress} onClick={() => { if (didHold.current) { didHold.current = false; return } onOpen() }}>
-    <div className="font-hanzi min-w-[3.5rem] shrink-0 whitespace-nowrap text-3xl leading-tight text-foreground">{hanzi}</div>
-    <div className="flex min-w-0 flex-1 flex-col">{pinyin && typeof pinyin === 'string' && <TonePinyin text={pinyin} className="text-sm font-medium" />}{arti && <span className="truncate text-sm text-muted-foreground">{arti}</span>}</div>
-    <div className="ml-1 flex shrink-0 items-center gap-2">
-      <button
-        type="button"
-        onClick={e => { e.stopPropagation(); speakMandarin(hanzi) }}
-        className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-        aria-label="Dengar"
-      >
-        <Volume2 className="h-4 w-4" />
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-card/40 p-3 transition-colors hover:bg-muted/30 sm:gap-3 sm:p-4">
+      <button type="button" data-bottom-accent="off" onClick={() => speakMandarin(hanzi)} aria-label={`Dengarkan ${hanzi}`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-lg text-left">
+        <span className="font-hanzi min-w-[3.5rem] shrink-0 whitespace-nowrap text-3xl leading-tight text-foreground">{hanzi}</span>
+        <span className="flex min-w-0 flex-1 flex-col">{pinyin && typeof pinyin === 'string' && <TonePinyin text={pinyin} className="text-sm font-medium" />}{arti && <span className="truncate text-sm text-muted-foreground">{arti}</span>}</span>
+        <HskBadge hskLevel={hskLevel === 0 ? undefined : hskLevel} badge={hskLevel === 0 ? "common" : badge ?? (hskLevel === null ? "native" : null)} />
       </button>
-      <HskBadge hskLevel={hskLevel === 0 ? undefined : hskLevel} badge={hskLevel === 0 ? "common" : hskLevel === null ? "native" : undefined} />
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<button type="button" data-bottom-accent="off" aria-label={`Menu kosakata ${hanzi}`} title="Menu kosakata" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" />}>
+          <MoreHorizontal className="h-5 w-5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="grid w-44 grid-cols-2 gap-1">
+          <DropdownMenuItem onClick={onOpen} className="min-h-16 flex-col justify-center gap-1 px-1.5 py-2 text-center text-xs">
+            <BookOpen aria-hidden="true" className="size-4 text-primary" />
+            <span>Detail</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onReport} className="min-h-16 flex-col justify-center gap-1 px-1.5 py-2 text-center text-xs">
+            <Flag aria-hidden="true" className="size-4 text-destructive" />
+            <span>Laporkan</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
-  </div>
+  )
 }
