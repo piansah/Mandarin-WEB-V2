@@ -22,6 +22,8 @@ import { createClient } from "@/lib/supabase/browser"
 import { SwipeToReport } from "@/components/swipe-to-report"
 import { ReportModal } from "@/components/report-modal"
 import { getVocabularyOrder } from "@/lib/flashcard-related-words"
+import { listFavorites, toggleFavorite } from "@/lib/personal-decks"
+import { toast } from "sonner"
 
 const HISTORY_KEY = "hanzi_search_history"
 const HISTORY_LIMIT = 8
@@ -98,6 +100,7 @@ function VocabularySearch() {
   const [component, setComponent] = React.useState("")
   const [componentCharacters, setComponentCharacters] = React.useState<string[] | null>(null)
   const [reportItem, setReportItem] = React.useState<GlobalWord | SegmentedWord | null>(null)
+  const [favoriteHanZi, setFavoriteHanZi] = React.useState<Set<string>>(new Set())
   const [cacheReady, setCacheReady] = React.useState(false)
   const historyRef = React.useRef<HTMLDivElement>(null)
   const supabase = React.useMemo(() => createClient(), [])
@@ -107,6 +110,14 @@ function VocabularySearch() {
     void initGlobalSearchCache().then(() => { if (!cancelled) setCacheReady(true) })
     return () => { cancelled = true }
   }, [supabase])
+
+  React.useEffect(() => {
+    let cancelled = false
+    void listFavorites().then(favorites => {
+      if (!cancelled) setFavoriteHanZi(new Set(favorites.map(favorite => favorite.hanzi)))
+    })
+    return () => { cancelled = true }
+  }, [])
 
   React.useEffect(() => {
     let cancelled = false
@@ -247,6 +258,43 @@ function VocabularySearch() {
     setQuery(item)
     handleSearch(item, searchFilter, searchType)
     setHistoryOpen(false)
+  }
+
+  const handleToggleFavorite = async (item: GlobalWord | SegmentedWord) => {
+    const wasFavorited = favoriteHanZi.has(item.hanzi)
+    setFavoriteHanZi(current => {
+      const next = new Set(current)
+      if (wasFavorited) next.delete(item.hanzi)
+      else next.add(item.hanzi)
+      return next
+    })
+    const itemId = Number(item.id)
+    try {
+      const result = await toggleFavorite({
+        hanzi: item.hanzi,
+        pinyin: item.pinyin ?? "",
+        arti: item.arti ?? "",
+        word_class: "word_class" in item ? item.word_class : null,
+        source: "source" in item ? item.source ?? null : null,
+        source_id: Number.isFinite(itemId) ? itemId : null,
+      })
+      if (result.error) throw new Error(result.error)
+      setFavoriteHanZi(current => {
+        const next = new Set(current)
+        if (result.isFavorited) next.add(item.hanzi)
+        else next.delete(item.hanzi)
+        return next
+      })
+      toast.success(result.isFavorited ? "Ditambahkan ke favorit" : "Dihapus dari favorit")
+    } catch (error) {
+      setFavoriteHanZi(current => {
+        const next = new Set(current)
+        if (wasFavorited) next.add(item.hanzi)
+        else next.delete(item.hanzi)
+        return next
+      })
+      toast.error(error instanceof Error ? error.message : "Gagal memperbarui favorit")
+    }
   }
 
   const handleFilterChange = (filter: "all" | "hsk" | "common" | "native") => {
@@ -492,7 +540,7 @@ function VocabularySearch() {
             const arti = 'arti' in item ? (item.arti ?? null) : null
             const badge = 'badge' in item ? (item.badge ?? null) : null
             return (
-              <SwipeToReport key={`${item.hanzi}-${i}`} onReport={() => setReportItem(item)} reportLabel="Laporkan kosakata">
+              <SwipeToReport key={`favorite-${item.hanzi}-${i}`} actionMode="favorite" onFavorite={() => handleToggleFavorite(item)} favorited={favoriteHanZi.has(item.hanzi)}>
                 <VocabularyRow
                   item={item}
                   hskLevel={hskLevel}
@@ -536,13 +584,13 @@ function VocabularyRow({ item, hskLevel, badge, arti, onOpen, onReport }: { item
         <DropdownMenuTrigger render={<button type="button" data-bottom-accent="off" aria-label={`Menu kosakata ${hanzi}`} title="Menu kosakata" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" />}>
           <MoreHorizontal className="h-5 w-5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="grid w-44 grid-cols-2 gap-1">
-          <DropdownMenuItem onClick={onOpen} className="min-h-16 flex-col justify-center gap-1 px-1.5 py-2 text-center text-xs">
+        <DropdownMenuContent align="end" className="w-48 p-1">
+          <DropdownMenuItem onClick={onOpen} className="flex w-full items-center justify-start gap-2 whitespace-nowrap px-2.5 py-2.5 text-left text-sm">
             <BookOpen aria-hidden="true" className="size-4 text-primary" />
-            <span>Detail</span>
+            <span>Detail Kosakata</span>
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onReport} className="min-h-16 flex-col justify-center gap-1 px-1.5 py-2 text-center text-xs">
-            <Flag aria-hidden="true" className="size-4 text-destructive" />
+          <DropdownMenuItem onClick={onReport} className="flex w-full items-center justify-start gap-2 px-2.5 py-2.5 text-left text-sm">
+            <Flag aria-hidden="true" className="size-4 text-orange-500" />
             <span>Laporkan</span>
           </DropdownMenuItem>
         </DropdownMenuContent>

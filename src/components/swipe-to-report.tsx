@@ -14,6 +14,7 @@ type SwipeToReportProps = {
   children: React.ReactNode
   onReport?: () => void
   onFavorite?: () => void
+  actionMode?: "favorite" | "report" | "delete"
   favorited?: boolean
   onDelete?: () => void
   /** Kalau true, kartu sudah pernah di-report — tombol report disembunyikan & swipe dimatikan. */
@@ -23,9 +24,9 @@ type SwipeToReportProps = {
   deleteLabel?: string
 }
 
-export function SwipeToReport({ children, onReport, onFavorite, favorited = false, reported = false, onDelete, className, reportLabel = "Laporkan kalimat", deleteLabel = "Hapus" }: SwipeToReportProps) {
+export function SwipeToReport({ children, onReport, onFavorite, actionMode: explicitActionMode, favorited = false, reported = false, onDelete, className, reportLabel = "Laporkan kalimat", deleteLabel = "Hapus" }: SwipeToReportProps) {
   const isDeleteMode = !!onDelete
-  const actionMode = onFavorite ? "favorite" : isDeleteMode ? "delete" : "report"
+  const actionMode = explicitActionMode ?? (onFavorite ? "favorite" : isDeleteMode ? "delete" : "report")
   const actionLabel = actionMode === "favorite"
     ? favorited ? "Hapus dari favorit" : "Tambah ke favorit"
     : isDeleteMode ? deleteLabel : reportLabel
