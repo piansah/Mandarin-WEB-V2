@@ -13,10 +13,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { listCards, addCard, deleteCard, type PersonalCard } from "@/lib/personal-decks"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { listCards, addCard, deleteCard, deleteDeck, listFavorites, toggleFavorite, updateDeck, type PersonalCard } from "@/lib/personal-decks"
 import { listDecks, type PersonalDeck } from "@/lib/personal-decks"
 import { listThemes, type PersonalTheme } from "@/lib/personal-decks"
-import { Plus, Trash2, ArrowLeft, BookOpen, Search, X, Languages, Filter, ChevronDown, Layers, Music, Edit2, CheckCircle2, ListChecks } from "lucide-react"
+import { Plus, Trash2, ArrowLeft, BookOpen, Search, X, Languages, Filter, ChevronDown, Layers, Music, Edit2, CheckCircle2, ListChecks, Flag, MoreHorizontal, Pencil } from "lucide-react"
 import { useSupabase } from "@/hooks/use-supabase"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
@@ -31,6 +32,7 @@ import { HskBadge } from "@/components/hsk-badge"
 import { speakMandarin } from "@/lib/tts"
 import { performSmartSearch, initGlobalSearchCache, getWordDetailPath, type GlobalWord } from "@/lib/hanzi-segmentation"
 import { useSidebar } from "@/components/ui/sidebar"
+import { SwipeToReport } from "@/components/swipe-to-report"
 type Card = {
   id: string
   hanzi: string
@@ -59,8 +61,30 @@ export default function DeckDetailPage() {
   const [theme, setTheme] = React.useState<PersonalTheme | null>(null)
   const [deck, setDeck] = React.useState<PersonalDeck | null>(null)
   const [cards, setCards] = React.useState<PersonalCard[]>([])
+  const [favoriteHanzi, setFavoriteHanzi] = React.useState<Set<string>>(new Set())
   const [loading, setLoading] = React.useState(true)
+  const [isScrolling, setIsScrolling] = React.useState(false)
   const [showAddModal, setShowAddModal] = React.useState(false)
+  const [showEditDeckDialog, setShowEditDeckDialog] = React.useState(false)
+  const [editDeckTitle, setEditDeckTitle] = React.useState("")
+  const [editDeckDescription, setEditDeckDescription] = React.useState("")
+  const [savingDeck, setSavingDeck] = React.useState(false)
+  const [showDeleteDeckDialog, setShowDeleteDeckDialog] = React.useState(false)
+  const [deletingDeck, setDeletingDeck] = React.useState(false)
+
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const handleScroll = () => {
+      setIsScrolling(true)
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => setIsScrolling(false), 700)
+    }
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => {
+      window.removeEventListener("scroll", handleScroll)
+      if (timer) clearTimeout(timer)
+    }
+  }, [])
 
   // Search states
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -78,16 +102,18 @@ export default function DeckDetailPage() {
 
   async function loadData() {
     setLoading(true)
-    const [themesData, decksData, cardsData] = await Promise.all([
+    const [themesData, decksData, cardsData, favoritesData] = await Promise.all([
       listThemes(),
       listDecks(themeId),
       listCards(deckId),
+      listFavorites(),
     ])
     const currentTheme = themesData.find((t) => t.id === themeId)
     const currentDeck = decksData.find((d) => d.id === deckId)
     setTheme(currentTheme || null)
     setDeck(currentDeck || null)
     setCards(cardsData)
+    setFavoriteHanzi(new Set(favoritesData.map(favorite => favorite.hanzi)))
     setLoading(false)
   }
 
@@ -145,6 +171,32 @@ export default function DeckDetailPage() {
     }
   }
 
+  async function handleDeleteDeck() {
+    setDeletingDeck(true)
+    const result = await deleteDeck(deckId)
+    setDeletingDeck(false)
+    if (result.error) {
+      toast.error(result.error)
+      return
+    }
+    toast.success("Deck berhasil dihapus")
+    router.push("/dashboard/personal-cards")
+  }
+
+  async function handleUpdateDeck() {
+    if (!editDeckTitle.trim()) return
+    setSavingDeck(true)
+    const result = await updateDeck(deckId, editDeckTitle.trim(), editDeckDescription.trim() || null)
+    setSavingDeck(false)
+    if (result.error) {
+      toast.error(result.error)
+      return
+    }
+    setDeck(current => current ? { ...current, title: editDeckTitle.trim(), description: editDeckDescription.trim() || null } : current)
+    setShowEditDeckDialog(false)
+    toast.success("Deck berhasil diperbarui")
+  }
+
   if (loading) {
     return <PageLoader />
   }
@@ -164,19 +216,89 @@ export default function DeckDetailPage() {
   return (
     <div className="flex flex-col gap-6 p-6 max-w-6xl mx-auto">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold tracking-tight">{deck.title}</h1>
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 title={deck.title} className="truncate text-xl font-bold tracking-tight sm:text-2xl">{deck.title}</h1>
           <p className="text-sm text-muted-foreground">{theme.name} · {cards.length} kartu</p>
         </div>
-        <Button onClick={() => setShowAddModal(true)} className="hidden sm:flex">
-          <Plus className="h-4 w-4 mr-2" />
-          Tambah Kartu
-        </Button>
-        <Button onClick={() => setShowAddModal(true)} size="icon" className="sm:hidden">
-          <Plus className="h-4 w-4" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button onClick={() => setShowAddModal(true)} className="hidden sm:flex">
+            <Plus className="h-4 w-4 mr-2" />
+            Tambah Kartu
+          </Button>
+          <Button onClick={() => setShowAddModal(true)} size="icon" className="sm:hidden" aria-label="Tambah kartu">
+            <Plus className="h-4 w-4" />
+          </Button>
+          <Button
+            onClick={() => {
+              setEditDeckTitle(deck.title)
+              setEditDeckDescription(deck.description || "")
+              setShowEditDeckDialog(true)
+            }}
+            variant="outline"
+            className="hidden sm:flex"
+          >
+            <Pencil className="mr-2 h-4 w-4" />
+            Edit Deck
+          </Button>
+          <Button
+            onClick={() => {
+              setEditDeckTitle(deck.title)
+              setEditDeckDescription(deck.description || "")
+              setShowEditDeckDialog(true)
+            }}
+            variant="outline"
+            size="icon"
+            className="sm:hidden"
+            aria-label="Edit deck"
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button onClick={() => setShowDeleteDeckDialog(true)} variant="destructive" className="hidden sm:flex">
+            <Trash2 className="mr-2 h-4 w-4" />
+            Hapus Deck
+          </Button>
+          <Button onClick={() => setShowDeleteDeckDialog(true)} variant="destructive" size="icon" className="sm:hidden" aria-label="Hapus deck">
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
+
+      <Dialog open={showEditDeckDialog} onOpenChange={open => { if (!savingDeck) setShowEditDeckDialog(open) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Deck</DialogTitle>
+            <DialogDescription>Ubah nama dan deskripsi deck pribadi.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <label htmlFor="edit-deck-title" className="mb-2 block text-sm font-medium">Nama deck</label>
+              <Input id="edit-deck-title" autoFocus maxLength={100} value={editDeckTitle} onChange={event => setEditDeckTitle(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="edit-deck-description" className="mb-2 block text-sm font-medium">Deskripsi <span className="text-muted-foreground">(opsional)</span></label>
+              <textarea id="edit-deck-description" maxLength={200} value={editDeckDescription} onChange={event => setEditDeckDescription(event.target.value)} className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDeckDialog(false)} disabled={savingDeck}>Batal</Button>
+            <Button onClick={() => void handleUpdateDeck()} disabled={savingDeck || !editDeckTitle.trim()}>{savingDeck ? "Menyimpan..." : "Simpan Perubahan"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showDeleteDeckDialog} onOpenChange={open => { if (!deletingDeck) setShowDeleteDeckDialog(open) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Hapus deck?</DialogTitle>
+            <DialogDescription>Deck “{deck?.title}” beserta semua kartu di dalamnya akan dihapus. Tindakan ini tidak dapat dibatalkan.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteDeckDialog(false)} disabled={deletingDeck}>Batal</Button>
+            <Button variant="destructive" onClick={() => void handleDeleteDeck()} disabled={deletingDeck}>{deletingDeck ? "Menghapus..." : "Hapus Deck"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Card Modal */}
       {showAddModal && (
@@ -335,12 +457,26 @@ export default function DeckDetailPage() {
       {cards.length > 0 && (
         <div className="flex flex-col gap-2">
           {cards.map((card, index) => (
-            <PersonalCardRow
-              key={card.id}
-              card={card}
-              index={index}
-              onDelete={() => handleDeleteCard(card.id)}
-            />
+            <SwipeToReport key={card.id} actionMode="favorite" favorited={favoriteHanzi.has(card.hanzi)} onFavorite={async () => {
+              const result = await toggleFavorite({ hanzi: card.hanzi, pinyin: card.pinyin, arti: card.arti || "", word_class: card.word_class, catatan: card.catatan })
+              if (result.error) toast.error(result.error)
+              else {
+                setFavoriteHanzi(current => {
+                  const next = new Set(current)
+                  if (result.isFavorited) next.add(card.hanzi)
+                  else next.delete(card.hanzi)
+                  return next
+                })
+                toast.success(result.isFavorited ? "Ditambahkan ke favorit" : "Dihapus dari favorit")
+              }
+            }}>
+              <PersonalCardRow
+                card={card}
+                index={index}
+                isScrolling={isScrolling}
+                onDelete={() => handleDeleteCard(card.id)}
+              />
+            </SwipeToReport>
           ))}
         </div>
       )}
@@ -415,14 +551,8 @@ export default function DeckDetailPage() {
   )
 }
 
-function PersonalCardRow({ card, index, onDelete }: { card: Card; index: number; onDelete: () => void }) {
+function PersonalCardRow({ card, index, isScrolling, onDelete }: { card: Card; index: number; isScrolling: boolean; onDelete: () => void }) {
   const router = useRouter()
-  const pressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  const didHold = React.useRef(false)
-  const startPoint = React.useRef({ x: 0, y: 0 })
-  const clearPress = () => { if (pressTimer.current) clearTimeout(pressTimer.current); pressTimer.current = null }
-
-  React.useEffect(() => clearPress, [])
 
   async function handleOpenDetail() {
     // Personal cards don't have source info, so we need to search for the word
@@ -457,30 +587,34 @@ function PersonalCardRow({ card, index, onDelete }: { card: Card; index: number;
   }
 
   return (
-    <div
-      className="flex cursor-pointer items-center gap-4 rounded-xl border border-border/40 bg-card/40 p-4 transition-colors hover:bg-muted/30"
-      onPointerDown={event => { didHold.current = false; startPoint.current = { x: event.clientX, y: event.clientY }; pressTimer.current = setTimeout(() => { didHold.current = true; if (navigator.vibrate) navigator.vibrate(40); speakMandarin(card.hanzi) }, 550) }}
-      onPointerMove={event => { const point = startPoint.current; if (Math.abs(event.clientX - point.x) > 18 || Math.abs(event.clientY - point.y) > 18) clearPress() }}
-      onPointerUp={clearPress}
-      onPointerCancel={clearPress}
-      onClick={() => { if (didHold.current) { didHold.current = false; return } handleOpenDetail() }}
-    >
-      <div className="font-hanzi min-w-[3.5rem] shrink-0 whitespace-nowrap text-3xl leading-tight text-foreground">{card.hanzi}</div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TonePinyin text={card.pinyin} className="text-sm font-medium" />
-        <span className="truncate text-sm text-muted-foreground">{card.arti}</span>
-      </div>
-      <div className="ml-1 flex shrink-0 items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">#{index + 1}</span>
-        <button
-          type="button"
-          onClick={e => { e.stopPropagation(); onDelete() }}
-          className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-          aria-label="Hapus"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </div>
+    <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-card/40 p-3 transition-colors hover:bg-muted/30 sm:gap-3 sm:p-4">
+      <button type="button" data-bottom-accent="off" aria-label={`Dengarkan ${card.hanzi}`} onClick={() => speakMandarin(card.hanzi)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-lg text-left">
+        <span className="font-hanzi min-w-[3.5rem] shrink-0 whitespace-nowrap text-3xl leading-tight text-foreground">{card.hanzi}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <TonePinyin text={card.pinyin} className="text-sm font-medium" />
+          <span className="truncate text-sm text-muted-foreground">{card.arti}</span>
+        </span>
+        {isScrolling && <span className="ml-1 grid h-9 min-w-9 shrink-0 place-items-center rounded-full px-1 text-[11px] font-medium tabular-nums text-muted-foreground animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none" aria-label={`Kosakata ${index + 1}`}>#{index + 1}</span>}
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<button type="button" data-bottom-accent="off" aria-label={`Menu kosakata ${card.hanzi}`} title="Menu kosakata" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" />}>
+          <MoreHorizontal className="h-5 w-5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48 p-1">
+          <DropdownMenuItem onClick={handleOpenDetail} className="flex w-full items-center justify-start gap-2 whitespace-nowrap px-2.5 py-2.5 text-left text-sm">
+            <BookOpen aria-hidden="true" className="size-4 text-primary" />
+            <span>Detail Kosakata</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => toast.info("Fitur laporan kosakata deck pribadi belum tersedia.")} className="flex w-full items-center justify-start gap-2 px-2.5 py-2.5 text-left text-sm">
+            <Flag aria-hidden="true" className="size-4 text-orange-500" />
+            <span>Laporkan</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onDelete} variant="destructive" className="flex w-full items-center justify-start gap-2 px-2.5 py-2.5 text-left text-sm">
+            <Trash2 aria-hidden="true" className="size-4" />
+            <span>Hapus</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

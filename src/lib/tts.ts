@@ -16,6 +16,7 @@ const speeds: TtsSpeed[] = [
   { rate: 0.6, label: "🐢 Pelan" },
   { rate: 0.4, label: "🐌 Lambat" },
 ]
+const TAP_SPEED_RESET_MS = 30_000
 
 export type TtsVoice = {
   id: string
@@ -202,8 +203,20 @@ function selectTapSpeed(text: string): TtsSpeed {
   tapTimer = setTimeout(() => {
     tapCount = 0
     tapText = null
-  }, 8000)
+  }, TAP_SPEED_RESET_MS)
   return speed
+}
+
+function applyAudioPlaybackRate(audio: HTMLAudioElement, rate: number) {
+  audio.defaultPlaybackRate = rate
+  audio.playbackRate = rate
+  audio.preservesPitch = true
+}
+
+function configureAudioPlaybackRate(audio: HTMLAudioElement, rate: number) {
+  applyAudioPlaybackRate(audio, rate)
+  audio.addEventListener("loadedmetadata", () => applyAudioPlaybackRate(audio, rate), { once: true })
+  audio.addEventListener("playing", () => applyAudioPlaybackRate(audio, rate), { once: true })
 }
 
 function findBestMandarinVoice(): SpeechSynthesisVoice | null {
@@ -254,9 +267,7 @@ function playStoredAudio(
 
   stopActiveEdgePlayback()
   const audio = new Audio(url)
-  audio.defaultPlaybackRate = rate
-  audio.playbackRate = rate
-  audio.preservesPitch = true
+  configureAudioPlaybackRate(audio, rate)
   currentAudio = audio
   currentAudioUrl = null
 
@@ -432,8 +443,7 @@ async function playProgressiveEdgeAudio(
   const mediaSource = new MediaSource()
   const audioUrl = URL.createObjectURL(mediaSource)
   const audio = new Audio()
-  audio.playbackRate = rate
-  audio.preservesPitch = true
+  configureAudioPlaybackRate(audio, rate)
   let resolvePlayback!: () => void
   let rejectPlayback!: (error: Error) => void
   let settled = false
@@ -465,6 +475,7 @@ async function playProgressiveEdgeAudio(
   currentAudioFinish = () => finish()
   audio.onended = () => finish()
   audio.onerror = () => finish(new Error("Failed to play streamed Edge TTS audio"))
+  audio.onplaying = () => applyAudioPlaybackRate(audio, rate)
   const syncWordHighlight = () => {
     const elapsedMs = audio.currentTime * 1000
     while (wordBoundaries[boundaryIndex] && wordBoundaries[boundaryIndex].start <= elapsedMs + 20) {
@@ -609,8 +620,7 @@ async function speakWithEdgeTTS(
     }
 
     const audio = new Audio(audioUrl)
-    audio.playbackRate = rate
-    audio.preservesPitch = true
+    configureAudioPlaybackRate(audio, rate)
     currentAudio = audio
     currentAudioUrl = audioUrl
 
@@ -646,7 +656,7 @@ async function speakWithEdgeTTS(
       currentAudioFinish = () => finish()
       audio.onended = () => finish()
       audio.onerror = () => finish(new Error("Failed to play synthesized speech"))
-      audio.onplay = () => { animationFrame = requestAnimationFrame(syncWordHighlight) }
+      audio.onplay = () => { applyAudioPlaybackRate(audio, rate); animationFrame = requestAnimationFrame(syncWordHighlight) }
       audio.ontimeupdate = syncWordHighlight
       void audio.play().catch(error => {
         finish(error instanceof Error ? error : new Error("Failed to play synthesized speech"))

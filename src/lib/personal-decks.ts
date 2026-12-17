@@ -121,13 +121,15 @@ export async function createDeck(
   themeId: number,
   title: string,
   description: string | null,
-): Promise<{ error: string | null }> {
+): Promise<{ error: string | null; id?: number }> {
   const { supa, user } = await requireUser()
   if (!user) return { error: "Belum login" }
-  const { error } = await supa
+  const { data, error } = await supa
     .from("personal_decks")
     .insert({ theme_id: themeId, created_by: user.id, title, description })
-  return { error: error?.message ?? null }
+    .select("id")
+    .single()
+  return { error: error?.message ?? null, id: data?.id }
 }
 
 export async function updateDeck(

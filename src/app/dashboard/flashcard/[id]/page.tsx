@@ -678,13 +678,13 @@ function VocabularyRow({
           >
             <MoreHorizontal className="h-5 w-5" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="grid w-44 grid-cols-2 gap-1 sm:w-64">
-            <DropdownMenuItem onClick={onOpen} className="min-h-16 flex-col justify-center gap-1 px-1.5 py-2 text-center text-xs sm:min-h-20 sm:gap-2 sm:px-2 sm:py-3 sm:text-sm">
-              <BookOpen aria-hidden="true" className="size-4 text-primary sm:size-5" />
-              <span>Detail</span>
+          <DropdownMenuContent align="end" className="w-48 p-1">
+            <DropdownMenuItem onClick={onOpen} className="flex w-full items-center justify-start gap-2 whitespace-nowrap px-2.5 py-2.5 text-left text-sm">
+              <BookOpen aria-hidden="true" className="size-4 text-primary" />
+              <span>Detail Kosakata</span>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onReport} className="min-h-16 flex-col justify-center gap-1 px-1.5 py-2 text-center text-xs sm:min-h-20 sm:gap-2 sm:px-2 sm:py-3 sm:text-sm">
-              <Flag aria-hidden="true" className="size-4 text-destructive sm:size-5" />
+            <DropdownMenuItem onClick={onReport} className="flex w-full items-center justify-start gap-2 px-2.5 py-2.5 text-left text-sm">
+              <Flag aria-hidden="true" className="size-4 text-orange-500" />
               <span>Laporkan</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
