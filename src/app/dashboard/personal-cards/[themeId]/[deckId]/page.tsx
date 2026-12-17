@@ -32,7 +32,7 @@ import { HskBadge } from "@/components/hsk-badge"
 import { speakMandarin } from "@/lib/tts"
 import { performSmartSearch, initGlobalSearchCache, getWordDetailPath, type GlobalWord } from "@/lib/hanzi-segmentation"
 import { useSidebar } from "@/components/ui/sidebar"
-import { SwipeToReport } from "@/components/swipe-to-report"
+import { SwipeToReport } from "@/components/swipe-to-like"
 type Card = {
   id: string
   hanzi: string
