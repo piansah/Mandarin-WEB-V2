@@ -817,11 +817,10 @@ export default function DashboardPage() {
         )
       })()}
 
-      <div className="grid gap-4 lg:gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.9fr)] lg:items-stretch">
-        {/* Konten utama + kolom samping. `lg:contents` menempatkan hero dan streak
-          langsung di grid besar tanpa mengubah urutan satu kolom di mobile. */}
-        <div className="grid gap-4 lg:contents relative">
-          <section className="order-2 flex flex-col gap-2 lg:order-none lg:col-start-1 lg:row-start-1">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.9fr)] lg:gap-6">
+        {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
+        <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+          <section className="order-2 flex flex-col gap-2 lg:order-none">
             {/* Lanjutkan Belajar (Deck Hero) */}
             <Card className="lg:flex-1 border-emerald-500/20 dark:border-emerald-500/30 bg-card shadow-sm overflow-hidden relative group flex flex-col justify-center isolate">
               <div className="absolute right-4 sm:right-10 top-1/2 -translate-y-1/2 w-36 sm:w-48 h-36 sm:h-48 bg-emerald-400/12 dark:bg-emerald-500/8 rounded-full blur-2xl sm:blur-3xl pointer-events-none" />
@@ -897,77 +896,8 @@ export default function DashboardPage() {
             </Card>
           </section>
 
-          <section className="order-1 flex flex-col gap-2 lg:order-none lg:col-start-2 lg:row-start-1">
-            {/* Streak Widget */}
-            <Card className="w-full pb-0 border-border/30 bg-card/40 backdrop-blur-md shadow-sm overflow-hidden relative group">
-              <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none group-hover:opacity-10 transition-opacity duration-500">
-                <Flame className="w-24 h-24 text-primary" />
-              </div>
-
-              <CardContent className="px-4 pt-4 pb-4 sm:px-5 sm:pt-5 sm:pb-4 relative z-10 flex flex-col justify-between">
-                <div>
-                  <div className="flex justify-between items-start mb-2.5 w-full">
-                    <div>
-                      <h2 className="text-base font-semibold tracking-tight mb-0.5">Streak belajar</h2>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-2xl sm:text-3xl font-bold text-primary">{stats.streak}</span>
-                        <span className="text-xs text-muted-foreground">hari beruntun</span>
-                      </div>
-                    </div>
-                    <Flame className="h-5 w-5 text-primary drop-shadow-md" />
-                  </div>
-                </div>
-
-                <div className="relative mb-2.5 w-full px-1">
-                  {/* Connecting line behind dots */}
-                  <div className="absolute top-[16px] left-4 right-4 h-[1.5px] bg-border/40 -z-10" />
-
-                  <div className="grid grid-cols-7 gap-1 w-full relative z-10">
-                    {stats.weekDots.map((dot, i) => (
-                      <div
-                        key={i}
-                        className={`flex flex-col items-center justify-center rounded-md py-1.5 px-0.5 transition-colors ${dot.isToday
-                          ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                          : dot.active
-                            ? "bg-primary/20 text-primary border border-primary/30"
-                            : "bg-muted/30 text-muted-foreground border border-border/30"
-                          }`}
-                      >
-                        <div className="text-xs font-bold mb-0.5 flex items-center justify-center min-h-[16px]">
-                          {dot.active ? (
-                            <Flame
-                              className="w-3.5 h-3.5 fill-current animate-flame-pop"
-                              style={{ animationDelay: `${i * 75}ms` }}
-                            />
-                          ) : dot.isToday ? (
-                            "•"
-                          ) : (
-                            "-"
-                          )}
-                        </div>
-                        <div className="text-[9px] font-medium uppercase tracking-wider">{dot.day}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 w-full">
-                  <div className="flex flex-col items-center justify-center rounded-lg bg-muted/20 border border-border/40 py-2 px-3">
-                    <span className="text-base sm:text-lg font-bold text-primary">{stats.bestStreak}</span>
-                    <span className="text-[10px] text-muted-foreground">Streak terbaik</span>
-                  </div>
-                  <div className="flex flex-col items-center justify-center rounded-lg bg-muted/20 border border-border/40 py-2 px-3">
-                    <span className="text-base sm:text-lg font-bold text-primary">{stats.consistency}%</span>
-                    <span className="text-[10px] text-muted-foreground">Konsistensi</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </section>
-        </div>
-
         {/* Sesi hari ini */}
-        <section className="lg:col-start-1 lg:row-start-2 lg:self-start">
+        <section className="order-3 lg:order-none">
           <h2 className="mb-4 text-xl font-semibold tracking-tight">Sesi hari ini</h2>
           {nextContentLoading ? (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4" aria-label="Memuat latihan" aria-busy="true">
@@ -1086,10 +1016,65 @@ export default function DashboardPage() {
             </>
           )}
         </section>
+        </div>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
 
-        {/* Grid Bawah: Review Kosakata (SRS Stats) & Aktivitas Terbaru */}
-        <div className="grid gap-6 lg:col-start-2 lg:row-start-2 lg:grid-cols-1 lg:self-start">
-          {/* Review Kosakata (SRS) — new design */}
+          <section className="order-1 flex flex-col gap-3 lg:order-none lg:min-w-0">
+            {/* Streak Widget */}
+            <Card className="w-full border-border/30 bg-card/40 backdrop-blur-md shadow-sm overflow-hidden relative group">
+              <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none group-hover:opacity-10 transition-opacity duration-500">
+                <Flame className="w-24 h-24 text-primary" />
+              </div>
+
+              <CardContent className="px-4 pt-4 pb-2 sm:px-5 sm:pt-5 sm:pb-2 relative z-10 flex flex-col justify-between">
+                <div>
+                  <div className="mb-3 flex w-full items-center justify-between">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl font-bold text-primary sm:text-3xl">{stats.streak}</span>
+                      <span className="text-xs text-muted-foreground">hari beruntun</span>
+                    </div>
+                    <Flame className="h-5 w-5 text-primary drop-shadow-md" />
+                  </div>
+                </div>
+
+                <div className="relative w-full px-1">
+                  {/* Connecting line behind the circular day markers */}
+                  <div className="absolute left-5 right-5 top-4 h-px bg-border/40" />
+
+                  <div className="relative z-10 grid w-full grid-cols-7 gap-1">
+                    {stats.weekDots.map((dot, i) => (
+                      <div
+                        key={i}
+                        className="flex flex-col items-center gap-1.5"
+                      >
+                        <div
+                          aria-label={`${dot.day}${dot.active ? ", aktivitas selesai" : dot.isToday ? ", hari ini" : ", belum aktif"}`}
+                          className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${dot.active
+                          ? "border-primary bg-primary text-white shadow-sm shadow-primary/20"
+                            : dot.isToday
+                              ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/20"
+                              : "border-border/50 bg-muted/30 text-muted-foreground"
+                            }`}
+                        >
+                          {dot.active ? (
+                            <Flame
+                              className="h-3.5 w-3.5 fill-current animate-flame-pop"
+                              style={{ animationDelay: `${i * 75}ms` }}
+                            />
+                          ) : dot.isToday ? (
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          ) : (
+                            <span className="h-1 w-1 rounded-full bg-current/60" />
+                          )}
+                        </div>
+                        <div className="text-[9px] font-medium uppercase tracking-wider text-muted-foreground">{dot.day}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            {/* Review Kosakata (SRS) — placed under streak in the same column */}
           <Card className="border-border/30 bg-card/40 backdrop-blur-md shadow-sm gap-0">
             {(() => {
               const activeLevel = activeSrsLevel
@@ -1270,6 +1255,10 @@ export default function DashboardPage() {
             })()}
           </Card>
 
+          </section>
+
+        {/* Aktivitas terbaru */}
+        <div className="order-4 grid gap-6 lg:order-none lg:min-w-0 lg:grid-cols-1">
           {/* Aktivitas Terbaru */}
           <Card className="border-border/30 bg-card/40 backdrop-blur-md shadow-sm gap-0">
             <CardHeader className="pb-3">
@@ -1315,6 +1304,7 @@ export default function DashboardPage() {
               )}
             </CardContent>
           </Card>
+        </div>
         </div>
       </div>
     </div>
