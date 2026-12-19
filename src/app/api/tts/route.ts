@@ -56,6 +56,21 @@ async function isStored(voice: string, text: string) {
   return Boolean(data?.some(file => file.name === `${objectName}.mp3`))
 }
 
+async function readStoredSpeech(voice: string, text: string) {
+  if (!storageAdmin || text.length > MAX_STORED_CHARS) return null
+  try {
+    const bucket = storageAdmin.storage.from(TTS_BUCKET)
+    const base = ttsStorageKey(voice, text)
+    const { data: audio, error } = await bucket.download(`${base}.mp3`)
+    if (error || !audio) return null
+    const { data: boundaries } = await bucket.download(`${base}.json`)
+    const words = boundaries ? await boundaries.text().catch(() => "[]") : "[]"
+    return { audio, words }
+  } catch {
+    return null
+  }
+}
+
 async function saveToStorage(voice: string, text: string, speech: SynthesizedSpeech) {
   if (!storageAdmin || text.length > MAX_STORED_CHARS) return
   const base = ttsStorageKey(voice, text)
@@ -310,6 +325,20 @@ export async function POST(request: Request) {
     if (oldestClientId) latestRequestByClient.delete(oldestClientId)
   }
   const isLatestRequest = () => !request.signal.aborted && latestRequestByClient.get(clientId) === requestId
+
+  // Serve an existing recording before starting Edge synthesis, including when
+  // the bucket is private or the browser could not access its public URL.
+  const stored = await readStoredSpeech(voice, text)
+  if (!isLatestRequest()) return new Response(null, { status: 204 })
+  if (stored) {
+    return new Response(stored.audio, {
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "no-store",
+        "X-TTS-Boundaries": Buffer.from(stored.words, "utf8").toString("base64url"),
+      },
+    })
+  }
 
   if (body.progressive === true) {
     const key = `${voice}\u0000${text}`
