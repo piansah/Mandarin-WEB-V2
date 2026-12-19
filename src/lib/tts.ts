@@ -5,9 +5,12 @@ const STORAGE_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL
   : null
 /** File yang belum ada di Storage, supaya tidak dicoba berulang. */
 const knownMissing = new Set<string>()
-const storedAudioWarmups = new Map<string, Promise<void>>()
+const storedAudioWarmups = new Map<string, number>()
 const storedAudioUrls = new Map<string, string>()
+const storedBoundaryUrls = new Set<string>()
 const preloadedAudio = new Map<string, HTMLAudioElement>()
+const pendingStoredLookups = new Map<string, { text: string; voice: string }>()
+let lookupTimer: ReturnType<typeof setTimeout> | null = null
 
 type TtsSpeed = {
   rate: number
@@ -89,6 +92,34 @@ let currentTtsController: AbortController | null = null
 const ttsClientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
 let ttsRequestId = 0
 type TtsWordBoundary = { charIndex: number; start: number; end: number }
+type TtsTrace = { started: (source: string) => void; log: (message: string, details?: unknown) => void }
+let lastTraceText = ""
+let lastTraceTime = 0
+let traceTapCount = 0
+let pendingParagraph: { text: string; promise: Promise<void> } | null = null
+
+function traceTtsRequest(text: string, caller: string, onStarted?: () => void): TtsTrace {
+  const now = Date.now()
+  const normalized = text.trim()
+  traceTapCount = normalized === lastTraceText && now - lastTraceTime < TAP_SPEED_RESET_MS ? traceTapCount + 1 : 1
+  lastTraceText = normalized
+  lastTraceTime = now
+  const tap = traceTapCount
+  const log = (message: string, details?: unknown) => {
+    if (typeof window !== "undefined") console.info(`[TTS] Tap #${tap} · ${message}`, details ?? "")
+  }
+  let started = false
+  log("request", { caller, text: normalized, userActivation: typeof navigator !== "undefined" ? navigator.userActivation?.isActive : undefined })
+  return {
+    log,
+    started: source => {
+      if (started) return
+      started = true
+      onStarted?.()
+      log("audio playing", { source, delayMs: Date.now() - now })
+    },
+  }
+}
 
 function stopActiveEdgePlayback() {
   currentTtsController?.abort()
@@ -169,7 +200,7 @@ if (isSupported()) {
   setTimeout(loadVoices, 500)
 }
 
-function showSpeedBadge(label: string) {
+function showSpeedBadge(label: string, persistent = false) {
   if (typeof document === "undefined") return
 
   let badge = document.getElementById("tts-speed-badge")
@@ -184,14 +215,25 @@ function showSpeedBadge(label: string) {
 
   positionSpeedBadge(badge)
   badge.textContent = `${label}`
+  badge.dataset.kind = label.startsWith("Kalimat baru") ? "new" : "speed"
   badge.dataset.visible = "true"
   if (badgeTimer) clearTimeout(badgeTimer)
+  if (persistent) { badgeTimer = null; return }
   badgeTimer = setTimeout(() => {
     badge?.removeAttribute("data-visible")
     badgePositionObserver?.disconnect()
     badgePositionObserver = null
     badgePositionTarget = null
   }, 1600)
+}
+
+function hideSpeedBadge() {
+  if (badgeTimer) clearTimeout(badgeTimer)
+  badgeTimer = null
+  if (typeof document !== "undefined") document.getElementById("tts-speed-badge")?.removeAttribute("data-visible")
+  badgePositionObserver?.disconnect()
+  badgePositionObserver = null
+  badgePositionTarget = null
 }
 
 function selectTapSpeed(text: string): TtsSpeed {
@@ -201,13 +243,22 @@ function selectTapSpeed(text: string): TtsSpeed {
   }
 
   const speed = speeds[tapCount % speeds.length]
-  tapCount += 1
+  resetTapSpeedTimer()
+  return speed
+}
+
+function resetTapSpeedTimer() {
   if (tapTimer) clearTimeout(tapTimer)
   tapTimer = setTimeout(() => {
     tapCount = 0
     tapText = null
   }, TAP_SPEED_RESET_MS)
-  return speed
+}
+
+function markTapSpeedPlayed(text: string) {
+  if (tapText !== text) return
+  tapCount += 1
+  resetTapSpeedTimer()
 }
 
 function applyAudioPlaybackRate(audio: HTMLAudioElement, rate: number) {
@@ -254,42 +305,62 @@ function storedUrl(text: string, voiceId: string, extension: "mp3" | "json") {
   return `${STORAGE_BASE}/${ttsStorageKey(voiceId, text)}.${extension}`
 }
 
-/** Warm existing Storage audio without synthesizing or starting playback. */
-export function prefetchStoredTts(text: string) {
-  const normalized = text.trim()
-  if (typeof window === "undefined" || !STORAGE_BASE || !normalized || normalized.length > MAX_STORED_CHARS) return
-  const preferred = getNextVoice(normalized).id
-  const key = `${preferred}\u0000${normalized}`
-  if (storedAudioWarmups.has(key)) return
-
-  const warmup = (async () => {
-    const candidates = [preferred, ...(rotateVoices ? standardEdgeNeuralVoices.map(voice => voice.id).filter(id => id !== preferred) : [])]
-    for (const voice of candidates) {
-      const url = storedUrl(normalized, voice, "mp3")
-      if (!url) continue
-      const response = await fetch(url, { method: "HEAD" }).catch(() => null)
-      if (!response?.ok) continue
-      knownMissing.delete(url)
-      storedAudioUrls.set(key, url)
-      const audio = new Audio()
-      audio.preload = "auto"
-      audio.src = url
-      audio.load()
-      preloadedAudio.set(url, audio)
-      if (preloadedAudio.size > 40) {
-        const oldest = preloadedAudio.keys().next().value
-        if (oldest) preloadedAudio.delete(oldest)
+async function flushStoredLookups() {
+  lookupTimer = null
+  const entries = [...pendingStoredLookups.entries()]
+  pendingStoredLookups.clear()
+  const allowAlternateVoice = rotateVoices
+  for (let offset = 0; offset < entries.length; offset += 30) {
+    const batch = entries.slice(offset, offset + 30)
+    try {
+      const response = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lookup: true, entries: batch.map(([, entry]) => entry), allowAlternateVoice }),
+      })
+      if (!response.ok) throw new Error(`TTS lookup: ${response.status}`)
+      const data = await response.json() as { results: Array<{ text: string; preferred: string; voice: string | null; boundaries: boolean }> }
+      for (const result of data.results) {
+        if (!result.voice) continue
+        const url = storedUrl(result.text, result.voice, "mp3")
+        if (!url) continue
+        const key = `${result.preferred}\u0000${result.text}`
+        knownMissing.delete(url)
+        storedAudioUrls.set(key, url)
+        if (result.boundaries) storedBoundaryUrls.add(url.replace(/\.mp3$/, ".json"))
+        if (!preloadedAudio.has(url)) {
+          const audio = new Audio()
+          audio.preload = "auto"
+          audio.src = url
+          preloadedAudio.set(url, audio)
+          if (preloadedAudio.size > 40) {
+            const oldest = preloadedAudio.keys().next().value
+            if (oldest) preloadedAudio.delete(oldest)
+          }
+        }
       }
-      return
+    } catch (error) {
+      for (const [key] of batch) storedAudioWarmups.delete(key)
+      console.warn("[TTS] Storage lookup failed", error)
     }
-    // Allow a later visit to discover files added to Storage in the meantime.
-    storedAudioWarmups.delete(key)
-  })()
-  storedAudioWarmups.set(key, warmup)
-  if (storedAudioWarmups.size > 200) {
+  }
+  if (storedAudioWarmups.size > 500) {
     const oldest = storedAudioWarmups.keys().next().value
     if (oldest) { storedAudioWarmups.delete(oldest); storedAudioUrls.delete(oldest) }
   }
+}
+
+/** Look up existing recordings in batches before requesting their audio. */
+export function prefetchStoredTts(text: string) {
+  const normalized = text.trim()
+  if (typeof window === "undefined" || !STORAGE_BASE || !normalized || normalized.length > MAX_STORED_CHARS) return
+  const voice = getNextVoice(normalized).id
+  const key = `${voice}\u0000${normalized}`
+  const lastLookup = storedAudioWarmups.get(key)
+  if (lastLookup && Date.now() - lastLookup < 60_000) return
+  storedAudioWarmups.set(key, Date.now())
+  pendingStoredLookups.set(key, { text: normalized, voice })
+  if (!lookupTimer) lookupTimer = setTimeout(() => { void flushStoredLookups() }, 40)
 }
 
 /**
@@ -302,9 +373,12 @@ function playStoredAudio(
   voiceId: string,
   rate: number,
   onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
+  trace?: TtsTrace,
 ): Promise<boolean> {
-  const url = storedAudioUrls.get(`${voiceId}\u0000${text}`) ?? storedUrl(text, voiceId, "mp3")
+  const url = storedAudioUrls.get(`${voiceId}\u0000${text}`)
   if (!url || knownMissing.has(url)) return Promise.resolve(false)
+
+  trace?.log("trying bucket", { url })
 
   stopActiveEdgePlayback()
   const audio = preloadedAudio.get(url) ?? new Audio(url)
@@ -315,7 +389,8 @@ function playStoredAudio(
 
   // Diambil paralel, audio.play() tidak menunggunya.
   let boundaries: TtsWordBoundary[] = []
-  const boundaryUrl = onBoundary ? url.replace(/\.mp3$/, ".json") : null
+  const candidateBoundaryUrl = url.replace(/\.mp3$/, ".json")
+  const boundaryUrl = onBoundary && storedBoundaryUrls.has(candidateBoundaryUrl) ? candidateBoundaryUrl : null
   if (boundaryUrl) {
     fetch(boundaryUrl)
       .then(response => (response.ok ? response.json() : []))
@@ -352,15 +427,20 @@ function playStoredAudio(
       resolve(played)
     }
     const fail = () => {
+      trace?.log("bucket audio error", { code: audio.error?.code, message: audio.error?.message })
       if (!started && audio.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) knownMissing.add(url)
       done(started)
     }
     currentAudioFinish = () => done(true)
-    audio.onplaying = () => { started = true; sync() }
+    audio.onplaying = () => { started = true; trace?.started("bucket"); sync() }
     audio.ontimeupdate = sync
     audio.onended = () => done(true)
     audio.onerror = fail
-    audio.play().catch(() => done(false))
+    audio.play().catch(error => {
+      if (error.name === "NotSupportedError") knownMissing.add(url)
+      trace?.log("bucket play rejected", { name: error.name, message: error.message })
+      done(false)
+    })
   })
 }
 
@@ -375,21 +455,15 @@ export function prefetchTts(text: string) {
   const requestId = ++prefetchRequestId
   const controller = new AbortController()
   activePrefetchController = controller
-  const url = storedUrl(normalizedText, voiceId, "mp3")
   const pending = (async () => {
-    if (url) {
-      const stored = await fetch(url, { method: "HEAD", signal: controller.signal })
-      if (stored.ok) return
-    }
     const response = await fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: normalizedText, voice: voiceId, clientId: prefetchClientId, requestId, progressive: true }),
+      body: JSON.stringify({ text: normalizedText, voice: voiceId, clientId: prefetchClientId, requestId, progressive: true, allowAlternateVoice: rotateVoices }),
       signal: controller.signal,
     })
     if (response.ok) {
       await response.arrayBuffer()
-      if (url) knownMissing.delete(url)
     }
   })().catch(() => {}).finally(() => {
     if (activePrefetchController === controller) activePrefetchController = null
@@ -477,6 +551,7 @@ async function playProgressiveEdgeAudio(
   rate: number,
   signal: AbortSignal,
   onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
+  trace?: TtsTrace,
 ): Promise<void> {
   if (!response.body || typeof MediaSource === "undefined" || !MediaSource.isTypeSupported("audio/mpeg")) {
     throw new Error("Progressive MPEG playback is not supported")
@@ -517,7 +592,7 @@ async function playProgressiveEdgeAudio(
   currentAudioFinish = () => finish()
   audio.onended = () => finish()
   audio.onerror = () => finish(new Error("Failed to play streamed Edge TTS audio"))
-  audio.onplaying = () => applyAudioPlaybackRate(audio, rate)
+  audio.onplaying = () => { applyAudioPlaybackRate(audio, rate); trace?.started("edge stream") }
   const syncWordHighlight = () => {
     const elapsedMs = audio.currentTime * 1000
     while (wordBoundaries[boundaryIndex] && wordBoundaries[boundaryIndex].start <= elapsedMs + 20) {
@@ -549,7 +624,7 @@ async function playProgressiveEdgeAudio(
     mediaSource.removeEventListener("sourceclose", onSourceError)
     const sourceBuffer = mediaSource.addSourceBuffer("audio/mpeg")
     const reader = response.body.getReader()
-    let hasStartedPlayback = false
+    let playAttempt: Promise<Error | null> | null = null
     let pending = new Uint8Array()
     while (true) {
       if (signal.aborted) {
@@ -574,9 +649,12 @@ async function playProgressiveEdgeAudio(
 
         if (frameType === 0) {
           await appendAudioChunk(sourceBuffer, payload)
-          if (!hasStartedPlayback) {
-            await audio.play()
-            hasStartedPlayback = true
+          if (!playAttempt) {
+            // Keep feeding the buffer while play() waits for enough MPEG data.
+            playAttempt = audio.play().then(
+              () => null,
+              error => error instanceof Error ? error : new Error("Audio playback failed"),
+            )
           }
         } else if (frameType === 1) {
           const boundary = JSON.parse(new TextDecoder().decode(payload)) as TtsWordBoundary
@@ -589,7 +667,9 @@ async function playProgressiveEdgeAudio(
     if (signal.aborted) return
     if (pending.length > 0) throw new Error("Incomplete Edge TTS stream frame")
     if (mediaSource.readyState === "open") mediaSource.endOfStream()
-    if (!hasStartedPlayback) throw new Error("Edge TTS stream contained no audio")
+    if (!playAttempt) throw new Error("Edge TTS stream contained no audio")
+    const playError = await playAttempt
+    if (playError) throw playError
     await playback
   } catch (error) {
     if (!signal.aborted) {
@@ -610,6 +690,8 @@ async function speakWithEdgeTTS(
   voiceId: string,
   rate = 1,
   onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
+  trace?: TtsTrace,
+  allowAlternateVoice = rotateVoices,
 ): Promise<void> {
   stopActiveEdgePlayback()
   const controller = new AbortController()
@@ -618,15 +700,17 @@ async function speakWithEdgeTTS(
   const progressive = supportsProgressiveMpeg()
 
   try {
-    const response = await fetch("/api/tts", {
+    trace?.log("requesting API")
+    let response = await fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, voice: voiceId, clientId: ttsClientId, requestId, progressive }),
+      body: JSON.stringify({ text, voice: voiceId, clientId: ttsClientId, requestId, progressive, allowAlternateVoice }),
       signal: controller.signal,
     })
 
     if (controller.signal.aborted) return
-    if (response.status === 204 || response.status === 409) return
+    trace?.log("API response", { status: response.status, source: response.headers.get("X-TTS-Source"), voice: response.headers.get("X-TTS-Voice") })
+    if (response.status === 204 || response.status === 409) { trace?.log("API request replaced", { status: response.status }); return }
     if (!response.ok) {
       const errorText = await response.text()
       console.warn("Edge TTS API error:", errorText)
@@ -634,12 +718,25 @@ async function speakWithEdgeTTS(
     }
 
     const uploadedUrl = storedUrl(text.trim(), voiceId, "mp3")
-    if (uploadedUrl) knownMissing.delete(uploadedUrl)
+    // A response using another voice does not make the preferred URL valid.
+    if (uploadedUrl && response.headers.get("X-TTS-Source") !== "storage") knownMissing.delete(uploadedUrl)
 
     if (response.headers.get("X-TTS-Progressive") === "1") {
-      await playProgressiveEdgeAudio(response, rate, controller.signal, onBoundary)
-      currentText = null
-      return
+      try {
+        await playProgressiveEdgeAudio(response, rate, controller.signal, onBoundary, trace)
+        currentText = null
+        return
+      } catch (error) {
+        if (controller.signal.aborted) return
+        trace?.log("stream playback failed, trying buffered audio", error)
+        response = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice: voiceId, clientId: ttsClientId, requestId, progressive: false, allowAlternateVoice }),
+          signal: controller.signal,
+        })
+        if (!response.ok || response.status === 204) throw new Error("Buffered TTS request failed")
+      }
     }
 
     let wordBoundaries: TtsWordBoundary[] = []
@@ -699,6 +796,7 @@ async function speakWithEdgeTTS(
       audio.onended = () => finish()
       audio.onerror = () => finish(new Error("Failed to play synthesized speech"))
       audio.onplay = () => { applyAudioPlaybackRate(audio, rate); animationFrame = requestAnimationFrame(syncWordHighlight) }
+      audio.onplaying = () => trace?.started(response.headers.get("X-TTS-Source") === "storage" ? "bucket via API" : "edge audio")
       audio.ontimeupdate = syncWordHighlight
       void audio.play().catch(error => {
         finish(error instanceof Error ? error : new Error("Failed to play synthesized speech"))
@@ -738,29 +836,36 @@ function speakWithBrowserTTS(text: string, rate: number, voice?: SpeechSynthesis
 export async function speakMandarin(text: string, options: { silent?: boolean; rate?: number } = {}) {
   if (!text.trim()) return
 
+  pendingParagraph = null
   const tapSpeakId = ++pendingTapSpeakId
   // User taps have priority over background prefetch and previous playback.
   activePrefetchController?.abort()
   activePrefetchController = null
   stopActiveEdgePlayback()
   if (tapSpeakId !== pendingTapSpeakId) return
-  const speed = selectTapSpeed(text)
-
-  if (!options.silent) showSpeedBadge(speed.label)
+  const speed = options.rate === undefined ? selectTapSpeed(text) : null
+  const trace = traceTtsRequest(text, "speakMandarin", () => {
+    if (tapSpeakId !== pendingTapSpeakId || !speed) return
+    markTapSpeedPlayed(text)
+    if (!options.silent) showSpeedBadge(speed.label)
+  })
+  if (!options.silent && speed && tapCount > 0) showSpeedBadge(speed.label)
+  const effectiveRate = options.rate ?? speed?.rate ?? 0.9
 
   const voiceToUse = getNextVoice(text)
 
   if (voiceToUse && "provider" in voiceToUse && voiceToUse.provider === "edge") {
     // Tidak boleh ada await sebelum baris ini (aturan autoplay iOS).
-    if (await playStoredAudio(text.trim(), voiceToUse.id, options.rate ?? speed.rate)) return
+    if (await playStoredAudio(text.trim(), voiceToUse.id, effectiveRate, undefined, trace)) return
     if (tapSpeakId !== pendingTapSpeakId) return
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        await speakWithEdgeTTS(text, voiceToUse.id, options.rate ?? speed.rate)
+        await speakWithEdgeTTS(text, voiceToUse.id, effectiveRate, undefined, trace)
         currentText = null
         return
       } catch (error) {
+        trace.log("playback failed", { attempt: attempt + 1, error })
         if (tapSpeakId !== pendingTapSpeakId) return
         if (attempt === 1) {
           console.warn("Edge TTS failed after retry:", error)
@@ -773,7 +878,7 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   }
 }
 
-export async function speakParagraph(
+async function playParagraph(
   text: string,
   rate: number | undefined = undefined,
   _onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
@@ -782,30 +887,40 @@ export async function speakParagraph(
 ): Promise<void> {
   if (!text.trim()) return
 
-  pendingTapSpeakId += 1
+  const tapSpeakId = ++pendingTapSpeakId
   activePrefetchController?.abort()
   activePrefetchController = null
   const selectedSpeed = rate === undefined ? selectTapSpeed(text) : null
   const effectiveRate = rate ?? selectedSpeed?.rate ?? 0.9
+  const trace = traceTtsRequest(text, "speakParagraph", () => {
+    if (tapSpeakId !== pendingTapSpeakId || !selectedSpeed) return
+    if (pendingParagraph?.text === text.trim()) pendingParagraph = null
+    markTapSpeedPlayed(text)
+    showSpeedBadge(selectedSpeed.label)
+  })
   onRate?.(effectiveRate)
-  if (selectedSpeed) showSpeedBadge(selectedSpeed.label)
+  if (selectedSpeed) {
+    if (tapCount === 0) showSpeedBadge("Kalimat baru", true)
+    else showSpeedBadge(selectedSpeed.label)
+  }
 
-  const tapSpeakId = pendingTapSpeakId
   const voiceForText = voiceId ?? getNextVoice(text).id
-  if (await playStoredAudio(text.trim(), voiceForText, effectiveRate, _onBoundary)) {
+  if (await playStoredAudio(text.trim(), voiceForText, effectiveRate, _onBoundary, trace)) {
     currentText = null
     return
   }
   if (tapSpeakId !== pendingTapSpeakId) return
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      await speakWithEdgeTTS(text, voiceForText, effectiveRate, _onBoundary)
+      await speakWithEdgeTTS(text, voiceForText, effectiveRate, _onBoundary, trace, voiceId === undefined && rotateVoices)
       currentText = null
       return
     } catch (error) {
+      trace.log("playback failed", { attempt: attempt + 1, error })
       if (tapSpeakId !== pendingTapSpeakId) return
       if (attempt === 1) {
         console.warn("Edge TTS failed after retry:", error)
+        if (selectedSpeed) showSpeedBadge("Kalimat baru · tap lagi", true)
         return
       }
       await new Promise(resolve => setTimeout(resolve, 250))
@@ -814,10 +929,36 @@ export async function speakParagraph(
   }
 }
 
+export function speakParagraph(
+  text: string,
+  rate: number | undefined = undefined,
+  onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
+  onRate?: (rate: number) => void,
+  voiceId?: string,
+): Promise<void> {
+  const normalized = text.trim()
+  if (rate === undefined && pendingParagraph?.text === normalized) {
+    showSpeedBadge("Kalimat baru · menyiapkan", true)
+    console.info("[TTS] Waiting for the first playback", { text: normalized })
+    return pendingParagraph.promise
+  }
+  const promise = playParagraph(text, rate, onBoundary, onRate, voiceId)
+  if (rate === undefined && normalized) {
+    pendingParagraph = { text: normalized, promise }
+    const clearPending = () => {
+      if (pendingParagraph?.promise === promise) pendingParagraph = null
+    }
+    void promise.then(clearPending, clearPending)
+  }
+  return promise
+}
+
 export function cancelTTS() {
   pendingTapSpeakId += 1
+  pendingParagraph = null
   currentText = null
   stopActiveEdgePlayback()
+  hideSpeedBadge()
   tapText = null
   tapCount = 0
   if (tapTimer) clearTimeout(tapTimer)
@@ -832,7 +973,7 @@ export function getAvailableVoices(): TtsVoice[] {
 export async function previewEdgeVoice(voiceId: string): Promise<void> {
   if (!edgeNeuralVoices.some(voice => voice.id === voiceId)) return
   try {
-    await speakWithEdgeTTS("你好", voiceId, 1)
+    await speakWithEdgeTTS("你好", voiceId, 1, undefined, undefined, false)
   } catch (error) {
     console.warn("Edge TTS voice preview failed:", error)
   }

@@ -809,7 +809,7 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
   const isOwnSentence = example.source === "word_examples" && example.added_by && example.isOwn
 
   const content = (
-    <article ref={cardRef} className={`${styles.sentenceCard} ${activeSegment !== null ? styles.sentenceCardPlaying : ""} ${example.source === "word_examples" && example.added_by ? "border-l-4 border-l-primary" : ""}`} onClick={playSentence}>
+    <article ref={cardRef} className={`${styles.sentenceCard} ${activeSegment !== null ? styles.sentenceCardPlaying : ""} ${example.source === "word_examples" && example.added_by ? "border-l-4 border-l-primary" : ""}`}>
       {example.source === "word_examples" && example.added_by && (
         <div className="absolute top-2 right-2">
           <Badge variant="secondary" className="text-[10px] font-medium">
@@ -833,7 +833,7 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
             return isHanzi(segment.hanzi[0] ?? '')
               ? (
                 <span key={`${segment.hanzi}-${index}`} className="inline-block whitespace-nowrap">
-                  <SentenceToken segment={segment} active={activeSegment === index} onOpen={onWordOpen} onPlay={playSentence} />
+                  <SentenceToken segment={segment} active={activeSegment === index} onOpen={onWordOpen} />
                   {trailing}
                 </span>
               )
@@ -867,14 +867,15 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
   )
 }
 
-function SentenceToken({ segment, active, onOpen, onPlay }: { segment: SegmentedWord; active: boolean; onOpen: (segment: SegmentedWord, anchor: HTMLElement) => void; onPlay: () => void }) {
+function SentenceToken({ segment, active, onOpen }: { segment: SegmentedWord; active: boolean; onOpen: (segment: SegmentedWord, anchor: HTMLElement) => void }) {
   const buttonRef = React.useRef<HTMLButtonElement>(null)
-  const gesture = useLongPress(onPlay, () => { if (buttonRef.current) onOpen(segment, buttonRef.current) })
+  const openWord = () => { if (buttonRef.current) onOpen(segment, buttonRef.current) }
+  const gesture = useLongPress(openWord, openWord)
   return (
     <button
       ref={buttonRef}
       type="button"
-      aria-label={`Putar kalimat, tahan untuk detail ${segment.hanzi}`}
+      aria-label={`Detail ${segment.hanzi}`}
       className={`${segment.found ? styles.knownToken : styles.singleToken} ${active ? styles.ttsActiveToken : ""}`}
       {...gesture}
       onClick={event => { event.stopPropagation(); gesture.onClick(event) }}

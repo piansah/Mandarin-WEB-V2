@@ -43,17 +43,24 @@ async function isKnownText(text: string) {
   return false
 }
 
-async function isStored(voice: string, text: string) {
-  if (!storageAdmin) return false
+async function storedFiles(voice: string, text: string) {
+  if (!storageAdmin) return { audio: false, boundaries: false }
   const base = ttsStorageKey(voice, text)
   const folder = base.slice(0, base.lastIndexOf("/"))
   const objectName = base.slice(base.lastIndexOf("/") + 1)
   const { data, error } = await storageAdmin.storage.from(TTS_BUCKET).list(folder, { search: objectName, limit: 10 })
   if (error) {
     console.warn("TTS storage lookup failed:", error.message)
-    return false
+    return { audio: false, boundaries: false }
   }
-  return Boolean(data?.some(file => file.name === `${objectName}.mp3`))
+  return {
+    audio: Boolean(data?.some(file => file.name === `${objectName}.mp3`)),
+    boundaries: Boolean(data?.some(file => file.name === `${objectName}.json`)),
+  }
+}
+
+async function isStored(voice: string, text: string) {
+  return (await storedFiles(voice, text)).audio
 }
 
 async function readStoredSpeech(voice: string, text: string) {
@@ -65,7 +72,23 @@ async function readStoredSpeech(voice: string, text: string) {
     if (error || !audio) return null
     const { data: boundaries } = await bucket.download(`${base}.json`)
     const words = boundaries ? await boundaries.text().catch(() => "[]") : "[]"
-    return { audio, words }
+    return { audio, words, voice }
+  } catch {
+    return null
+  }
+}
+
+async function readAvailableSpeech(voice: string, text: string, allowAlternate: boolean) {
+  const preferred = await readStoredSpeech(voice, text)
+  if (preferred || !allowAlternate || !storageAdmin || text.length > MAX_STORED_CHARS) return preferred
+
+  const alternatives = [...allowedVoices].filter(id => id !== voice && !id.includes("liaoning") && !id.includes("shaanxi"))
+  try {
+    return await Promise.any(alternatives.map(async id => {
+      const speech = await readStoredSpeech(id, text)
+      if (!speech) throw new Error("Recording unavailable")
+      return speech
+    }))
   } catch {
     return null
   }
@@ -273,12 +296,41 @@ async function synthesizeAndStore(text: string, voice: string, signal: AbortSign
 }
 
 export async function POST(request: Request) {
-  let body: { text?: unknown; voice?: unknown; clientId?: unknown; requestId?: unknown; progressive?: unknown; batch?: unknown; texts?: unknown }
+  let body: { text?: unknown; voice?: unknown; clientId?: unknown; requestId?: unknown; progressive?: unknown; batch?: unknown; texts?: unknown; allowAlternateVoice?: unknown; lookup?: unknown; entries?: unknown }
 
   try {
     body = await request.json()
   } catch {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 })
+  }
+
+  if (body.lookup === true) {
+    if (!Array.isArray(body.entries) || body.entries.length > 30) {
+      return Response.json({ error: "Expected up to 30 entries" }, { status: 400 })
+    }
+    const entries = body.entries as Array<{ text?: unknown; voice?: unknown }>
+    const results: Array<{ text: string; preferred: string; voice: string | null; boundaries: boolean }> = []
+    let next = 0
+    async function worker() {
+      while (next < entries.length && !request.signal.aborted) {
+        const entry = entries[next++]
+        if (!entry || typeof entry.text !== "string" || typeof entry.voice !== "string" || !allowedVoices.has(entry.voice)) continue
+        const text = entry.text.trim()
+        if (!text || text.length > MAX_STORED_CHARS) continue
+        const preferred = entry.voice
+        const preferredFiles = await storedFiles(preferred, text)
+        const alternatives = body.allowAlternateVoice === true && !preferredFiles.audio
+          ? [...allowedVoices].filter(id => id !== preferred && !id.includes("liaoning") && !id.includes("shaanxi"))
+          : []
+        const otherFiles = await Promise.all(alternatives.map(async voice => ({ voice, ...await storedFiles(voice, text) })))
+        const match = preferredFiles.audio ? { voice: preferred, ...preferredFiles } : otherFiles.find(file => file.audio)
+        const found = match?.voice ?? null
+        const boundaries = match?.boundaries ?? false
+        results.push({ text, preferred, voice: found, boundaries })
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, entries.length) }, worker))
+    return Response.json({ results })
   }
 
   if (body.batch === true) {
@@ -328,13 +380,15 @@ export async function POST(request: Request) {
 
   // Serve an existing recording before starting Edge synthesis, including when
   // the bucket is private or the browser could not access its public URL.
-  const stored = await readStoredSpeech(voice, text)
+  const stored = await readAvailableSpeech(voice, text, body.allowAlternateVoice === true)
   if (!isLatestRequest()) return new Response(null, { status: 204 })
   if (stored) {
     return new Response(stored.audio, {
       headers: {
         "Content-Type": "audio/mpeg",
         "Cache-Control": "no-store",
+        "X-TTS-Source": "storage",
+        "X-TTS-Voice": stored.voice,
         "X-TTS-Boundaries": Buffer.from(stored.words, "utf8").toString("base64url"),
       },
     })
