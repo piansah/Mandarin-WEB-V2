@@ -5,6 +5,9 @@ const STORAGE_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL
   : null
 /** File yang belum ada di Storage, supaya tidak dicoba berulang. */
 const knownMissing = new Set<string>()
+const storedAudioWarmups = new Map<string, Promise<void>>()
+const storedAudioUrls = new Map<string, string>()
+const preloadedAudio = new Map<string, HTMLAudioElement>()
 
 type TtsSpeed = {
   rate: number
@@ -251,6 +254,44 @@ function storedUrl(text: string, voiceId: string, extension: "mp3" | "json") {
   return `${STORAGE_BASE}/${ttsStorageKey(voiceId, text)}.${extension}`
 }
 
+/** Warm existing Storage audio without synthesizing or starting playback. */
+export function prefetchStoredTts(text: string) {
+  const normalized = text.trim()
+  if (typeof window === "undefined" || !STORAGE_BASE || !normalized || normalized.length > MAX_STORED_CHARS) return
+  const preferred = getNextVoice(normalized).id
+  const key = `${preferred}\u0000${normalized}`
+  if (storedAudioWarmups.has(key)) return
+
+  const warmup = (async () => {
+    const candidates = [preferred, ...(rotateVoices ? standardEdgeNeuralVoices.map(voice => voice.id).filter(id => id !== preferred) : [])]
+    for (const voice of candidates) {
+      const url = storedUrl(normalized, voice, "mp3")
+      if (!url) continue
+      const response = await fetch(url, { method: "HEAD" }).catch(() => null)
+      if (!response?.ok) continue
+      knownMissing.delete(url)
+      storedAudioUrls.set(key, url)
+      const audio = new Audio()
+      audio.preload = "auto"
+      audio.src = url
+      audio.load()
+      preloadedAudio.set(url, audio)
+      if (preloadedAudio.size > 40) {
+        const oldest = preloadedAudio.keys().next().value
+        if (oldest) preloadedAudio.delete(oldest)
+      }
+      return
+    }
+    // Allow a later visit to discover files added to Storage in the meantime.
+    storedAudioWarmups.delete(key)
+  })()
+  storedAudioWarmups.set(key, warmup)
+  if (storedAudioWarmups.size > 200) {
+    const oldest = storedAudioWarmups.keys().next().value
+    if (oldest) { storedAudioWarmups.delete(oldest); storedAudioUrls.delete(oldest) }
+  }
+}
+
 /**
  * Putar file dari Supabase Storage.
  * true  = sudah diputar (selesai atau dihentikan).
@@ -262,18 +303,19 @@ function playStoredAudio(
   rate: number,
   onBoundary?: (charIndex: number, startMs?: number, endMs?: number) => void,
 ): Promise<boolean> {
-  const url = storedUrl(text, voiceId, "mp3")
+  const url = storedAudioUrls.get(`${voiceId}\u0000${text}`) ?? storedUrl(text, voiceId, "mp3")
   if (!url || knownMissing.has(url)) return Promise.resolve(false)
 
   stopActiveEdgePlayback()
-  const audio = new Audio(url)
+  const audio = preloadedAudio.get(url) ?? new Audio(url)
+  preloadedAudio.delete(url)
   configureAudioPlaybackRate(audio, rate)
   currentAudio = audio
   currentAudioUrl = null
 
   // Diambil paralel, audio.play() tidak menunggunya.
   let boundaries: TtsWordBoundary[] = []
-  const boundaryUrl = onBoundary ? storedUrl(text, voiceId, "json") : null
+  const boundaryUrl = onBoundary ? url.replace(/\.mp3$/, ".json") : null
   if (boundaryUrl) {
     fetch(boundaryUrl)
       .then(response => (response.ok ? response.json() : []))
@@ -310,7 +352,7 @@ function playStoredAudio(
       resolve(played)
     }
     const fail = () => {
-      if (!started) knownMissing.add(url)
+      if (!started && audio.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) knownMissing.add(url)
       done(started)
     }
     currentAudioFinish = () => done(true)

@@ -12,7 +12,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { BookOpen, Flag, Heart, MoreHorizontal, Plus, Volume2, X, ArrowLeft } from "lucide-react"
 import { useSupabase } from "@/hooks/use-supabase"
 import { fetchCharacterDictionary, fetchCharacterEntries, type CharacterDictionary, type CharacterDictionaryEntry } from "@/lib/character-dictionary"
-import { speakMandarin, speakParagraph } from "@/lib/tts"
+import { prefetchStoredTts, speakMandarin, speakParagraph } from "@/lib/tts"
 import { toggleFavorite, checkFavorite, listFavorites } from "@/lib/personal-decks"
 import { ReportModal } from "@/components/report-modal"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -498,8 +498,8 @@ export default function WordDetailPage() {
     setReportModal(current => ({ ...current, isOpen: false, contentLabel: "" }))
   }
 
-  function openWordPopover(seg: SegmentedWord, e: React.MouseEvent) {
-    const rect = (e.target as HTMLElement).getBoundingClientRect()
+  function openWordPopover(seg: SegmentedWord, anchor: HTMLElement) {
+    const rect = anchor.getBoundingClientRect()
     const sidePadding = 16
     const estimatedWidth = 260
     const spaceBelow = window.innerHeight - rect.bottom
@@ -689,7 +689,7 @@ function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { ca
 )}{card.catatan && <p className={styles.note}><TonePinyinText text={card.catatan} hanziPinyin={hanziPinyin} keepPinyinWithMeaningTogether /></p>}</div></section>
 }
 
-function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport, onDelete }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
+function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport, onDelete }: { examples: ExampleSentence[]; cacheReady: boolean; onAddSentence: () => void; onWordOpen: (segment: SegmentedWord, anchor: HTMLElement) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
@@ -713,10 +713,26 @@ function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport
   )
 }
 
-function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: { example: ExampleSentence; cacheReady: boolean; onWordOpen: (segment: SegmentedWord, e: React.MouseEvent) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
+function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: { example: ExampleSentence; cacheReady: boolean; onWordOpen: (segment: SegmentedWord, anchor: HTMLElement) => void; onReport: (example: ExampleSentence) => void; onDelete: (example: ExampleSentence) => void }) {
   const sentence = normalizeHanziSpacing(example.hanzi || "")
+  const speechText = example.hanzi?.trim() || sentence
+  const cardRef = React.useRef<HTMLElement>(null)
   const [activeSegment, setActiveSegment] = React.useState<number | null>(null)
   const playbackId = React.useRef(0)
+
+  React.useEffect(() => {
+    const card = cardRef.current
+    if (!card || !speechText) return
+    if (typeof IntersectionObserver === "undefined") { prefetchStoredTts(speechText); return }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        prefetchStoredTts(speechText)
+        observer.disconnect()
+      }
+    }, { rootMargin: "160px" })
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [speechText])
 
   // Segmentasi kosakata pada kalimat memakai cache global yang sama dengan
   // fitur pencarian & cerita (segmentText), sehingga tiap potongan kata
@@ -782,17 +798,18 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
       setActiveSegment(missed[next++].index)
       fallbackTimer = setInterval(revealNext, stepMs)
     }
-    void speakParagraph(sentence, undefined, applyCharacterIndex).finally(() => {
+    void speakParagraph(speechText, undefined, (index, start, end) => {
+      applyCharacterIndex(normalizeHanziSpacing(speechText.slice(0, index)).length, start, end)
+    }).finally(() => {
       if (fallbackTimer) clearInterval(fallbackTimer)
       if (playbackId.current === currentPlaybackId) setActiveSegment(null)
     })
-  }, [segments, sentence])
-  const gesture = useLongPress(playSentence, playSentence)
+  }, [segments, sentence, speechText])
 
   const isOwnSentence = example.source === "word_examples" && example.added_by && example.isOwn
 
   const content = (
-    <article className={`${styles.sentenceCard} ${activeSegment !== null ? styles.sentenceCardPlaying : ""} ${example.source === "word_examples" && example.added_by ? "border-l-4 border-l-primary" : ""}`} {...gesture}>
+    <article ref={cardRef} className={`${styles.sentenceCard} ${activeSegment !== null ? styles.sentenceCardPlaying : ""} ${example.source === "word_examples" && example.added_by ? "border-l-4 border-l-primary" : ""}`} onClick={playSentence}>
       {example.source === "word_examples" && example.added_by && (
         <div className="absolute top-2 right-2">
           <Badge variant="secondary" className="text-[10px] font-medium">
@@ -800,7 +817,8 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
           </Badge>
         </div>
       )}
-      <div className={styles.sentenceHanzi}>
+      <div className="flex items-start gap-2">
+      <div className={`${styles.sentenceHanzi} min-w-0 flex-1`}>
         {segments.length > 0
           ? segments.map((segment, index) => {
             // Attach trailing CJK punctuation (。？！，、；：) to the previous
@@ -815,13 +833,15 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
             return isHanzi(segment.hanzi[0] ?? '')
               ? (
                 <span key={`${segment.hanzi}-${index}`} className="inline-block whitespace-nowrap">
-                  <SentenceToken segment={segment} active={activeSegment === index} onOpen={onWordOpen} />
+                  <SentenceToken segment={segment} active={activeSegment === index} onOpen={onWordOpen} onPlay={playSentence} />
                   {trailing}
                 </span>
               )
               : <React.Fragment key={`${segment.hanzi}-${index}`}>{segment.hanzi}</React.Fragment>
           })
           : sentence}
+      </div>
+      <button type="button" data-bottom-accent="off" aria-label="Dengarkan kalimat" title="Dengarkan kalimat" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground hover:text-primary" onClick={event => { event.stopPropagation(); playSentence() }}><Volume2 className="h-4 w-4" /></button>
       </div>
       {example.pinyin && <div className={styles.sentencePinyin}><TonePinyin text={example.pinyin} /></div>}
       {example.arti && <div className={styles.sentenceMeaning}>{example.arti}</div>}
@@ -847,15 +867,18 @@ function SentenceCard({ example, cacheReady, onWordOpen, onReport, onDelete }: {
   )
 }
 
-function SentenceToken({ segment, active, onOpen }: { segment: SegmentedWord; active: boolean; onOpen: (segment: SegmentedWord, e: React.MouseEvent) => void }) {
-  // Tap kata hanya membuka popup detail (hanzi/pinyin/arti) — TTS tidak
-  // diputar otomatis di sini, hanya lewat tombol "Dengar" di dalam popup.
+function SentenceToken({ segment, active, onOpen, onPlay }: { segment: SegmentedWord; active: boolean; onOpen: (segment: SegmentedWord, anchor: HTMLElement) => void; onPlay: () => void }) {
+  const buttonRef = React.useRef<HTMLButtonElement>(null)
+  const gesture = useLongPress(onPlay, () => { if (buttonRef.current) onOpen(segment, buttonRef.current) })
   return (
     <button
+      ref={buttonRef}
       type="button"
-      aria-label={`Detail kata ${segment.hanzi}`}
+      aria-label={`Putar kalimat, tahan untuk detail ${segment.hanzi}`}
       className={`${segment.found ? styles.knownToken : styles.singleToken} ${active ? styles.ttsActiveToken : ""}`}
-      onClick={event => { event.stopPropagation(); onOpen(segment, event) }}
+      {...gesture}
+      onClick={event => { event.stopPropagation(); gesture.onClick(event) }}
+      onContextMenu={event => { event.preventDefault(); event.stopPropagation(); if (buttonRef.current) onOpen(segment, buttonRef.current) }}
     >
       {segment.hanzi}
     </button>

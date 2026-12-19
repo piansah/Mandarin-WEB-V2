@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/drawer"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useSupabase } from "@/hooks/use-supabase"
-import { speakParagraph } from "@/lib/tts"
+import { prefetchStoredTts, speakParagraph } from "@/lib/tts"
 import { segmentSentenceByPinyin } from "@/lib/hanzi-segmentation"
 import { saveUserScore, getEstafetPracticeScores, getHanziReadProgressBySet, saveHanziReadProgress, deleteUserScore } from "@/lib/user-scores"
 import { checkUserContentReports } from "@/lib/bug-reports"
@@ -76,10 +76,30 @@ export default function CumulativeFlashcardSessionPage() {
   const [resettingProgress, setResettingProgress] = React.useState(false)
   const [activePlayback, setActivePlayback] = React.useState<{ itemId: number; segmentIndex: number } | null>(null)
   const playbackId = React.useRef(0)
+  const sentenceListRef = React.useRef<HTMLElement>(null)
   const segmentedItems = React.useMemo(
     () => new Map(items.map(item => [item.id, segmentSentenceByPinyin(item.hanzi, item.pinyin)])),
     [items],
   )
+
+  React.useEffect(() => {
+    const list = sentenceListRef.current
+    if (!list) return
+    const buttons = list.querySelectorAll<HTMLElement>("[data-tts-sentence]")
+    if (typeof IntersectionObserver === "undefined") {
+      buttons.forEach(button => prefetchStoredTts(button.dataset.ttsSentence ?? ""))
+      return
+    }
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        prefetchStoredTts((entry.target as HTMLElement).dataset.ttsSentence ?? "")
+        observer.unobserve(entry.target)
+      }
+    }, { rootMargin: "100px" })
+    buttons.forEach(button => observer.observe(button))
+    return () => observer.disconnect()
+  }, [items, loading])
 
   const playItem = React.useCallback((item: HanziItem) => {
     const currentPlaybackId = ++playbackId.current
@@ -367,7 +387,7 @@ export default function CumulativeFlashcardSessionPage() {
           showStats={false}
         />
 
-        <main className={`mx-auto w-full max-w-6xl space-y-8 px-4 py-6 ${isCompleted ? "pb-12" : "pb-32"} sm:px-6 flex-1 overflow-x-hidden`}>
+        <main ref={sentenceListRef} className={`mx-auto w-full max-w-6xl space-y-8 px-4 py-6 ${isCompleted ? "pb-12" : "pb-32"} sm:px-6 flex-1 overflow-x-hidden`}>
           <p className="rounded-lg border border-border/60 bg-card/50 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
             <span className="md:hidden">Tap kalimat untuk membuka pinyin dan audio. Tap lagi untuk melihat arti; tap berikutnya memutar ulang audio dan mengganti kecepatannya.</span>
             <span className="hidden md:inline">Tap kalimat untuk membuka pinyin dan mendengar pelafalannya. Tap sekali lagi untuk melihat arti. Setelah terbuka penuh, tap lagi untuk mengulang audio. Tap kalimat berulang kali untuk mengganti kecepatan: normal, pelan, lalu lambat.</span>
@@ -387,6 +407,7 @@ export default function CumulativeFlashcardSessionPage() {
                       >
                         <button
                           type="button"
+                          data-tts-sentence={item.hanzi}
                           data-bottom-accent={state === 0 ? "off" : undefined}
                           onClick={() => advance(item)}
                           className={`min-h-36 h-full w-full rounded-xl border p-4 text-left transition-colors ${state === 2 ? "border-emerald-500/40 bg-emerald-500/5" : state === 1 ? "border-orange-500/50 bg-orange-500/5" : "border-border/60 bg-card"}`}
