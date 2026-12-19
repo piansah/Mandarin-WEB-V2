@@ -121,7 +121,6 @@ async function saveToStorage(voice: string, text: string, speech: SynthesizedSpe
       upsert: false,
     })
     if (mp3.error && !/exists|duplicate/i.test(mp3.error.message)) throw mp3.error
-    console.info("TTS audio saved to Storage", { text, voice, bytes: speech.audio.length })
   } catch (error) {
     savedToStorage.delete(base)
     console.warn("TTS storage upload failed:", error)
