@@ -229,7 +229,7 @@ export default function FlashcardDeckPage() {
     router.push(`/dashboard/practice/quiz/${deckId}`)
   }
 
-  const practiceTileCount = 4 + estafetSets.length
+  const practiceTileCount = 4
   const practiceTileRemainder = practiceTileCount % 3
   const practiceGridColumnsClass = practiceTileCount === 4 ? "md:grid-cols-4" : "md:grid-cols-6"
   const practiceTileSpanClass = practiceTileCount === 4 ? "md:col-span-1" : "md:col-span-2"
@@ -508,44 +508,11 @@ export default function FlashcardDeckPage() {
                     <span className="text-center text-[10px] font-semibold leading-tight md:text-xs">Quiz</span>
                   </div>
 
-                  {estafetSets.map((set, index) => {
-                    const unlocked = (quizScore ?? 0) >= 80
-                    const estafetScore = estafetScores[set.key]
-                    return (
-                      <div
-                        key={set.key}
-                        onClick={() => {
-                          if (unlocked) router.push(`/dashboard/flashcard/cumulative/${set.key}`)
-                          else toast.error(`Selesaikan quiz deck ini dengan nilai minimal 80% untuk membuka ${set.title}.`)
-                        }}
-                        aria-disabled={!unlocked}
-                        className={`relative w-[calc((100%_-_1.5rem)/4)] flex md:min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border p-2 transition-colors ${practiceTileSpanClass} md:w-auto md:gap-3 md:p-3 ${practiceTileClass(index + 2)} ${unlocked
-                          ? "border-violet-500/40 bg-violet-500/5 hover:bg-violet-500/10"
-                          : "cursor-not-allowed border-border/30 bg-card/40 opacity-55"
-                        }`}
-                      >
-                        {typeof estafetScore === "number" && (
-                          <div className="absolute right-2 top-2">
-                            <span className="rounded-full border border-violet-500/30 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-bold text-violet-400">
-                              {estafetScore}%
-                            </span>
-                          </div>
-                        )}
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-500/10 text-violet-500 md:h-11 md:w-11">
-                          <Layers className="h-4 w-4 md:h-5 md:w-5" />
-                        </div>
-                        <span className="text-center text-[10px] font-semibold leading-tight md:text-xs">Estafet</span>
-                      </div>
-                    )
-                  })}
-
-                  {practiceTileCount === 5 && <div aria-hidden="true" className="h-0 basis-full md:hidden" />}
-
                   {/* Nada & Menulis — kebuka bareng setelah Quiz selesai */}
                   <div
                     onClick={() => { if (postQuizUnlocked) navigateToPractice("nada") }}
                     aria-disabled={!postQuizUnlocked}
-                    className={`relative w-[calc((100%_-_1.5rem)/4)] flex md:min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border p-2 transition-colors ${practiceTileSpanClass} md:w-auto md:gap-3 md:p-3 ${practiceTileClass(estafetSets.length + 2)} ${!postQuizUnlocked
+                    className={`relative w-[calc((100%_-_1.5rem)/4)] flex md:min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border p-2 transition-colors ${practiceTileSpanClass} md:w-auto md:gap-3 md:p-3 ${practiceTileClass(2)} ${!postQuizUnlocked
                         ? "border-border/30 bg-card/40 opacity-55 cursor-not-allowed"
                         : nadaDone
                           ? "border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10 shadow-sm cursor-pointer"
@@ -566,7 +533,7 @@ export default function FlashcardDeckPage() {
                   <div
                     onClick={() => { if (postQuizUnlocked) navigateToPractice("tulis") }}
                     aria-disabled={!postQuizUnlocked}
-                    className={`relative w-[calc((100%_-_1.5rem)/4)] flex md:min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border p-2 transition-colors ${practiceTileSpanClass} md:w-auto md:gap-3 md:p-3 ${practiceTileClass(estafetSets.length + 3)} ${!postQuizUnlocked
+                    className={`relative w-[calc((100%_-_1.5rem)/4)] flex md:min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border p-2 transition-colors ${practiceTileSpanClass} md:w-auto md:gap-3 md:p-3 ${practiceTileClass(3)} ${!postQuizUnlocked
                         ? "border-border/30 bg-card/40 opacity-55 cursor-not-allowed"
                         : tulisDone
                           ? "border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10 shadow-sm cursor-pointer"

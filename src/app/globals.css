@@ -277,6 +277,11 @@
   }
 }
 
+/* Use bold labels for shared and native buttons. */
+:where(button, [role="button"], [data-slot="button"], [class~="group/button"]) {
+  font-weight: 700;
+}
+
 /* Keep press feedback consistent across buttons, links, and other controls. */
 :where(
   button:not(:disabled),

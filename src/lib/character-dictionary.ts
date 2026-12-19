@@ -12,7 +12,6 @@ export type CharacterDictionaryEntry = {
   etymology?: {
     type: string | null
     hint: string | null
-    hint_en: string | null
     semantic: string | null
     phonetic: string | null
   }
@@ -22,7 +21,7 @@ export type CharacterDictionary = Record<string, CharacterDictionaryEntry>
 
 type CharacterClient = SupabaseClient<Database>
 
-const CHARACTER_COLUMNS = "character, pinyin, decomposition, radical, matches, definition, definition_en, etymology_type, etymology_hint, etymology_hint_en, etymology_semantic, etymology_phonetic"
+const CHARACTER_COLUMNS = "character, pinyin, decomposition, radical, matches, definition, definition_en, etymology_type, etymology_hint, etymology_semantic, etymology_phonetic"
 
 function asStringArray(value: Json): string[] {
   return Array.isArray(value)
@@ -32,7 +31,7 @@ function asStringArray(value: Json): string[] {
 
 function mapCharacterRow(row: Database["public"]["Tables"]["characters"]["Row"]): CharacterDictionaryEntry {
   const hasEtymology = Boolean(
-    row.etymology_type || row.etymology_hint || row.etymology_hint_en
+    row.etymology_type || row.etymology_hint
       || row.etymology_semantic || row.etymology_phonetic
   )
 
@@ -48,7 +47,6 @@ function mapCharacterRow(row: Database["public"]["Tables"]["characters"]["Row"])
       etymology: {
         type: row.etymology_type,
         hint: row.etymology_hint,
-        hint_en: row.etymology_hint_en,
         semantic: row.etymology_semantic,
         phonetic: row.etymology_phonetic,
       },

@@ -145,7 +145,6 @@ export type Database = {
           definition: string | null
           definition_en: string | null
           etymology_hint: string | null
-          etymology_hint_en: string | null
           etymology_phonetic: string | null
           etymology_semantic: string | null
           etymology_type: string | null
@@ -159,7 +158,6 @@ export type Database = {
           definition?: string | null
           definition_en?: string | null
           etymology_hint?: string | null
-          etymology_hint_en?: string | null
           etymology_phonetic?: string | null
           etymology_semantic?: string | null
           etymology_type?: string | null
@@ -173,7 +171,6 @@ export type Database = {
           definition?: string | null
           definition_en?: string | null
           etymology_hint?: string | null
-          etymology_hint_en?: string | null
           etymology_phonetic?: string | null
           etymology_semantic?: string | null
           etymology_type?: string | null

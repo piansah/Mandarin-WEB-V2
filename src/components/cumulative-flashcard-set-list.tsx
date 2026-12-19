@@ -158,10 +158,10 @@ export function CumulativeFlashcardSetList({
                   <h3 className="mb-1 mt-3 text-sm font-bold leading-tight transition-colors group-hover:text-primary">
                     {set.title}
                   </h3>
-                  <p className="mt-3 min-h-10 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-3 mb-4 min-h-10 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                     {set.description ?? ""}
                   </p>
-                  <span className={`mt-auto inline-flex h-7 w-full items-center justify-center rounded-md text-xs font-semibold transition-colors ${isLocked ? "bg-muted/70 text-muted-foreground" : "bg-primary/15 text-primary group-hover:bg-primary/25"}`}>
+                  <span data-bottom-accent={isLocked ? "off" : "on"} className={`mt-auto inline-flex h-7 w-full items-center justify-center rounded-md text-xs font-semibold transition-colors ${isLocked ? "bg-muted text-muted-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))]" : "bg-primary text-primary-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--primary)_45%,black_55%)] group-hover:bg-primary/90"}`}>
                     {isLocked ? "Terkunci" : "Buka"}
                   </span>
                 </CardContent>

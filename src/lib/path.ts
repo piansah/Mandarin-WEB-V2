@@ -15,6 +15,7 @@ export type PathStep = {
   vocabCount: number
   deckCount: number
   readingCount: number
+  estafetCount: number
   status: "completed" | "active" | "locked"
   progress: number
   progressCompleted: number
@@ -31,11 +32,12 @@ export async function fetchLearningPath(client?: SupabaseClient): Promise<PathSt
   // bersamaan agar halaman peta belajar tidak menunggu dua gelombang query.
   const hskLevels = [1, 2, 3, 4, 5, 6]
   
-  const [userRes, overview, readingSetsRes, decksRes, ...cardCountsRes] = await Promise.all([
+  const [userRes, overview, readingSetsRes, decksRes, estafetSetsRes, ...cardCountsRes] = await Promise.all([
     supa.auth.getUser(),
     fetchModulOverview(supa),
     supa.from("cerita_sets").select("key, hsk_level").eq("is_published", true),
     supa.from("flashcard_sets").select("id, hsk_level"),
+    supa.from("hanzi_sets").select("key, hsk_level"),
     ...hskLevels.map(level =>
       supa
         .from("flashcard_cards")
@@ -48,11 +50,14 @@ export async function fetchLearningPath(client?: SupabaseClient): Promise<PathSt
   const scoresRes = userId
     ? await supa
       .from("user_scores")
-      .select("type, key")
+      .select("type, key, score")
       .eq("user_id", userId)
-      .in("type", ["quiz", "cerita_quiz"])
-    : { data: [] as { type: string; key: string }[] }
+      .in("type", ["quiz", "cerita_quiz", "hanzi"])
+    : { data: [] as { type: string; key: string; score: number }[] }
   const completedActivities = new Set((scoresRes.data ?? []).map(row => `${row.type}:${row.key}`))
+  const completedEstafet = new Set((scoresRes.data ?? [])
+    .filter(row => row.type === "hanzi" && row.score >= 100)
+    .map(row => row.key))
 
   // Inisialisasi counter per level
   const counts: Record<number, { vocab: number, deck: number, reading: number }> = {
@@ -83,13 +88,15 @@ export async function fetchLearningPath(client?: SupabaseClient): Promise<PathSt
     
     const levelDecks = (decksRes.data ?? []).filter(deck => deck.hsk_level === i)
     const levelReading = (readingSetsRes.data ?? []).filter(set => set.hsk_level === i)
+    const levelEstafet = (estafetSetsRes.data ?? []).filter(set => set.hsk_level === i)
 
-    // Modul tuntas setelah lulus kuis; deck dan bacaan dihitung dari kuisnya.
-    const progressTotal = modules.length + levelDecks.length + levelReading.length
+    // Estafet tuntas setelah seluruh kalimat selesai dibaca.
+    const progressTotal = modules.length + levelDecks.length + levelReading.length + levelEstafet.length
     const completedModules = modules.filter(module => module.status === "completed").length
     const completedDeckActivities = levelDecks.filter(deck => completedActivities.has(`quiz:${deck.id}`)).length
     const completedReading = levelReading.filter(set => completedActivities.has(`cerita_quiz:${set.key}`)).length
-    const progressCompleted = completedModules + completedDeckActivities + completedReading
+    const completedEstafetCount = levelEstafet.filter(set => completedEstafet.has(set.key)).length
+    const progressCompleted = completedModules + completedDeckActivities + completedReading + completedEstafetCount
     const progress = progressTotal > 0 ? Math.round((progressCompleted / progressTotal) * 100) : 0
 
     let status: "completed" | "active" | "locked" = "locked"
@@ -119,6 +126,7 @@ export async function fetchLearningPath(client?: SupabaseClient): Promise<PathSt
       vocabCount: counts[i].vocab,
       deckCount: counts[i].deck,
       readingCount: counts[i].reading,
+      estafetCount: levelEstafet.length,
       status,
       progress,
       progressCompleted,

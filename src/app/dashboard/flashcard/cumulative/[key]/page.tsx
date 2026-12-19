@@ -57,6 +57,9 @@ export default function CumulativeFlashcardSessionPage() {
   const router = useRouter()
   const key = params.key
   const supa = useSupabase()
+  React.useEffect(() => {
+    window.localStorage.setItem("last_opened_hanzi_set", key)
+  }, [key])
   const { pinned, isMobile } = useSidebar()
   const sidebarOffset = pinned && !isMobile ? '280px' : '0px'
 

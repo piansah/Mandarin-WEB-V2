@@ -6,13 +6,11 @@ import { usePathname } from "next/navigation"
 import {
   LayoutDashboard,
   Languages,
-  BookOpen,
   Settings,
   User,
   LogOut,
   Bug,
   BarChart3,
-  ClipboardList,
   FolderOpen,
   Shield,
 } from "lucide-react"
@@ -72,22 +70,10 @@ const learningItems = [
     icon: Languages,
   },
   {
-    title: "Membaca",
-    subtitle: "Cerita Mandarin dan pemahaman bacaan",
-    url: "/dashboard/cerita",
-    icon: BookOpen,
-  },
-  {
     title: "Statistik",
     subtitle: "Pantau progres dan pencapaian",
     url: "/dashboard/statistik",
     icon: BarChart3,
-  },
-  {
-    title: "Simulasi Ujian HSK",
-    subtitle: "Latihan dengan format ujian HSK",
-    url: "/dashboard/simulasi-hsk",
-    icon: ClipboardList,
   },
 ]
 

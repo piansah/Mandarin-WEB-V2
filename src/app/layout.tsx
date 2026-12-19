@@ -43,21 +43,12 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Long+Cang&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400&family=Poppins:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
-        <Script id="initial-theme" strategy="beforeInteractive">
-          {`try {
-            var theme = localStorage.getItem("theme") || "system";
-            var dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-            var root = document.documentElement;
-            root.classList.remove("light", "dark");
-            root.classList.add(dark ? "dark" : "light");
-            root.style.colorScheme = dark ? "dark" : "light";
-          } catch (_) {}`}
-        </Script>
       </head>
       <body
         className="antialiased min-h-screen bg-background font-sans overflow-x-hidden"
         suppressHydrationWarning
       >
+        <Script id="initial-theme" src="/initial-theme.js" strategy="beforeInteractive" />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
