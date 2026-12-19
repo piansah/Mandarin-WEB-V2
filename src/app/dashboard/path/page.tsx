@@ -4,15 +4,38 @@
 
 import * as React from "react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Map, CheckCircle2, Lock, Milestone, Library, BookOpen } from "lucide-react"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Map, CheckCircle2, Lock, Milestone, Library, BookOpen, BookText } from "lucide-react"
 import Link from "next/link"
 
 import { fetchLearningPath } from "@/lib/path"
 import { createClient } from "@/lib/supabase/server"
+import { cn } from "@/lib/utils"
 
 export const metadata = {
   title: "Peta Belajar - Mandarin Web",
+}
+
+const activityLinkClass = cn(buttonVariants({
+  variant: "outline",
+  size: "sm",
+  className: "w-full min-w-0 gap-1.5 rounded-full border-primary/50 bg-primary/10 px-2 text-xs text-foreground hover:bg-primary/20 sm:px-3",
+}))
+
+function ActivityLink({ href, disabled, children }: { href: string; disabled: boolean; children: React.ReactNode }) {
+  if (disabled) {
+    return (
+      <Button
+        type="button"
+        disabled
+        data-bottom-accent="off"
+        className={cn(activityLinkClass, "cursor-not-allowed border-border bg-muted/30 text-muted-foreground opacity-50 hover:bg-muted/30")}
+      >
+        {children}
+      </Button>
+    )
+  }
+  return <Link href={href} className={activityLinkClass}>{children}</Link>
 }
 
 export default async function PathPage() {
@@ -28,7 +51,7 @@ export default async function PathPage() {
           <Map className="h-6 w-6 text-primary" />
           <h1 className="text-2xl font-bold tracking-tight">Peta Belajar</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Persentase menghitung aktivitas tuntas: modul sampai lulus kuis, setiap deck dari kuisnya, dan setiap bacaan dari kuis pemahamannya.</p>
+        <p className="text-sm text-muted-foreground">Persentase menghitung modul, deck, dan bacaan yang lulus kuis, serta set Estafet yang selesai dibaca.</p>
       </div>
 
       <div className="relative mt-4">
@@ -60,7 +83,7 @@ export default async function PathPage() {
                 {/* Content Card */}
                 <Card className={`flex-1 overflow-hidden transition-all duration-300 w-full
                   ${isActive ? 'border-primary ring-2 ring-primary/20 shadow-xl scale-[1.02]' :
-                    isLocked ? 'opacity-60 bg-muted/10 shadow-none hover:opacity-100' :
+                    isLocked ? 'opacity-60 bg-muted/10 shadow-none' :
                       'hover:shadow-md'}`}
                 >
                   <CardContent className="p-5 md:p-6">
@@ -86,19 +109,23 @@ export default async function PathPage() {
                         <h2 className="text-xl md:text-2xl font-bold">{step.title}</h2>
                         <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
 
-                        <div className="flex flex-wrap items-center gap-3 mt-4">
-                          <Link href="/dashboard/modul" className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium bg-muted/50 px-3 py-1.5 rounded-md transition-none hover:bg-emerald-500/20 hover:text-emerald-400 active:bg-emerald-500/30 active:text-emerald-300 cursor-pointer">
+                        <div className="mt-4 grid w-full grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4">
+                          <ActivityLink href="/dashboard/modul" disabled={isLocked}>
                             <Library className="w-3.5 h-3.5" />
                             <span>{step.modules?.length || 0} Modul</span>
-                          </Link>
-                          <Link href="/dashboard/flashcard" className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium bg-muted/50 px-3 py-1.5 rounded-md transition-none hover:bg-emerald-500/20 hover:text-emerald-400 active:bg-emerald-500/30 active:text-emerald-300 cursor-pointer">
+                          </ActivityLink>
+                          <ActivityLink href="/dashboard/flashcard" disabled={isLocked}>
                             <BookOpen className="w-3.5 h-3.5" />
-                            <span>{step.vocabCount} Kata ({step.deckCount} Deck)</span>
-                          </Link>
-                          <Link href="/dashboard/cerita" className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium bg-muted/50 px-3 py-1.5 rounded-md transition-none hover:bg-emerald-500/20 hover:text-emerald-400 active:bg-emerald-500/30 active:text-emerald-300 cursor-pointer">
+                            <span>{step.vocabCount} Kata</span>
+                          </ActivityLink>
+                          <ActivityLink href="/dashboard/cerita" disabled={isLocked}>
                             <BookOpen className="w-3.5 h-3.5" />
                             <span>{step.readingCount} Membaca</span>
-                          </Link>
+                          </ActivityLink>
+                          <ActivityLink href="/dashboard/estafet" disabled={isLocked}>
+                            <BookText className="w-3.5 h-3.5" />
+                            <span>{step.estafetCount} Estafet</span>
+                          </ActivityLink>
                         </div>
                       </div>
 

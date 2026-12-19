@@ -28,6 +28,7 @@ import {
   Sunrise,
   Sunset,
   ChevronDown,
+  ArrowRight,
   Network,
   Map as MapIcon,
   type LucideIcon,
@@ -210,6 +211,7 @@ export default function DashboardPage() {
   const [isWatermarkPopping, setIsWatermarkPopping] = React.useState(false)
   const [nextModule, setNextModule] = React.useState<{ slug: string; title: string } | null>(null)
   const [nextEstafet, setNextEstafet] = React.useState<{ key: string; title: string } | null>(null)
+  const [lastOpenedEstafet, setLastOpenedEstafet] = React.useState<{ key: string; title: string } | null>(null)
   const [deckQuotaMet, setDeckQuotaMet] = React.useState(false)
   const [runningDeckHsk, setRunningDeckHsk] = React.useState<number | null>(() => {
     if (typeof window !== "undefined") {
@@ -219,6 +221,14 @@ export default function DashboardPage() {
     return null
   })
   const [hskFilterLevel, setHskFilterLevel] = React.useState<number | null>(null)
+
+  React.useEffect(() => {
+    const key = window.localStorage.getItem("last_opened_hanzi_set")
+    if (!key) return
+    void supa.from("hanzi_sets").select("key, title").eq("key", key).maybeSingle().then(({ data }) => {
+      if (data) setLastOpenedEstafet(data)
+    })
+  }, [supa])
 
   const loadSrsStats = React.useCallback(async () => {
     try {
@@ -626,6 +636,7 @@ export default function DashboardPage() {
         // quiz has not passed; hide it once both parts are complete.
         let targetEstafet: typeof estafetSets[0] | null = null
         let latestUnfinishedSet: typeof estafetSets[0] | null = null
+        let latestUnlockedSet: typeof estafetSets[0] | null = null
 
         for (let i = 0; i < estafetSets.length; i++) {
           const set = estafetSets[i]
@@ -638,6 +649,7 @@ export default function DashboardPage() {
           if (!isUnlockedByQuiz) {
             continue
           }
+          latestUnlockedSet = set
 
           const readComplete = itemCounts[set.key] > 0 && readCounts[set.key] >= itemCounts[set.key]
           const quizPassed = (estafetQuizScoreBySet.get(set.key) ?? 0) >= 70
@@ -656,7 +668,7 @@ export default function DashboardPage() {
           }
         }
 
-        setNextEstafet(targetEstafet ?? latestUnfinishedSet)
+        setNextEstafet(targetEstafet ?? latestUnfinishedSet ?? latestUnlockedSet)
       }
     } catch (e) {
       console.error(e)
@@ -749,7 +761,7 @@ export default function DashboardPage() {
     : null)
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-6 flex flex-col gap-6">
+    <div className="mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-4 lg:px-5 flex flex-col gap-6">
       <style dangerouslySetInnerHTML={{
         __html: `
         @keyframes flame-pop {
@@ -788,241 +800,82 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {(() => {
-        const activeStep = learningPath.find((step) => step.status === "active")
-        const currentStep = activeStep ?? learningPath.find((step) => step.status === "completed") ?? learningPath[0]
-        if (!currentStep) return null
-
-        return (
-          <Card className="overflow-hidden border-border/60 bg-card/60">
-            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <MapIcon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">Peta belajar · {currentStep.status === "active" ? "Tahap aktif" : "Progres terakhir"}</p>
-                  <h2 className="mt-1 truncate text-lg font-bold">{currentStep.title}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{currentStep.progressCompleted}/{currentStep.progressTotal} aktivitas selesai · {currentStep.progress}%</p>
-                </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(280px,0.8fr)] lg:gap-6">
+        {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
+        <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/60 bg-card sm:min-h-60 lg:order-none lg:min-h-64">
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-3/5">
+              <Image src="/image-e.jpg" alt="Ilustrasi flashcard Mandarin" fill sizes="(min-width: 1024px) 40vw, 60vw" className="object-cover object-right [mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.04)_10%,rgba(0,0,0,0.18)_25%,rgba(0,0,0,0.45)_45%,rgba(0,0,0,0.75)_65%,black_85%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.04)_10%,rgba(0,0,0,0.18)_25%,rgba(0,0,0,0.45)_45%,rgba(0,0,0,0.75)_65%,black_85%)]" />
+              <div className="absolute inset-y-0 -left-px w-1/3 bg-gradient-to-r from-card via-card/70 to-transparent" />
+            </div>
+            <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:gap-3 sm:p-7 lg:min-h-64 lg:max-w-[70%]">
+              <div>
+                <h2 className="text-lg font-bold leading-tight tracking-tight sm:text-2xl lg:text-3xl">Tingkatkan dirimu setiap hari<span className="mt-1 block text-primary">Terus maju!</span></h2>
+                <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-muted-foreground sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats.displayName}.</p>
               </div>
-              <div className="flex shrink-0 items-center gap-3 sm:w-56">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-primary/15" aria-label={`Progres ${currentStep.progress}%`}>
-                  <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${currentStep.progress}%` }} />
-                </div>
-                <Link href="/dashboard/path" className="text-sm font-semibold text-primary hover:underline">Lihat roadmap</Link>
-              </div>
+              <Button className="w-fit rounded-full whitespace-nowrap px-3 text-[10px] leading-tight sm:px-4 sm:text-sm" onClick={() => router.push("/dashboard/path")}>
+                MULAI BELAJAR <ArrowRight className="size-3 sm:size-4" aria-hidden="true" />
+              </Button>
             </CardContent>
           </Card>
-        )
-      })()}
-
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.9fr)] lg:gap-6">
-        {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
-        <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
-          <section className="order-2 flex flex-col gap-2 lg:order-none">
-            {/* Lanjutkan Belajar (Deck Hero) */}
-            <Card className="lg:flex-1 border-emerald-500/20 dark:border-emerald-500/30 bg-card shadow-sm overflow-hidden relative group flex flex-col justify-center isolate">
-              <div className="absolute right-4 sm:right-10 top-1/2 -translate-y-1/2 w-36 sm:w-48 h-36 sm:h-48 bg-emerald-400/12 dark:bg-emerald-500/8 rounded-full blur-2xl sm:blur-3xl pointer-events-none" />
-
-              {/* Watermark Hanzi in background (Tap area khusus untuk ganti kata dari deck ini) */}
-              {(() => {
-                const currentWatermark = activeDeckHero?.watermarkList[watermarkIndex % (activeDeckHero?.watermarkList.length || 1)] || "你好"
-                const watermarkSizeClass = currentWatermark.length >= 4
-                  ? "text-4xl sm:text-5xl lg:text-6xl"
-                  : currentWatermark.length === 3
-                    ? "text-5xl sm:text-6xl lg:text-7xl"
-                    : "text-6xl sm:text-7xl lg:text-8xl"
-
-                return (
-                  <button
-                    type="button"
-                    data-bottom-accent="off"
-                    title="Klik/tap untuk ganti kata Hanzi dari deck ini"
-                    onClick={handleNextWatermark}
-                    className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 flex items-center justify-end z-20 cursor-pointer bg-transparent border-0 outline-none group/hanzi select-none p-1"
-                  >
-                    <span
-                      className={`whitespace-nowrap inline-block ${watermarkSizeClass} font-black text-emerald-600/20 dark:text-emerald-400/30 group-hover/hanzi:text-emerald-600/30 dark:group-hover/hanzi:text-emerald-400/45 leading-none tracking-normal transition-all duration-200 active:scale-90 ${isWatermarkPopping ? "scale-105 opacity-80" : ""
-                        }`}
-                      style={{
-                        fontFamily: '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", "SimHei", sans-serif',
-                        fontWeight: 900,
-                      }}
-                    >
-                      {currentWatermark}
-                    </span>
-                  </button>
-                )
-              })()}
-
-              <CardContent className="p-4 sm:p-5 relative z-10 flex flex-col justify-center pointer-events-none">
-                <div className="space-y-2 max-w-[260px] sm:max-w-md pointer-events-auto">
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight leading-tight mt-0.5">
-                      {activeDeckHero?.title || "Mulai Belajar Deck"}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {activeDeckHero?.isCompletedToday
-                        ? "Target harian selesai · Hebat, pertahankan konsistensimu!"
-                        : `Bagian ${activeDeckHero?.currentStep || 1} dari 2`}
-                    </p>
-                  </div>
-
-                  {/* Progress bar */}
-                  <div className="space-y-1 pt-0.5">
-                    <div className="h-1.5 sm:h-2 w-[52%] max-w-[140px] sm:w-full sm:max-w-xs rounded-full bg-emerald-500/10 dark:bg-muted/60 overflow-hidden border border-emerald-500/20 dark:border-border/40 shadow-inner">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-1000 ease-out"
-                        style={{ width: `${activeDeckHero?.percent || 0}%` }}
-                      />
-                    </div>
-                    <p className="text-[11px] text-muted-foreground font-medium">
-                      {activeDeckHero?.percent || 0}% deck selesai
-                    </p>
-                  </div>
-
-                  {/* Button langsung di bawah progress bar tanpa jarak jauh */}
-                  <div className="pt-2">
-                    <Button
-                      className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-full px-5 py-2 h-9 text-xs sm:text-sm transition-all flex items-center gap-1.5 group/btn cursor-pointer"
-                      onClick={() => router.push(activeDeckHero?.actionUrl || `/dashboard/flashcard`)}
-                    >
-                      <span>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</span>
-                    </Button>
-                  </div>
-                </div>
+          <section className="order-2 grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:order-none xl:grid-cols-4">
+              <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
+                <CardContent className="flex h-full flex-col p-3 sm:p-5">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><FolderOpen className="h-5 w-5" /></div>
+                  <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
+                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar" : "Materi belajar Mandarin"}</p>
+                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push("/dashboard/modul")}>Buka Modul</Button>
+                </CardContent>
+              </Card>
+            <Card className="group relative min-h-48 cursor-pointer border-primary/30 bg-card" onClick={handleNextWatermark} title="Tap untuk mengganti Hanzi">
+              <CardContent className="relative flex h-full flex-col p-3 sm:p-5">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500"><Languages className="h-5 w-5" /></div>
+                <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
+                <p className="mt-1 mb-3 text-[11px] leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : `Bagian ${activeDeckHero?.currentStep || 1} dari 2`}</p>
+                <span aria-hidden="true" className="pointer-events-none absolute right-3 top-8 select-none text-4xl font-black leading-none text-primary/30 sm:right-5 sm:text-6xl">{activeDeckHero?.watermarkList[watermarkIndex % (activeDeckHero?.watermarkList.length || 1)] || "你好"}</span>
+                <Button className="relative z-10 mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={(event) => { event.stopPropagation(); router.push(activeDeckHero?.actionUrl || "/dashboard/flashcard") }}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
               </CardContent>
             </Card>
+              <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
+                <CardContent className="flex h-full flex-col p-3 sm:p-5">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><BookText className="h-5 w-5" /></div>
+                  <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextEstafet?.title ?? "Estafet"}</h2>
+                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Baca kalimat berurutan untuk melatih pemahaman</p>
+                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Estafet</Button>
+                </CardContent>
+              </Card>
+              <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
+                <CardContent className="flex h-full flex-col p-3 sm:p-5">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500"><BookMarked className="h-5 w-5" /></div>
+                  <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">Mode Membaca</h2>
+                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Baca cerita Mandarin dengan pinyin dan arti</p>
+                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push("/dashboard/cerita")}>Buka Membaca</Button>
+                </CardContent>
+              </Card>
           </section>
-
-        {/* Sesi hari ini */}
-        <section className="order-3 lg:order-none">
-          <h2 className="mb-4 text-xl font-semibold tracking-tight">Sesi hari ini</h2>
-          {nextContentLoading ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4" aria-label="Memuat latihan" aria-busy="true">
-              {[0, 1, 2, 3].map((item) => (
-                <div key={item} className="h-[124px] animate-pulse rounded-2xl border border-border/60 bg-card/60 lg:h-64" />
-              ))}
-            </div>
-          ) : (
-            <>
-              {nextContentError && <p className="mb-3 text-xs text-muted-foreground">Sebagian latihan gagal dimuat. Coba segarkan halaman.</p>}
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-                <div className="min-w-0">
-                  <DashboardImageCard
-                    href={nextModule ? "/dashboard/modul" : undefined}
-                    image="/image-c.jpg"
-                    category="Modul"
-                    title={nextModule?.title ?? "Tidak ada modul aktif"}
-                    description={nextModule ? "Lanjutan jalur kamu · bagian pertama dari modul" : "Belum ada modul yang perlu dilanjutkan saat ini."}
-                    icon={FolderOpen}
-                    tone="primary"
-                    unavailableText="Tidak ada modul"
-                    compact
-                  />
-                </div>
-                <div className="min-w-0">
-                  <DashboardImageCard
-                    href={sessionDeck ? `/dashboard/flashcard/${sessionDeck.id}` : undefined}
-                    image="/image-e.jpg"
-                    category="Flashcard"
-                    title={sessionDeck?.title ?? (deckQuotaMet ? "Target flashcard selesai" : "Flashcard belum tersedia")}
-                    description={sessionDeck
-                      ? `Flashcard & quiz · HSK ${sessionDeck.hsk_level}`
-                      : deckQuotaMet
-                        ? "Target flashcard hari ini sudah terpenuhi."
-                        : "Belum ada deck flashcard yang bisa dikerjakan saat ini."}
-                    icon={Languages}
-                    tone="amber"
-                    unavailableText={deckQuotaMet ? "Selesai hari ini" : "Belum tersedia"}
-                    compact
-                  />
-                </div>
-                <div className="min-w-0">
-                  <DashboardImageCard
-                    href={activeSrsDue > 0 ? `/dashboard/review?hsk=${activeSrsLevel}` : undefined}
-                    image="/image-d.jpg"
-                    category="Review"
-                    title={activeSrsDue > 0 ? `Review ${activeSrsDue} Kosakata` : "Belum ada review"}
-                    description={activeSrsDue > 0
-                      ? "Kosakata siap direview · Perkuat memori jangka panjang"
-                      : "Belum ada kosakata yang perlu ditinjau hari ini."}
-                    icon={SquareStack}
-                    tone="blue"
-                    unavailableText="Tidak ada review"
-                    compact
-                  />
-                </div>
-                <div className="min-w-0">
-                  <DashboardImageCard
-                    href={nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : undefined}
-                    image="/image-a.jpg"
-                    category="Estafet"
-                    title={nextEstafet?.title ?? "Belum ada bacaan berikutnya"}
-                    description={nextEstafet
-                      ? "Baca kalimat berurutan untuk melatih pemahaman"
-                      : "Selesaikan syarat belajar sebelumnya untuk membuka bacaan berikutnya."}
-                    icon={BookText}
-                    tone="violet"
-                    unavailableText="Belum tersedia"
-                    compact
-                  />
-                </div>
-              </div>
-              <section aria-labelledby="learning-tools-title" className="mt-6">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">
-                    Alat belajar
-                  </h2>
-                </div>
-                <div className="grid grid-cols-3 gap-3 sm:gap-4">
-                  {[
-                    { title: "Cari Kosakata", href: "/dashboard/flashcard?tab=search", icon: Search },
-                    { title: "Baca Hanzi", href: "/dashboard/cerita", icon: BookMarked },
-                    { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
-                    { title: "Peta Hanzi", href: "/dashboard/peta-hanzi", icon: Network },
-                    { title: "Dialog Percakapan", upcoming: true, icon: MessageCircle },
-                    { title: "Mini Games", href: "/dashboard/games", icon: Gamepad2 },
-                  ].map(({ title, href, icon: Icon, upcoming }) => {
-                    const content = (
-                      <>
-                        {upcoming && (
-                          <span className="absolute right-2 top-2 rounded-full border border-border/70 bg-background/80 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            Segera hadir
-                          </span>
-                        )}
-                        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-muted/70 text-primary">
-                          <Icon className="h-6 w-6" aria-hidden="true" />
-                        </span>
-                        <span className="line-clamp-2 text-sm font-medium leading-tight text-foreground">{title}</span>
-                      </>
-                    )
-
-                    const className = `relative flex min-h-[132px] flex-col items-center justify-center gap-2.5 rounded-2xl border border-border/60 bg-card/50 px-2 py-4 text-center transition-colors ${upcoming ? "cursor-not-allowed opacity-65" : "hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}`
-
-                    return href ? (
-                      <Link key={title} href={href} data-bottom-accent="off" className={className}>
-                        {content}
-                      </Link>
-                    ) : (
-                      <div key={title} aria-disabled="true" className={className}>
-                        {content}
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
-            </>
-          )}
+        <section aria-labelledby="learning-tools-title" className="order-4 mt-6 lg:order-none">
+          <div className="mb-3 flex items-center justify-between gap-3"><h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2></div>
+          <div className="grid grid-cols-3 gap-3 sm:gap-4">
+            {[
+              { title: "Cari Kosakata", href: "/dashboard/flashcard?tab=search", icon: Search },
+              { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
+              { title: "Peta Hanzi", href: "/dashboard/peta-hanzi", icon: Network },
+              { title: "Dialog Percakapan", upcoming: true, icon: MessageCircle },
+              { title: "Mini Games", href: "/dashboard/games", icon: Gamepad2 },
+            ].map(({ title, href, icon: Icon, upcoming }) => {
+              const content = <>{upcoming && <span className="absolute right-2 top-2 rounded-full border border-border/70 bg-background/80 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Segera hadir</span>}<span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-muted/70 text-primary"><Icon className="h-6 w-6" aria-hidden="true" /></span><span className="line-clamp-2 text-sm font-medium leading-tight text-foreground">{title}</span></>
+              const className = `relative flex min-h-[132px] flex-col items-center justify-center gap-2.5 rounded-2xl border border-border/60 bg-card/50 px-2 py-4 text-center transition-colors ${upcoming ? "cursor-not-allowed opacity-65" : "hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}`
+              return href ? <Link key={title} href={href} data-bottom-accent="off" className={className}>{content}</Link> : <div key={title} aria-disabled="true" className={className}>{content}</div>
+            })}
+          </div>
         </section>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
 
-          <section className="order-1 flex flex-col gap-3 lg:order-none lg:min-w-0">
+          <section className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
             {/* Streak Widget */}
-            <Card className="w-full border-border/30 bg-card/40 backdrop-blur-md shadow-sm overflow-hidden relative group">
-              <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none group-hover:opacity-10 transition-opacity duration-500">
+            <Card className="order-1 w-full border-border/30 bg-card/40 backdrop-blur-md shadow-sm overflow-hidden relative group lg:order-none">
+              <div className="absolute top-0 right-0 p-6 opacity-15 pointer-events-none group-hover:opacity-20 transition-opacity duration-500">
                 <Flame className="w-24 h-24 text-primary" />
               </div>
 
@@ -1030,18 +883,15 @@ export default function DashboardPage() {
                 <div>
                   <div className="mb-3 flex w-full items-center justify-between">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-bold text-primary sm:text-3xl">{stats.streak}</span>
+                      <span className="text-2xl font-bold text-white sm:text-3xl">{stats.streak}</span>
                       <span className="text-xs text-muted-foreground">hari beruntun</span>
                     </div>
                     <Flame className="h-5 w-5 text-primary drop-shadow-md" />
                   </div>
                 </div>
 
-                <div className="relative w-full px-1">
-                  {/* Connecting line behind the circular day markers */}
-                  <div className="absolute left-5 right-5 top-4 h-px bg-border/40" />
-
-                  <div className="relative z-10 grid w-full grid-cols-7 gap-1">
+                <div className="flex w-full justify-center px-1">
+                  <div className="relative z-10 grid grid-cols-7 gap-4">
                     {stats.weekDots.map((dot, i) => (
                       <div
                         key={i}
@@ -1061,21 +911,28 @@ export default function DashboardPage() {
                               className="h-3.5 w-3.5 fill-current animate-flame-pop"
                               style={{ animationDelay: `${i * 75}ms` }}
                             />
-                          ) : dot.isToday ? (
-                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                          ) : (
-                            <span className="h-1 w-1 rounded-full bg-current/60" />
-                          )}
+                          ) : null}
                         </div>
                         <div className="text-[9px] font-medium uppercase tracking-wider text-muted-foreground">{dot.day}</div>
                       </div>
                     ))}
                   </div>
                 </div>
+
+                <div className="mt-3 grid w-full grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
+                    <div className="text-lg font-bold leading-tight text-white">{stats.bestStreak}</div>
+                    <div className="mt-1 text-[10px] text-muted-foreground">Streak terbaik</div>
+                  </div>
+                  <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
+                    <div className="text-lg font-bold leading-tight text-white">{stats.consistency}%</div>
+                    <div className="mt-1 text-[10px] text-muted-foreground">Konsistensi</div>
+                  </div>
+                </div>
               </CardContent>
             </Card>
             {/* Review Kosakata (SRS) — placed under streak in the same column */}
-          <Card className="border-border/30 bg-card/40 backdrop-blur-md shadow-sm gap-0">
+          <Card className="order-3 border-border/30 bg-card/40 backdrop-blur-md shadow-sm gap-0 lg:order-none">
             {(() => {
               const activeLevel = activeSrsLevel
 
@@ -1228,15 +1085,14 @@ export default function DashboardPage() {
                           {/* CTA */}
                           {countToReview > 0 ? (
                             <Button
-                              className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-full h-11 text-sm whitespace-nowrap transition-all cursor-pointer"
+                              className="w-full rounded-full"
                               onClick={() => router.push(`/dashboard/review?hsk=${activeSrsLevel}`)}
                             >
                               Review Kosakata · {countToReview} kata
                             </Button>
                           ) : reviewed === 0 && lupa === 0 ? (
                             <Button
-                              variant="outline"
-                              className="w-full rounded-full h-11 text-sm whitespace-nowrap"
+                              className="w-full rounded-full"
                               onClick={() => router.push('/dashboard/flashcard')}
                             >
                               Mulai belajar kosakata
@@ -1258,7 +1114,7 @@ export default function DashboardPage() {
           </section>
 
         {/* Aktivitas terbaru */}
-        <div className="order-4 grid gap-6 lg:order-none lg:min-w-0 lg:grid-cols-1">
+        <div className="order-5 grid gap-6 lg:order-none lg:min-w-0 lg:grid-cols-1">
           {/* Aktivitas Terbaru */}
           <Card className="border-border/30 bg-card/40 backdrop-blur-md shadow-sm gap-0">
             <CardHeader className="pb-3">

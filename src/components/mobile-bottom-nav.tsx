@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BarChart3, BookMarked, BookOpen, Languages, LayoutDashboard, UserRound } from "lucide-react"
+import { BarChart3, BookOpen, Languages, LayoutDashboard, UserRound } from "lucide-react"
 import { useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
@@ -10,7 +10,6 @@ const navigationItems = [
   { label: "Beranda", shortLabel: "Beranda", href: "/dashboard", icon: LayoutDashboard },
   { label: "Modul", shortLabel: "Modul", href: "/dashboard/modul", icon: BookOpen },
   { label: "Daftar Kata", shortLabel: "Daftar Kata", href: "/dashboard/flashcard", icon: Languages },
-  { label: "Membaca", shortLabel: "Membaca", href: "/dashboard/cerita", icon: BookMarked },
   { label: "Statistik", shortLabel: "Statistik", href: "/dashboard/statistik", icon: BarChart3 },
   { label: "Profil", shortLabel: "Profil", href: "/dashboard/profile", icon: UserRound },
 ]
@@ -42,7 +41,7 @@ export function MobileBottomNav() {
     <nav
       aria-label="Navigasi utama"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-background/95 px-1 pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-md",
+        "fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background/95 px-1 pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-md",
         "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
         "[.mobile-search-active_&]:hidden",
       )}

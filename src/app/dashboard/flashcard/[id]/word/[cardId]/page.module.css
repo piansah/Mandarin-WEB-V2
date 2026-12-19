@@ -132,6 +132,36 @@
   cursor: pointer;
 }
 
+.heroHanziRow {
+  position: relative;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+.heroSpeakerButton {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  background: var(--c-card);
+  color: var(--c-sub);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.heroSpeakerButton:hover {
+  border-color: #42d6a4;
+  background: rgba(66, 214, 164, .1);
+  color: #42d6a4;
+}
+
 .hanzi {
   color: var(--c-hanzi);
   font-family: var(--font-hanzi);
