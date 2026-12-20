@@ -17,6 +17,31 @@ const SPEED_OPTIONS = [
   { rate: 0.5, label: "Lambat" },
 ]
 
+function dialogueLineStartTimes(segment: VideoSegment) {
+  const lines = videoDialogueLines(segment)
+  if (!lines.length) return []
+
+  const duration = segment.end_seconds - segment.start_seconds
+  const weights = lines.map(line => Math.max(1, Array.from(line.hanzi.replace(/\s/g, "")).length))
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0)
+  let elapsedWeight = 0
+  return weights.map(weight => {
+    const start = segment.start_seconds + duration * elapsedWeight / totalWeight
+    elapsedWeight += weight
+    return start
+  })
+}
+
+function activeDialogueLineIndex(segment: VideoSegment | undefined, time: number) {
+  if (!segment) return -1
+  const lineStarts = dialogueLineStartTimes(segment)
+  if (!lineStarts.length) return -1
+  for (let index = 0; index < lineStarts.length; index += 1) {
+    if (index === lineStarts.length - 1 || time < lineStarts[index + 1]) return index
+  }
+  return lineStarts.length - 1
+}
+
 type Player = {
   getCurrentTime(): number; seekTo(seconds: number, allowSeekAhead: boolean): void; playVideo(): void; destroy(): void
   getAvailablePlaybackRates(): number[]; getPlaybackRate(): number; setPlaybackRate(rate: number): void
@@ -108,6 +133,7 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
 
   const transcriptTime = time - TRANSCRIPT_OFFSET_SECONDS
   const active = segments.findIndex(segment => transcriptTime >= segment.start_seconds && transcriptTime < segment.end_seconds)
+  const activeDialogue = activeDialogueLineIndex(active >= 0 ? segments[active] : undefined, transcriptTime)
 
   React.useEffect(() => {
     if (!autoScroll) {
@@ -120,7 +146,8 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
       const remaining = 5000 - (Date.now() - lastManualScroll.current)
       if (remaining > 0) { timer = window.setTimeout(followActive, remaining); return }
       const list = transcript.current
-      const row = list?.querySelector<HTMLElement>(`[data-segment-index="${active}"]`)
+      const segmentRow = list?.querySelector<HTMLElement>(`[data-segment-index="${active}"]`)
+      const row = segmentRow?.querySelector<HTMLElement>(`[data-dialogue-index="${activeDialogue}"]`) ?? segmentRow
       if (!list || !row) return
       // Allow even the final segment to reach the top of the panel.
       if (transcriptEnd.current) {
@@ -154,7 +181,7 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
       if (scrollFrame.current !== null) window.cancelAnimationFrame(scrollFrame.current)
       scrollFrame.current = null
     }
-  }, [active, autoScroll, playbackRate])
+  }, [active, activeDialogue, autoScroll, playbackRate])
 
   function markManualScroll() {
     lastManualScroll.current = Date.now()
@@ -184,9 +211,10 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
     <Script src="https://www.youtube.com/iframe_api" strategy="afterInteractive" onReady={() => { if ((window as YoutubeWindow).YT?.Player) setApiReady(true) }} onError={() => setFailed(true)} />
     <Link href="/dashboard/video" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> Semua video</Link>
     <header className="space-y-1">
-      <h1 className="text-2xl font-bold sm:text-3xl">{lesson.title}</h1>
-      {lesson.title_zh && <p className="font-hanzi text-lg text-muted-foreground">{lesson.title_zh}</p>}
-      {lesson.description && <p className="text-sm text-muted-foreground">{lesson.description}</p>}
+      <h1 className="text-xl font-bold sm:text-2xl">{lesson.title}</h1>
+      {lesson.title_zh && <p className="font-hanzi text-base text-muted-foreground">{lesson.title_zh}</p>}
+      {lesson.description && <p className="text-xs text-muted-foreground sm:text-sm">{lesson.description}</p>}
+      <a href={lesson.youtube_url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 break-words text-xs text-primary hover:underline sm:text-sm"><ExternalLink className="size-3.5 shrink-0" /> {lesson.source_name ? `Sumber: ${lesson.source_name}` : "Buka sumber YouTube"}</a>
     </header>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="space-y-3">
@@ -195,7 +223,6 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
           {!ready && !failed && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm">Memuat pemutar…</span>}
           {failed && <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm">Video tidak dapat diputar di sini. Buka di YouTube melalui tautan di bawah.</div>}
         </div>
-        <a href={lesson.youtube_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"><ExternalLink className="size-4" /> {lesson.source_name ? `Sumber: ${lesson.source_name}` : "Buka sumber YouTube"}</a>
       </section>
       <section className="space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -210,17 +237,25 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
           </DialogContent>
         </Dialog>
         <div ref={transcript} onWheel={markManualScroll} onTouchMove={markManualScroll} className="max-h-[65vh] space-y-2 overflow-y-auto pr-1">
-          {segments.map((segment, index) => <button type="button" key={segment.id} data-segment-index={index} onClick={() => seek(segment.start_seconds)} aria-current={active === index ? "true" : undefined}
-            style={{ transitionDuration: playbackRate < 1 ? "600ms" : "200ms" }}
-            className={`block w-full rounded-xl border p-3 text-left transition-colors ${active === index ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/50"}`}>
-            <span className="text-xs text-muted-foreground">#{segment.segment_index + 1} · {formatVideoTime(segment.start_seconds)}</span>
-            {videoDialogueLines(segment).map((line, lineIndex, lines) => <span key={lineIndex} className={lineIndex > 0 ? `mt-3 block border-t pt-3 ${active === index ? "border-primary/60" : "border-foreground/20"}` : "block"}>
-              {lines.length === 1 && showPinyin && <span className="block text-sm"><TonePinyin text={line.pinyin} /></span>}
-              {line.hanzi && <span className="block font-hanzi text-xl">{line.hanzi}</span>}
-              {lines.length > 1 && showPinyin && line.pinyin && <span className="block text-sm"><TonePinyin text={line.pinyin} /></span>}
-              {showTranslation && line.translation_id && <span className="mt-1 block text-sm text-muted-foreground">{line.translation_id}</span>}
-            </span>)}
-          </button>)}
+          {segments.map((segment, index) => {
+            const lines = videoDialogueLines(segment)
+            const lineStarts = dialogueLineStartTimes(segment)
+            return <div key={segment.id} data-segment-index={index} className="space-y-2">
+              {lines.map((line, lineIndex) => {
+                const isCurrentLine = active === index && activeDialogue === lineIndex
+                return <button type="button" key={lineIndex} data-dialogue-index={lineIndex}
+                  onClick={() => seek(lineStarts[lineIndex] ?? segment.start_seconds)}
+                  aria-current={isCurrentLine ? "true" : undefined}
+                  style={{ transitionDuration: playbackRate < 1 ? "600ms" : "200ms" }}
+                  className={`block w-full rounded-xl border p-3 text-left transition-colors ${isCurrentLine ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/50"}`}>
+                  <span className="text-xs text-muted-foreground">#{segment.segment_index + 1}.{lineIndex + 1} · {formatVideoTime(lineStarts[lineIndex] ?? segment.start_seconds)}</span>
+                  {showPinyin && line.pinyin && <span className="block text-xs sm:text-sm"><TonePinyin text={line.pinyin} /></span>}
+                  {line.hanzi && <span className="block font-hanzi text-lg sm:text-xl">{line.hanzi}</span>}
+                  {showTranslation && line.translation_id && <span className="mt-1 block text-xs text-muted-foreground sm:text-sm">{line.translation_id}</span>}
+                </button>
+              })}
+            </div>
+          })}
           <div ref={transcriptEnd} aria-hidden="true" className="pointer-events-none" />
         </div>
       </section>

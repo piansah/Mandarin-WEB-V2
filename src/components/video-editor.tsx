@@ -5,14 +5,14 @@ import Link from "next/link"
 import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { updateVideo } from "@/app/dashboard/admin/video/actions"
-import { parseVideoImport, youtubeId, type VideoImport, type VideoLesson, type VideoSegment } from "@/lib/video-lessons"
+import { inferVideoSeries, parseVideoImport, youtubeId, type VideoImport, type VideoLesson, type VideoSegment } from "@/lib/video-lessons"
 
 const PAGE_SIZE = 20
 const fieldClass = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
 type Segment = VideoImport["segments"][number] & { key: number }
 
 export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segments: VideoSegment[] }) {
-  const [metadata, setMetadata] = React.useState({ title: lesson.title, title_zh: lesson.title_zh ?? "", youtube_url: lesson.youtube_url, source_name: lesson.source_name ?? "", description: lesson.description ?? "", duration_seconds: lesson.duration_seconds?.toString() ?? "" })
+  const [metadata, setMetadata] = React.useState({ title: lesson.title, title_zh: lesson.title_zh ?? "", series_name: lesson.series_name?.trim() || inferVideoSeries(lesson.title), youtube_url: lesson.youtube_url, source_name: lesson.source_name ?? "", description: lesson.description ?? "", duration_seconds: lesson.duration_seconds?.toString() ?? "" })
   const [rows, setRows] = React.useState<Segment[]>(segments.map((s, key) => ({ key, segment_index: key, start_seconds: s.start_seconds, end_seconds: s.end_seconds, hanzi: s.hanzi, pinyin: s.pinyin, translation_id: s.translation_id })))
   const nextKey = React.useRef(segments.length)
   const [page, setPage] = React.useState(0)
@@ -50,7 +50,7 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
     <header><h1 className="text-2xl font-bold">Edit Video</h1><p className="text-sm text-muted-foreground">{lesson.is_published ? "Perubahan akan langsung terlihat setelah disimpan." : "Edit metadata dan transkrip materi ini."}</p></header>
     <fieldset disabled={busy} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
       <legend className="px-2 font-semibold">Informasi video</legend>
-      {([ ["title", "Judul"], ["title_zh", "Judul Mandarin"], ["youtube_url", "URL YouTube"], ["source_name", "Nama kreator"], ["description", "Deskripsi"] ] as const).map(([key, label]) => <label key={key} className="block space-y-1 text-sm font-medium"><span>{label}</span><input className={fieldClass} value={metadata[key]} onChange={e => { setMetadata(m => ({ ...m, [key]: e.target.value })); setMessage("") }} /></label>)}
+      {([ ["title", "Judul"], ["title_zh", "Judul Mandarin"], ["series_name", "Nama seri"], ["youtube_url", "URL YouTube"], ["source_name", "Nama kreator"], ["description", "Deskripsi"] ] as const).map(([key, label]) => <label key={key} className="block space-y-1 text-sm font-medium"><span>{label}</span><input className={fieldClass} value={metadata[key]} onChange={e => { setMetadata(m => ({ ...m, [key]: e.target.value })); setMessage("") }} /></label>)}
       <div className="grid gap-3">
         <label className="space-y-1 text-sm font-medium"><span>Durasi (detik)</span><input className={fieldClass} type="number" min="0.001" step="any" value={metadata.duration_seconds} onChange={e => setMetadata(m => ({ ...m, duration_seconds: e.target.value }))} /></label>
       </div>

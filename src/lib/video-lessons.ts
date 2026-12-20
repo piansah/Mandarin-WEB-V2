@@ -2,6 +2,7 @@ export type VideoLesson = {
   id: string
   title: string
   title_zh: string | null
+  series_name: string | null
   youtube_url: string
   youtube_video_id: string
   source_name: string | null
@@ -79,7 +80,7 @@ export function validateVideoImport(value: unknown): VideoImport {
     previous = start
     return { segment_index: index, start_seconds: start, end_seconds: end, hanzi: required(s.hanzi, `hanzi baris ${index + 1}`), pinyin: required(s.pinyin, `pinyin baris ${index + 1}`), translation_id: required(s.translation_id, `translation_id baris ${index + 1}`) }
   })
-  return { title, title_zh: optional(data.title_zh, "title_zh"), youtube_url, youtube_video_id: id, source_name: optional(data.source_name, "source_name"), description: optional(data.description, "description"), duration_seconds: duration, segments }
+  return { title, title_zh: optional(data.title_zh, "title_zh"), series_name: optional(data.series_name, "series_name") || inferVideoSeries(title), youtube_url, youtube_video_id: id, source_name: optional(data.source_name, "source_name"), description: optional(data.description, "description"), duration_seconds: duration, segments }
 }
 
 export function parseVideoImport(text: string): VideoImport {
@@ -93,6 +94,16 @@ export function parseVideoImport(text: string): VideoImport {
 export function formatVideoTime(seconds: number) {
   const total = Math.max(0, Math.floor(seconds))
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`
+}
+
+/** Infer a display series for older videos that do not have series_name yet. */
+export function inferVideoSeries(title: string) {
+  const normalized = title.normalize("NFKC").trim().replace(/\s+/g, " ")
+  const candidate = (normalized.split(/\s*[–—|:：]\s*|\s+-\s+/u)[0] ?? normalized).trim()
+  const comparable = candidate.toLocaleLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+  if (/^upin\s+(?:and\s+)?ipin(?:\b|$)/u.test(comparable)) return "Upin & Ipin"
+  if (comparable.replace(/\s+/g, "").startsWith("boboiboy")) return "BoBoiBoy"
+  return candidate || normalized
 }
 
 /** Pair dialogue lines by position, retaining empty lines in each field. */
