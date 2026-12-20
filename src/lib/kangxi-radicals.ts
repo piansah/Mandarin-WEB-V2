@@ -39,6 +39,12 @@ export function normalizeRadical(value: string) {
   return aliases[normalized] ?? normalized
 }
 
+export function getRadicalDetailKey(value?: string | null) {
+  if (!value) return null
+  const key = normalizeRadical(value)
+  return canonical.some(character => normalizeRadical(character) === key) ? key : null
+}
+
 export function getRadicalPinyin(key: string) {
   for (const [character, reading] of radicalReadings) {
     if (normalizeRadical(character) === key) return reading
