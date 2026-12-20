@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import Script from "next/script"
-import { ArrowLeft, Ellipsis, ExternalLink, Eye, Gauge, ListRestart, Languages } from "lucide-react"
+import { ArrowLeft, Ellipsis, ExternalLink, Eye, Gauge, ListRestart, Languages, Pause } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -43,7 +43,7 @@ function activeDialogueLineIndex(segment: VideoSegment | undefined, time: number
 }
 
 type Player = {
-  getCurrentTime(): number; seekTo(seconds: number, allowSeekAhead: boolean): void; playVideo(): void; destroy(): void
+  getCurrentTime(): number; seekTo(seconds: number, allowSeekAhead: boolean): void; playVideo(): void; pauseVideo(): void; destroy(): void
   getAvailablePlaybackRates(): number[]; getPlaybackRate(): number; setPlaybackRate(rate: number): void
 }
 type YoutubeWindow = Window & {
@@ -228,7 +228,10 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Transkrip</h2>
           <div className="hidden flex-wrap gap-2 md:flex">{renderControls()}</div>
-          <Button size="icon-sm" variant="outline" className="md:hidden" aria-label="Pengaturan transkrip" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}><Ellipsis /></Button>
+          <div className="flex items-center gap-2 md:hidden">
+            <Button size="icon-sm" variant="outline" aria-label="Jeda video" title="Jeda video" disabled={!ready || failed} onClick={() => player.current?.pauseVideo()}><Pause /></Button>
+            <Button size="icon-sm" variant="outline" aria-label="Pengaturan transkrip" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}><Ellipsis /></Button>
+          </div>
         </div>
         <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
           <DialogContent className="top-auto bottom-0 left-0 w-full max-w-none translate-x-0 translate-y-0 rounded-t-2xl rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-w-none">
