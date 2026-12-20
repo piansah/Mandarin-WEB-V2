@@ -195,7 +195,7 @@ export default function WordDetailPage() {
           // Notes may contain a whole compound (e.g. 美国) with only the
           // first syllable recorded beside it. Fill missing character readings
           // from the character dictionary so the compound can still be rebuilt
-          // as one pinyin unit (měiguó), even when no matching vocab card exists.
+          // as one pinyin unit (měiguó), even when no matching vocab card exists
           const noteCharacters = [...new Set(cardRes.data.catatan?.match(/[\u3400-\u9fff]/gu) ?? [])]
           const missingCharacters = noteCharacters.filter(character => !lookup.has(character))
           if (missingCharacters.length) {
