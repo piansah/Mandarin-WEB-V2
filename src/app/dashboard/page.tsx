@@ -31,6 +31,7 @@ import {
   ChevronDown,
   ArrowRight,
   Network,
+  Type,
   Map as MapIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -856,12 +857,13 @@ export default function DashboardPage() {
           </section>
         <section aria-labelledby="learning-tools-title" className="order-4 mt-6 lg:order-none">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2></div>
-          <div className="grid grid-cols-3 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {[
               { title: "Cari Kosakata", href: "/dashboard/flashcard?tab=search", icon: Search },
               { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
               { title: "Peta Hanzi", href: "/dashboard/peta-hanzi", icon: Network },
               { title: "Radikal Kangxi", href: "/dashboard/radikal", icon: Shapes },
+              { title: "Teks → Pinyin", href: "/dashboard/teks-pinyin", icon: Type },
               { title: "Dialog Percakapan", upcoming: true, icon: MessageCircle },
               { title: "Mini Games", href: "/dashboard/games", icon: Gamepad2 },
             ].map(({ title, href, icon: Icon, upcoming }) => {

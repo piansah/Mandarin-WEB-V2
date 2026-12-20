@@ -899,7 +899,7 @@ async function playParagraph(
       if (tapSpeakId !== pendingTapSpeakId) return
       if (attempt === 1) {
         console.warn("Edge TTS failed after retry:", error)
-        if (selectedSpeed) showSpeedBadge("Kalimat baru · tap lagi", true)
+        if (selectedSpeed) showSpeedBadge("Audio gagal diputar · coba lagi", true)
         return
       }
       await new Promise(resolve => setTimeout(resolve, 250))
@@ -917,7 +917,7 @@ export function speakParagraph(
 ): Promise<void> {
   const normalized = text.trim()
   if (rate === undefined && pendingParagraph?.text === normalized) {
-    showSpeedBadge("🔊 Normal · menyiapkan", true)
+    // Reuse the in-flight request. Its storage lookup may still be pending.
     return pendingParagraph.promise
   }
   const promise = playParagraph(text, rate, onBoundary, onRate, voiceId)

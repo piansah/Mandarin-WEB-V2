@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   Users, Database, Settings, BarChart3, Shield,
-  TrendingUp, Activity, CheckCircle2, AlertCircle, Bug
+  TrendingUp, Activity, CheckCircle2, AlertCircle, Bug, Film
 } from "lucide-react"
 import { isAdmin, getAdminStats } from "@/lib/auth-roles"
 
@@ -74,6 +74,13 @@ export default function AdminDashboardPage() {
       icon: Database,
       href: "/dashboard/admin/database",
       color: "bg-emerald-500",
+    },
+    {
+      title: "Kelola Video",
+      description: "Impor dan terbitkan materi belajar lewat video",
+      icon: Film,
+      href: "/dashboard/admin/video",
+      color: "bg-sky-500",
     },
     {
       title: "Settings",
