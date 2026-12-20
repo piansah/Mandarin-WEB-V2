@@ -824,7 +824,7 @@ export default function DashboardPage() {
               <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
                 <CardContent className="flex h-full flex-col p-3 sm:p-5">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><FolderOpen className="h-5 w-5" /></div>
-                  <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
+                  <h2 className="line-clamp-2 min-w-0 break-words text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
                   <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar" : "Materi belajar Mandarin"}</p>
                   <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push("/dashboard/modul")}>Buka Modul</Button>
                 </CardContent>
@@ -832,7 +832,7 @@ export default function DashboardPage() {
             <Card className="group relative min-h-48 cursor-pointer border-primary/30 bg-card" onClick={handleNextWatermark} title="Tap untuk mengganti Hanzi">
               <CardContent className="relative flex h-full flex-col p-3 sm:p-5">
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500"><Languages className="h-5 w-5" /></div>
-                <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
+                <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
                 <p className="mt-1 mb-3 text-[11px] leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : `Bagian ${activeDeckHero?.currentStep || 1} dari 2`}</p>
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-8 select-none text-4xl font-black leading-none text-primary/30 sm:right-5 sm:text-6xl">{activeDeckHero?.watermarkList[watermarkIndex % (activeDeckHero?.watermarkList.length || 1)] || "你好"}</span>
                 <Button className="relative z-10 mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={(event) => { event.stopPropagation(); router.push(activeDeckHero?.actionUrl || "/dashboard/flashcard") }}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
@@ -841,7 +841,7 @@ export default function DashboardPage() {
               <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
                 <CardContent className="flex h-full flex-col p-3 sm:p-5">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><BookText className="h-5 w-5" /></div>
-                  <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextEstafet?.title ?? "Estafet"}</h2>
+                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextEstafet?.title ?? "Estafet"}</h2>
                   <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Baca kalimat berurutan untuk melatih pemahaman</p>
                   <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Estafet</Button>
                 </CardContent>
@@ -849,7 +849,7 @@ export default function DashboardPage() {
               <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
                 <CardContent className="flex h-full flex-col p-3 sm:p-5">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500"><BookMarked className="h-5 w-5" /></div>
-                  <h2 className="line-clamp-2 min-h-10 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">Mode Membaca</h2>
+                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">Mode Membaca</h2>
                   <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Baca cerita Mandarin dengan pinyin dan arti</p>
                   <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push("/dashboard/cerita")}>Buka Membaca</Button>
                 </CardContent>
