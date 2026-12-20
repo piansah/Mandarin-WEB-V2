@@ -1,0 +1,57 @@
+"use client"
+
+import Link from "next/link"
+import { useMemo, useState } from "react"
+import { Film, Play, Search, X } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { formatVideoTime, type VideoLesson } from "@/lib/video-lessons"
+
+export function VideoLessonList({ lessons, loadError }: { lessons: VideoLesson[]; loadError: boolean }) {
+  const [query, setQuery] = useState("")
+  const groups = useMemo(() => {
+    const search = query.trim().toLowerCase()
+    const grouped = new Map<string, { name: string; videos: VideoLesson[] }>()
+    for (const lesson of lessons) {
+      const name = lesson.source_name?.trim() || "Tanpa sumber"
+      if (search && ![lesson.title, lesson.title_zh, lesson.description, name].some(value => value?.toLowerCase().includes(search))) continue
+      const key = name.toLowerCase()
+      const group = grouped.get(key)
+      if (group) group.videos.push(lesson)
+      else grouped.set(key, { name, videos: [lesson] })
+    }
+    return [...grouped.values()]
+  }, [lessons, query])
+
+  return <main className="space-y-6 px-[10%] py-4 sm:py-6">
+    <header className="space-y-1">
+      <h1 className="flex items-center gap-2 text-2xl font-bold"><Film className="size-6 text-primary" /> Belajar Lewat Video</h1>
+      <p className="text-sm text-muted-foreground">Tonton video Mandarin sambil mengikuti transkrip, pinyin, dan terjemahan.</p>
+    </header>
+    {!loadError && lessons.length > 0 && <div className="relative max-w-md">
+      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input type="search" aria-label="Cari video atau sumber" placeholder="Cari judul atau sumber video…" value={query} onChange={event => setQuery(event.target.value)} className="h-10 pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none" />
+      {query && <button type="button" data-bottom-accent="off" aria-label="Hapus pencarian" onClick={() => setQuery("")} className="absolute top-1/2 right-2 -translate-y-1/2 border-0 bg-transparent p-1 text-muted-foreground shadow-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"><X className="size-4" /></button>}
+    </div>}
+    {loadError ? <p className="text-sm text-destructive">Materi belum dapat dimuat. Pastikan tabel video sudah tersedia.</p> : !lessons.length ? <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Belum ada video yang diterbitkan.</p> : !groups.length ? <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Tidak ada video yang cocok dengan pencarian.</p> :
+      groups.map(group => <section key={group.name.toLowerCase()} className="space-y-3">
+        <div className="flex flex-wrap items-baseline gap-2"><h2 className="text-lg font-semibold">{group.name}</h2><span className="text-xs text-muted-foreground">{group.videos.length} video</span></div>
+        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {group.videos.map(lesson => <article key={lesson.id} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
+          {/* YouTube thumbnails link to the original lesson player. */}
+          <Link href={`/dashboard/video/${lesson.id}`} className="relative block aspect-video overflow-hidden bg-muted" aria-label={`Buka ${lesson.title}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`https://i.ytimg.com/vi/${lesson.youtube_video_id}/hqdefault.jpg`} alt="" className="h-full w-full object-cover" loading="lazy" />
+            <span className="absolute inset-0 flex items-center justify-center"><span className="rounded-full bg-black/65 p-3 text-white"><Play className="size-5 fill-current" /></span></span>
+          </Link>
+          <div className="flex flex-1 flex-col items-start gap-1 p-3">
+            <h2 className="h-10 line-clamp-2 text-sm font-bold leading-5">{lesson.title}</h2>
+            <p className="h-4 w-full truncate font-hanzi text-xs leading-4 text-muted-foreground">{lesson.title_zh}</p>
+            {lesson.duration_seconds != null && <p className="text-xs leading-4 text-muted-foreground">{formatVideoTime(lesson.duration_seconds)}</p>}
+            <Link href={`/dashboard/video/${lesson.id}`} className={buttonVariants({ className: "w-full" })}>Buka video</Link>
+          </div>
+        </article>)}
+        </div>
+      </section>)}
+  </main>
+}

@@ -13,6 +13,7 @@ import {
   BarChart3,
   FolderOpen,
   BookText,
+  Video,
   Shield,
 } from "lucide-react"
 import {
@@ -75,6 +76,12 @@ const learningItems = [
     subtitle: "Latihan membaca dan kuis kalimat",
     url: "/dashboard/estafet",
     icon: BookText,
+  },
+  {
+    title: "Belajar Lewat Video",
+    subtitle: "Tonton video dan ikuti transkrip",
+    url: "/dashboard/video",
+    icon: Video,
   },
   {
     title: "Statistik",

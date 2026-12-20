@@ -3,6 +3,7 @@ import { WordList } from "@/components/radical-word-list"
 import { notFound } from "next/navigation"
 import { BookOpen, Layers } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
+import { withRadicalCache } from "@/lib/radical-cache"
 import { getRadicalGroups, getRadicalPinyin, normalizeRadical } from "@/lib/kangxi-radicals"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { RadicalTools, WordSpeaker, RadicalStrokePill } from "@/components/radical-tools"
@@ -27,12 +28,13 @@ export default async function RadicalDetail({ params }: { params: Promise<{ key:
     pictographic: { label: "Piktografis", description: "Bentuk karakter berasal dari gambar benda atau bentuk yang diwakilinya." },
   }
   const activeType = detail?.etymology_type ? etymologyTypes[detail.etymology_type] : undefined
+  const { hanzi, words, errorMessage } = await withRadicalCache("detail:" + key, async client => {
   const chars = new Set<string>()
   const hanzi: { character: string; definition: string | null; pinyin: string; level: number }[] = []
   const words: { id: string; hanzi: string; arti: string; pinyin: string; level: number }[] = []
   let errorMessage = ""
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await supabase.from("characters").select("character, radical, definition, pinyin").order("character").range(offset, offset + 999)
+    const { data, error } = await client.from("characters").select("character, radical, definition, pinyin").order("character").range(offset, offset + 999)
     if (error) { errorMessage = error.message; break }
     for (const row of data ?? []) if (normalizeRadical(row.radical) === key) {
       chars.add(row.character)
@@ -43,7 +45,7 @@ export default async function RadicalDetail({ params }: { params: Promise<{ key:
   const levels = new Map<string, number>()
   if (!errorMessage) {
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await supabase.from("flashcard_cards").select("id, hanzi, arti, pinyin, flashcard_sets(hsk_level)").order("id").range(offset, offset + 999)
+      const { data, error } = await client.from("flashcard_cards").select("id, hanzi, arti, pinyin, flashcard_sets(hsk_level)").order("id").range(offset, offset + 999)
       if (error) { errorMessage = error.message; break }
       for (const row of data ?? []) {
         const set = row.flashcard_sets
@@ -57,6 +59,9 @@ export default async function RadicalDetail({ params }: { params: Promise<{ key:
   for (const item of hanzi) item.level = levels.get(item.character) ?? 10
   hanzi.sort((a, b) => a.level - b.level || a.character.localeCompare(b.character, "zh"))
   words.sort((a, b) => a.level - b.level || a.hanzi.localeCompare(b.hanzi, "zh"))
+    if (errorMessage) throw new Error(errorMessage)
+    return { hanzi, words, errorMessage }
+  }).catch(() => ({ hanzi: [], words: [], errorMessage: "Data tidak tersedia" }))
   const variants: Record<string, string> = { 人: "亻", 水: "氵, 氺", 手: "扌", 心: "忄, ⺗", 火: "灬", 示: "礻", 衣: "衤", 犬: "犭", 金: "钅", 言: "讠", 食: "饣", 刀: "刂", 牛: "牜", 艸: "艹", 糸: "纟", 阜: "阝" }
   const pinyin = getRadicalPinyin(key)
   const levelsList = [...new Set(hanzi.map(h => h.level))].sort((a,b) => a-b)

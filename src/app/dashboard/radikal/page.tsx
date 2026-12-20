@@ -1,9 +1,10 @@
-import { createClient } from "@/lib/supabase/server"
+import { withRadicalCache } from "@/lib/radical-cache"
+import type { SupabaseClient } from "@supabase/supabase-js"
+import type { Database } from "@/lib/database.types"
 import { getRadicalGroups, getRadicalPinyin, normalizeRadical } from "@/lib/kangxi-radicals"
 import { RadicalExplorer } from "@/components/radical-explorer"
 
-export default async function RadicalPage() {
-  const supabase = await createClient()
+async function loadRadicalSummary(supabase: SupabaseClient<Database>) {
   const groups = getRadicalGroups()
   const characterKeys = new Map<string, string>()
   const hanziCounts = new Map<string, number>()
@@ -43,6 +44,7 @@ export default async function RadicalPage() {
       if ((data?.length ?? 0) < 1000) break
     }
   }
+  if (errorMessage) throw new Error(errorMessage)
   const enriched = groups.map(group => ({
     ...group,
     radicals: group.radicals.map(radical => ({
@@ -53,6 +55,21 @@ export default async function RadicalPage() {
       wordCount: wordCounts.get(radical.key) ?? 0,
     })),
   }))
-  return <RadicalExplorer groups={enriched} error={errorMessage} totalWords={totalWords} />
+  return { groups: enriched, totalWords }
+}
+
+export default async function RadicalPage() {
+  try {
+    const { groups, totalWords } = await withRadicalCache("summary", loadRadicalSummary)
+    return <RadicalExplorer groups={groups} error={null} totalWords={totalWords} />
+  } catch {
+    const groups = getRadicalGroups().map(group => ({
+      ...group,
+      radicals: group.radicals.map(radical => ({
+        ...radical, meaning: "—", pinyin: getRadicalPinyin(radical.key), hanziCount: 0, wordCount: 0,
+      })),
+    }))
+    return <RadicalExplorer groups={groups} error="Data tidak tersedia" totalWords={0} />
+  }
 }
 
