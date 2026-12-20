@@ -89,6 +89,7 @@ export default function WordDetailPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const cardId = String(params.cardId)
+  const isCompoundRoute = params.id === "search"
   const supa = useSupabase()
   const [tab, setTab] = React.useState<DetailTab>(() => getDetailTab(searchParams.get("tab")))
   const [card, setCard] = React.useState<Card | null>(null)
@@ -173,7 +174,7 @@ export default function WordDetailPage() {
       setTabLoading(false)
       let cardRes = await supa.from("flashcard_cards").select("id, set_id, hanzi, pinyin, arti, catatan, word_class").eq("id", cardId).single()
       if (cardRes.error) cardRes = await supa.from("flashcard_cards").select("id, set_id, hanzi, pinyin, arti").eq("id", cardId).single()
-      if (cardRes.data) {
+      if (!isCompoundRoute && cardRes.data) {
         let hsk_level: number | null = null
         if (cardRes.data.set_id != null) {
           const [setRes, deckCardsRes] = await Promise.all([
@@ -215,7 +216,7 @@ export default function WordDetailPage() {
         return
       }
 
-      const compoundRes = await supa.from("word_compounds").select("id, hanzi, pinyin, arti, badge, word_class").eq("id", Number(cardId)).maybeSingle()
+      const compoundRes = await supa.from("word_compounds").select("id, hanzi, pinyin, arti, badge, word_class").eq("id", cardId).maybeSingle()
       if (cancelled) return
       if (compoundRes.data) {
         setCard({
@@ -233,7 +234,7 @@ export default function WordDetailPage() {
       setLoading(false)
     }
     load(); return () => { cancelled = true }
-  }, [cardId])
+  }, [cardId, isCompoundRoute])
 
   React.useEffect(() => {
     let cancelled = false

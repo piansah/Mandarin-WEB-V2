@@ -848,7 +848,7 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
         if (tapSpeakId !== pendingTapSpeakId) return
         if (attempt === 1) {
           console.warn("Edge TTS failed after retry:", error)
-          if (!options.silent && firstTap) showSpeedBadge("Kosakata baru · tap lagi", true)
+          if (!options.silent && firstTap) showSpeedBadge("🔊 Normal · tap lagi", true)
           return
         }
         await new Promise(resolve => setTimeout(resolve, 250))
@@ -880,7 +880,7 @@ async function playParagraph(
   })
   onRate?.(effectiveRate)
   if (selectedSpeed) {
-    if (tapCount === 0) showSpeedBadge("Kalimat baru", true)
+    if (tapCount === 0) showSpeedBadge("🔊 Normal", true)
     else showSpeedBadge(selectedSpeed.label)
   }
 
@@ -917,7 +917,7 @@ export function speakParagraph(
 ): Promise<void> {
   const normalized = text.trim()
   if (rate === undefined && pendingParagraph?.text === normalized) {
-    showSpeedBadge("Kalimat baru · menyiapkan", true)
+    showSpeedBadge("🔊 Normal · menyiapkan", true)
     return pendingParagraph.promise
   }
   const promise = playParagraph(text, rate, onBoundary, onRate, voiceId)
