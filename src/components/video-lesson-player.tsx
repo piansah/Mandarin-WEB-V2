@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import Script from "next/script"
-import { ArrowLeft, Ellipsis, ExternalLink, Eye, Gauge, ListRestart, Languages, Pause } from "lucide-react"
+import { ArrowLeft, Ellipsis, ExternalLink, Eye, Gauge, ListRestart, Languages, Pause, Play } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -49,7 +49,7 @@ type Player = {
 type YoutubeWindow = Window & {
   YT?: { Player: new (element: HTMLElement, options: {
     videoId: string; width: string; height: string; playerVars: { origin: string; playsinline: number }
-    events: { onReady: () => void; onError: () => void; onPlaybackRateChange: (event: { data: number }) => void }
+    events: { onReady: () => void; onError: () => void; onPlaybackRateChange: (event: { data: number }) => void; onStateChange: (event: { data: number }) => void }
   }) => Player }
   onYouTubeIframeAPIReady?: () => void
 }
@@ -65,6 +65,7 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
   const [apiReady, setApiReady] = React.useState(false)
   const [ready, setReady] = React.useState(false)
   const [failed, setFailed] = React.useState(false)
+  const [isPlaying, setIsPlaying] = React.useState(false)
   const [time, setTime] = React.useState(0)
   const [showPinyin, setShowPinyin] = React.useState(true)
   const [showTranslation, setShowTranslation] = React.useState(true)
@@ -108,7 +109,8 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
           }
         },
         onPlaybackRateChange: event => setPlaybackRate(event.data),
-        onError: () => { pendingSeek.current = null; setFailed(true) },
+        onStateChange: event => setIsPlaying(event.data === 1),
+        onError: () => { pendingSeek.current = null; setFailed(true); setIsPlaying(false) },
       },
     })
     player.current = instance
@@ -229,7 +231,7 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
           <h2 className="font-semibold">Transkrip</h2>
           <div className="hidden flex-wrap gap-2 md:flex">{renderControls()}</div>
           <div className="flex items-center gap-2 md:hidden">
-            <Button size="icon-sm" variant="outline" aria-label="Jeda video" title="Jeda video" disabled={!ready || failed} onClick={() => player.current?.pauseVideo()}><Pause /></Button>
+            <Button size="icon-sm" variant="outline" aria-label={isPlaying ? "Jeda video" : "Putar video"} title={isPlaying ? "Jeda video" : "Putar video"} disabled={!ready || failed} onClick={() => isPlaying ? player.current?.pauseVideo() : player.current?.playVideo()}>{isPlaying ? <Pause /> : <Play />}</Button>
             <Button size="icon-sm" variant="outline" aria-label="Pengaturan transkrip" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}><Ellipsis /></Button>
           </div>
         </div>
