@@ -82,7 +82,6 @@ export default async function RadicalDetail({ params }: { params: Promise<{ key:
               <p className="font-semibold text-primary">{activeType.label}</p>
               <p className="leading-relaxed text-muted-foreground">{activeType.description}</p>
             </div>}
-            {detail.etymology_hint && <p className="leading-relaxed text-muted-foreground">{detail.etymology_hint}</p>}
             {(detail.etymology_semantic || detail.etymology_phonetic) && <div className="flex flex-wrap gap-3">
               {detail.etymology_semantic && <p className="text-muted-foreground">Semantik · <span className="font-hanzi text-foreground">{detail.etymology_semantic}</span></p>}
               {detail.etymology_phonetic && <p className="text-muted-foreground">Fonetik · <span className="font-hanzi text-foreground">{detail.etymology_phonetic}</span></p>}
