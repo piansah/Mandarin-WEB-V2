@@ -49,7 +49,7 @@ export function RadicalExplorer({ groups, error, totalWords }: { groups: Group[]
       <section ref={sectionRef} className="scroll-mt-4 space-y-4">
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input ref={searchRef} value={query} onChange={e => { setQuery(e.target.value); setSelected(null) }} placeholder="Cari berdasarkan radikal, arti, atau pinyin..." className="rounded-full pl-9" />
+          <Input ref={searchRef} value={query} onChange={e => { setQuery(e.target.value); setSelected(null) }} placeholder="Cari radikal, arti, atau pinyin..." className="rounded-full pl-9" />
         </div>
         {error && <p role="alert" className="text-sm text-destructive">Data Supabase gagal dimuat. Jumlah belum tersedia.</p>}
         <div className="grid items-start gap-5 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)]">
