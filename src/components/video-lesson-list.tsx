@@ -5,35 +5,59 @@ import { useMemo, useState } from "react"
 import { Film, Play, Search, X } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { formatVideoTime, inferVideoSeries, type VideoLesson } from "@/lib/video-lessons"
 
 export function VideoLessonList({ lessons, loadError }: { lessons: VideoLesson[]; loadError: boolean }) {
   const [query, setQuery] = useState("")
+  const [selectedSeries, setSelectedSeries] = useState("all")
+  const seriesOptions = useMemo(() => {
+    const options = new Map<string, string>()
+    lessons.forEach(lesson => {
+      const name = lesson.series_name?.trim() || inferVideoSeries(lesson.title)
+      const key = name.toLocaleLowerCase()
+      if (!options.has(key)) options.set(key, name)
+    })
+    return [...options.entries()].sort((a, b) => a[1].localeCompare(b[1], "id"))
+  }, [lessons])
+
   const groups = useMemo(() => {
     const search = query.trim().toLowerCase()
     const grouped = new Map<string, { name: string; videos: VideoLesson[] }>()
     for (const lesson of lessons) {
       const name = lesson.series_name?.trim() || inferVideoSeries(lesson.title)
-      if (search && ![lesson.title, lesson.title_zh, lesson.description, lesson.source_name, name].some(value => value?.toLowerCase().includes(search))) continue
       const key = name.toLowerCase()
+      if (selectedSeries !== "all" && key !== selectedSeries) continue
+      if (search && ![lesson.title, lesson.title_zh, lesson.description, lesson.source_name, name].some(value => value?.toLowerCase().includes(search))) continue
       const group = grouped.get(key)
       if (group) group.videos.push(lesson)
       else grouped.set(key, { name, videos: [lesson] })
     }
     return [...grouped.values()]
-  }, [lessons, query])
+  }, [lessons, query, selectedSeries])
 
   return <main className="space-y-6 px-[10%] py-4 sm:py-6">
     <header className="space-y-1">
       <h1 className="flex items-center gap-2 text-2xl font-bold"><Film className="size-6 text-primary" /> Belajar Lewat Video</h1>
       <p className="text-sm text-muted-foreground">Tonton video Mandarin sambil mengikuti transkrip, pinyin, dan terjemahan.</p>
     </header>
-    {!loadError && lessons.length > 0 && <div className="relative max-w-md">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input type="search" aria-label="Cari video, seri, atau sumber" placeholder="Cari judul, seri, atau sumber…" value={query} onChange={event => setQuery(event.target.value)} className="h-10 pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none" />
-      {query && <button type="button" data-bottom-accent="off" aria-label="Hapus pencarian" onClick={() => setQuery("")} className="absolute top-1/2 right-2 -translate-y-1/2 border-0 bg-transparent p-1 text-muted-foreground shadow-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"><X className="size-4" /></button>}
+    {!loadError && lessons.length > 0 && <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="relative w-full max-w-md">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input type="search" aria-label="Cari video, seri, atau sumber" placeholder="Cari judul, seri, atau sumber…" value={query} onChange={event => setQuery(event.target.value)} className="h-10 pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none" />
+        {query && <button type="button" data-bottom-accent="off" aria-label="Hapus pencarian" onClick={() => setQuery("")} className="absolute top-1/2 right-2 -translate-y-1/2 border-0 bg-transparent p-1 text-muted-foreground shadow-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"><X className="size-4" /></button>}
+      </div>
+      <Select value={selectedSeries} onValueChange={value => { if (value) setSelectedSeries(value) }}>
+        <SelectTrigger aria-label="Filter berdasarkan seri" className="w-full sm:w-auto sm:min-w-48">
+          <SelectValue placeholder="Semua seri" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Semua seri</SelectItem>
+          {seriesOptions.map(([key, name]) => <SelectItem key={key} value={key}>{name}</SelectItem>)}
+        </SelectContent>
+      </Select>
     </div>}
-    {loadError ? <p className="text-sm text-destructive">Materi belum dapat dimuat. Pastikan tabel video sudah tersedia.</p> : !lessons.length ? <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Belum ada video yang diterbitkan.</p> : !groups.length ? <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Tidak ada video yang cocok dengan pencarian.</p> :
+    {loadError ? <p className="text-sm text-destructive">Materi belum dapat dimuat. Pastikan tabel video sudah tersedia.</p> : !lessons.length ? <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Belum ada video yang diterbitkan.</p> : !groups.length ? <p className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Tidak ada video yang cocok dengan seri atau pencarian.</p> :
       groups.map(group => <section key={group.name.toLowerCase()} className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-2"><h2 className="text-lg font-semibold">{group.name}</h2><span className="text-xs text-muted-foreground">{group.videos.length} video</span></div>
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

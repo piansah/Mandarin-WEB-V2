@@ -536,7 +536,7 @@ export default function ModulKuisPage() {
   const completedFillBlankSentence = currentQuestion.questionType === "fill_blank"
     ? completeFillBlankSentence(currentQuestion.questionText, correctAnswerText)
     : ""
-  const questionHanziMark = currentQuestion.questionText.match(/[\u3400-\u9fff]/)?.[0] ?? "学"
+  const questionHanziMark = currentQuestion.questionText.match(/[\u3400-\u9fff]/g)?.slice(0, 3).join("") || "学"
   const speakingTargetText = currentQuestion.speakingTarget ?? correctAnswerText
   const speakingHanziCount = (speakingTargetText.match(/[\u3400-\u9fff]/g) ?? []).length
   const feedbackValues = (value: string | string[] | undefined) =>
@@ -578,7 +578,7 @@ export default function ModulKuisPage() {
       <main className="flex w-full flex-1 flex-col overflow-hidden">
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-5 sm:px-6 sm:pt-8 sm:pb-8">
           <section className="relative isolate flex flex-col justify-center gap-5 overflow-hidden rounded-3xl border border-border/70 bg-card p-5 pt-14 sm:p-8 sm:pt-16 max-w-5xl mx-auto w-full min-h-0">
-          <span aria-hidden="true" className="pointer-events-none absolute -bottom-12 -right-4 z-0 select-none font-hanzi text-[11rem] font-black leading-none text-primary/[0.045] sm:-bottom-16 sm:right-2 sm:text-[14rem]">{questionHanziMark}</span>
+          <span aria-hidden="true" className="pointer-events-none absolute -bottom-12 -right-4 z-0 select-none font-hanzi text-[11rem] font-black leading-none text-primary/[0.11] dark:text-primary/[0.08] sm:-bottom-16 sm:right-2 sm:text-[14rem]" style={{ WebkitTextStroke: "1.25px hsl(var(--primary) / 0.08)" }}>{questionHanziMark}</span>
           <div className="absolute left-5 right-5 top-5 z-10 flex items-center justify-between sm:left-8 sm:right-8 sm:top-8">
             <span className="rounded-full bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">{typeLabel}</span>
             <span className="rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-semibold tabular-nums text-muted-foreground">{currentIndex + 1} / {questions.length}</span>
@@ -611,8 +611,8 @@ export default function ModulKuisPage() {
                     <span className={`absolute -top-3 -left-3 z-20 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold border-2 ${selected ? "bg-primary border-primary text-primary-foreground shadow-lg" : "bg-background border-border text-muted-foreground shadow-md"}`}>{optionLetter}</span>
                     <div className="flex min-w-0 flex-1 flex-col pl-2">
                       {answersArePinyin
-                        ? <TonePinyin text={option.text} className="text-sm font-medium sm:text-base truncate" />
-                        : <span className="text-sm font-medium sm:text-base truncate">{option.text}</span>}
+                        ? <TonePinyin text={option.text} className="!leading-[1.45] break-words text-sm font-medium sm:text-base" />
+                        : <span className="break-words text-sm font-medium leading-relaxed sm:text-base">{option.text}</span>}
                       {option.pinyin ? <TonePinyin text={option.pinyin} className="text-xs truncate" /> : null}
                     </div>
                     {isChecked && correctOption ? <CheckCircle2 className="ml-auto hidden h-5 w-5 shrink-0 text-emerald-500 md:block" /> : null}
