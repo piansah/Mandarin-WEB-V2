@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet"
-import { speakMandarin } from "@/lib/tts"
+import { prefetchStoredTts, speakMandarin } from "@/lib/tts"
 import { HskBadge } from "@/components/hsk-badge"
 import { createClient } from "@/lib/supabase/browser"
 import { SwipeToReport } from "@/components/swipe-to-like"
@@ -571,10 +571,23 @@ function VocabularySearch() {
 
 function VocabularyRow({ item, hskLevel, badge, arti, onOpen, onReport }: { item: GlobalWord | SegmentedWord; hskLevel: number | null; badge: string | null; arti: string | null; onOpen: () => void; onReport: () => void }) {
   const hanzi = item.hanzi
+  const rowRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const row = rowRef.current
+    if (!row || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        prefetchStoredTts(hanzi)
+        observer.disconnect()
+      }
+    }, { rootMargin: "120px" })
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [hanzi])
   const pinyin = 'pinyin' in item ? item.pinyin : null
 
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-border/40 bg-card/40 p-3 transition-colors hover:bg-muted/30 sm:gap-3 sm:p-4">
+    <div ref={rowRef} className="flex items-center gap-2 rounded-xl border border-border/40 bg-card/40 p-3 transition-colors hover:bg-muted/30 sm:gap-3 sm:p-4">
       <button type="button" data-bottom-accent="off" onClick={() => speakMandarin(hanzi)} aria-label={`Dengarkan ${hanzi}`} className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-lg text-left">
         <span className="font-hanzi min-w-[3.5rem] shrink-0 whitespace-nowrap text-3xl leading-tight text-foreground">{hanzi}</span>
         <span className="flex min-w-0 flex-1 flex-col">{pinyin && typeof pinyin === 'string' && <TonePinyin text={pinyin} className="text-sm font-medium" />}{arti && <span className="truncate text-sm text-muted-foreground">{arti}</span>}</span>

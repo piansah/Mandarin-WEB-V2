@@ -484,7 +484,7 @@ export default function CumulativeFlashcardSessionPage() {
 
                     <Drawer>
                       <DrawerTrigger render={
-                        <Button className="w-full rounded-2xl h-11 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-sm transition-all cursor-pointer">
+                        <Button className="w-full whitespace-nowrap px-1.5 text-xs">
                           Mulai Latihan
                         </Button>
                       } />
@@ -506,7 +506,7 @@ export default function CumulativeFlashcardSessionPage() {
           >
             <div className="mx-auto w-full max-w-6xl px-6 py-4">
               <Drawer>
-                <DrawerTrigger render={<Button className="w-full" size="lg">Mulai Latihan</Button>} />
+                <DrawerTrigger render={<Button className="w-full whitespace-nowrap px-1.5 text-xs">Mulai Latihan</Button>} />
                 {practiceDrawerContent}
               </Drawer>
             </div>

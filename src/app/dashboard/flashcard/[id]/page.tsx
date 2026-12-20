@@ -451,7 +451,7 @@ export default function FlashcardDeckPage() {
       >
         <div className="mx-auto w-full max-w-6xl px-6 py-4">
           <Drawer onOpenChange={(open) => { if (open) refreshScores() }} onOpenChangeComplete={(open) => { if (open) refreshScores() }}>
-            <DrawerTrigger render={<Button className="w-full" size="lg" />}>
+            <DrawerTrigger render={<Button className="w-full whitespace-nowrap px-1.5 text-xs" />}>
               Mulai Latihan
             </DrawerTrigger>
             <DrawerContent>

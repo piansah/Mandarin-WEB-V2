@@ -12,6 +12,7 @@ import {
   Bug,
   BarChart3,
   FolderOpen,
+  BookText,
   Shield,
 } from "lucide-react"
 import {
@@ -68,6 +69,12 @@ const learningItems = [
     subtitle: "Kosakata dan latihan flashcard",
     url: "/dashboard/flashcard",
     icon: Languages,
+  },
+  {
+    title: "Estafet",
+    subtitle: "Latihan membaca dan kuis kalimat",
+    url: "/dashboard/estafet",
+    icon: BookText,
   },
   {
     title: "Statistik",

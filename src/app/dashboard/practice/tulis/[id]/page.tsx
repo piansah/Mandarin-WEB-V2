@@ -515,9 +515,9 @@ export default function TulisHanziPage() {
                   </div>
                 </div>
 
-                <div className="tulis-result-actions flex gap-3 w-full max-w-xs relative z-10 mb-6">
-                  <Button variant="outline" className="flex-1 rounded-2xl h-11" onClick={() => router.back()}>Kembali</Button>
-                  <Button className="flex-1 rounded-2xl h-11 shadow-sm" onClick={restart}>Ulangi</Button>
+                <div className="tulis-result-actions flex gap-3 w-full max-w-xs relative z-10 mb-6 result-action-pair">
+                  <Button variant="outline" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
+                  <Button className="h-11 flex-1" onClick={restart}>Ulangi</Button>
                 </div>
               </>
             )}

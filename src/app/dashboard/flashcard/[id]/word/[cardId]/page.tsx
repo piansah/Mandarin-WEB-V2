@@ -216,7 +216,7 @@ export default function WordDetailPage() {
         return
       }
 
-      const compoundRes = await supa.from("word_compounds").select("id, hanzi, pinyin, arti, badge, word_class").eq("id", cardId).maybeSingle()
+      const compoundRes = await supa.from("word_compounds").select("id, hanzi, pinyin, arti, badge, word_class").eq("id", Number(cardId)).maybeSingle()
       if (cancelled) return
       if (compoundRes.data) {
         setCard({
@@ -663,6 +663,7 @@ export default function WordDetailPage() {
 }
 
 function Hero({ card, hanziPinyin, favorited, onToggleFavorite, onReport }: { card: Card; hanziPinyin: Array<{ hanzi: string; pinyin: string; arti?: string }>; favorited: boolean; onToggleFavorite: () => void; onReport: () => void }) {
+  React.useEffect(() => { prefetchStoredTts(card.hanzi) }, [card.hanzi])
   const [wordClassExpanded, setWordClassExpanded] = React.useState(false)
   const gesture = useLongPress(() => speakMandarin(card.hanzi), () => speakMandarin(card.hanzi))
   const badge = heroBadgeLabel(card)
@@ -701,7 +702,8 @@ function SentenceTab({ examples, cacheReady, onAddSentence, onWordOpen, onReport
           className="flex items-center gap-2 px-4 py-2 rounded-lg border border-border hover:bg-muted transition-colors text-sm"
         >
           <Plus className="h-4 w-4" />
-          Tambah Contoh Kalimat
+          <span className="sm:hidden">Tambah Kalimat</span>
+          <span className="hidden sm:inline">Tambah Contoh Kalimat</span>
         </button>
       </div>
       <div className={styles.sentenceGroupTitle}>{examples.length} contoh kalimat</div>

@@ -10,6 +10,7 @@ import Link from "next/link"
 import { BookMarked } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { buttonVariants } from "@/components/ui/button"
 import { useSupabase } from "@/hooks/use-supabase"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
 import { getCeritaProgress } from "@/lib/cerita-progress"
@@ -135,7 +136,7 @@ export default function CeritaListPage() {
                       {set.title_zh && <p className="mb-1 font-hanzi text-sm text-muted-foreground/80">{set.title_zh}</p>}
                       <p className="mt-2 min-h-10 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{set.description ?? ""}</p>
                       <p className="mb-4 mt-3 text-xs text-primary/80">{chars}</p>
-                      <span data-bottom-accent="on" className="mt-auto inline-flex h-7 w-full items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--primary)_45%,black_55%)] transition-colors group-hover:bg-primary/90">
+                      <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>
                         Baca
                       </span>
                     </CardContent>

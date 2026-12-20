@@ -570,9 +570,9 @@ export default function CumulativeQuizPracticePage() {
             <div className="mb-4 px-4 py-3 rounded-xl bg-muted/40 border border-border/40 text-xs text-muted-foreground text-center leading-relaxed">
               {msg}
             </div>
-            <div className="flex gap-3">
-              <button className="flex-1 rounded-2xl h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={() => router.back()}>Kembali</button>
-              <button className="flex-1 rounded-2xl h-11 bg-primary text-primary-foreground shadow-[0_3px_0_var(--interactive-bottom-accent)] hover:bg-primary/90 transition-colors" onClick={() => setRepeatConfirmAction("retry")}>Ulangi</button>
+            <div className="flex gap-3 result-action-pair">
+              <button className="flex-1 h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={() => router.back()}>Kembali</button>
+              <Button className="h-11 flex-1" onClick={() => setRepeatConfirmAction("retry")}>Ulangi</Button>
             </div>
           </div>
         </ResultSequence>
