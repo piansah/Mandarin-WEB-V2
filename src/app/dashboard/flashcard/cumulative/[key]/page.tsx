@@ -414,10 +414,12 @@ export default function CumulativeFlashcardSessionPage() {
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="font-hanzi text-2xl leading-relaxed text-foreground">
-                              {segments.map((segment, segmentIndex) => {
-                                const active = !segment.isPunct && activePlayback?.itemId === item.id && activePlayback.segmentIndex === segmentIndex
-                                return <span key={`${segment.hanzi}-${segmentIndex}`} className={`rounded-sm transition-colors duration-150 ${active ? "bg-primary/25 text-primary font-semibold shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]" : ""}`}>{segment.hanzi}</span>
-                              })}
+                              {segments.length > 0
+                                ? segments.map((segment, segmentIndex) => {
+                                    const active = !segment.isPunct && activePlayback?.itemId === item.id && activePlayback.segmentIndex === segmentIndex
+                                    return <span key={`${segment.hanzi}-${segmentIndex}`} className={`rounded-sm transition-colors duration-150 ${active ? "bg-primary/25 text-primary font-semibold shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]" : ""}`}>{segment.hanzi}</span>
+                                  })
+                                : item.hanzi}
                             </div>
                             <div className="flex items-center gap-2">
                               {item.user_contribution && (

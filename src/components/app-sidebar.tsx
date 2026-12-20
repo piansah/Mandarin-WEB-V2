@@ -282,20 +282,20 @@ export function AppSidebar({
         )}
       </SidebarContent>
 
-      <SidebarFooter className="px-3 pb-4">
-        <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/30 p-2.5">
+      <SidebarFooter className="px-2.5 pb-3">
+        <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-1.5">
           <SidebarMenu>
             <SidebarMenuItem>
-              <div className="flex w-full min-w-0 items-center gap-3 rounded-xl p-2">
-                <Avatar className="h-11 w-11 shrink-0 border-2 border-primary/30 p-0.5">
+              <div className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-1">
+                <Avatar className="h-9 w-9 shrink-0 border-2 border-primary/30 p-0.5">
                   <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="text-sm bg-primary text-primary-foreground">
+                  <AvatarFallback className="bg-primary text-xs text-primary-foreground">
                     {user.name.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <span className="flex min-w-0 flex-1 flex-col items-start group-data-[collapsed=true]/sidebar:hidden">
-                  <span className="max-w-full truncate font-semibold">{user.name}</span>
-                  <span className="max-w-full truncate text-xs text-muted-foreground">{user.email}</span>
+                  <span className="max-w-full truncate text-sm font-semibold leading-tight">{user.name}</span>
+                  <span className="max-w-full truncate text-[11px] leading-tight text-muted-foreground">{user.email}</span>
                 </span>
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -304,11 +304,11 @@ export function AppSidebar({
                         type="button"
                         data-bottom-accent="off"
                         aria-label="Buka menu profil"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsed=true]/sidebar:hidden"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsed=true]/sidebar:hidden"
                       />
                     }
                   >
-                    <Settings className="h-4 w-4" />
+                    <Settings className="h-3.5 w-3.5" />
                   </DropdownMenuTrigger>
                 <DropdownMenuContent
                   className="w-56 min-w-56 rounded-lg bg-sidebar border-sidebar-border shadow-lg"
