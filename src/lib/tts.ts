@@ -200,7 +200,7 @@ function showSpeedBadge(label: string, persistent = false) {
 
   positionSpeedBadge(badge)
   badge.textContent = `${label}`
-  badge.dataset.kind = label.startsWith("Kalimat baru") || label.startsWith("Kosakata baru") ? "new" : "speed"
+  badge.dataset.kind = label.startsWith("Kalimat baru") || label.startsWith("🔊 Normal") ? "new" : "speed"
   badge.dataset.visible = "true"
   if (badgeTimer) clearTimeout(badgeTimer)
   if (persistent) { badgeTimer = null; return }
@@ -827,9 +827,9 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   const trace = createPlaybackEvents(() => {
     if (tapSpeakId !== pendingTapSpeakId || !speed) return
     markTapSpeedPlayed(text)
-    if (!options.silent) showSpeedBadge(firstTap ? "Kosakata baru" : speed.label)
+    if (!options.silent) showSpeedBadge(firstTap ? "🔊 Normal" : speed.label)
   })
-  if (!options.silent && speed) showSpeedBadge(firstTap ? "Kosakata baru" : speed.label, firstTap)
+  if (!options.silent && speed) showSpeedBadge(firstTap ? "🔊 Normal" : speed.label, firstTap)
   const effectiveRate = options.rate ?? speed?.rate ?? 0.9
 
   const voiceToUse = getNextVoice(text)

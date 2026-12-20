@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+
 /* (c) 2026 Piansah - Mandarin Journey learning. All rights reserved. */
 /* Modul quiz uses the same one-question-at-a-time flow as grammar practice. */
 
@@ -506,9 +508,9 @@ export default function ModulKuisPage() {
           </div>
         </div>
 
-        <div className="relative z-10 flex w-full max-w-sm gap-3">
-          <button type="button" className="h-12 flex-1 rounded-2xl border border-border/60 bg-background transition-colors hover:bg-muted/50" onClick={() => router.push(`/dashboard/modul/${params.slug}`)}>Kembali</button>
-          {!passed && <button type="button" className="h-12 flex-1 rounded-2xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90" onClick={handleRetry}><RotateCcw className="mr-2 inline h-4 w-4" />Ulangi</button>}
+        <div className="relative z-10 flex w-full max-w-sm gap-3 result-action-pair">
+          <button type="button" className="h-12 flex-1 border border-border/60 bg-background transition-colors hover:bg-muted/50" onClick={() => router.push(`/dashboard/modul/${params.slug}`)}>Kembali</button>
+          {!passed && <Button type="button" className="h-11 flex-1" onClick={handleRetry}><RotateCcw className="mr-2 inline h-4 w-4" />Ulangi</Button>}
         </div>
       </ResultSequence>
     )

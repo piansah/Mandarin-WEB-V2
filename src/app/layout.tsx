@@ -51,7 +51,7 @@ export default function RootLayout({
         <Script id="initial-theme" src="/initial-theme.js" strategy="beforeInteractive" />
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >

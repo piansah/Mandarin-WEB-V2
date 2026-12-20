@@ -590,9 +590,9 @@ export default function QuizPage() {
               </div>
             )}
 
-            <div className="flex gap-3 w-full max-w-xs relative z-10">
-              <button className="flex-1 rounded-2xl h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={() => router.back()}>Kembali</button>
-              <button className="flex-1 rounded-2xl h-11 bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors" onClick={() => setRepeatConfirmAction("retry")}>Ulangi</button>
+            <div className="flex gap-3 w-full max-w-xs relative z-10 result-action-pair">
+              <button className="flex-1 h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={() => router.back()}>Kembali</button>
+              <Button className="h-11 flex-1" onClick={() => setRepeatConfirmAction("retry")}>Ulangi</Button>
             </div>
           </ResultSequence>
         </div>

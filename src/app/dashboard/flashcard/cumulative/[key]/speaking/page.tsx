@@ -329,15 +329,15 @@ export default function SpeakingPracticePage() {
               </div>
             </div>
 
-            <div className="flex gap-3 w-full max-w-xs relative z-10">
-              <button className="flex-1 rounded-2xl h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={handleBack}>
+            <div className="flex gap-3 w-full max-w-xs relative z-10 result-action-pair">
+              <Button variant="outline" className="h-11 flex-1" onClick={handleBack}>
                 <ArrowLeft className="h-4 w-4 mr-2 inline" />
                 Kembali
-              </button>
-              <button className="flex-1 rounded-2xl h-11 bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors" onClick={handleRestart}>
+              </Button>
+              <Button className="h-11 flex-1" onClick={handleRestart}>
                 <RotateCcw className="h-4 w-4 mr-2 inline" />
                 Ulangi
-              </button>
+              </Button>
             </div>
           </ResultSequence>
         </div>

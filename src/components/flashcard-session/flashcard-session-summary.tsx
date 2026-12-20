@@ -66,9 +66,9 @@ export function FlashcardSessionSummary({
           <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan selesai!</h2>
           <p className="mt-2 text-sm text-muted-foreground">{studiedCount} kosakata dipelajari · tanpa penilaian</p>
         </div>
-        <div className="relative z-10 flex w-full max-w-xs gap-3">
-          <Button variant="outline" className="flex-1 rounded-2xl h-11" onClick={() => router.back()}>Kembali</Button>
-          <Button className="flex-1 rounded-2xl h-11 shadow-sm" onClick={onRetry}>Ulangi</Button>
+        <div className="relative z-10 flex w-full max-w-xs gap-3 result-action-pair">
+          <Button variant="outline" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
+          <Button className="h-11 flex-1" onClick={onRetry}>Ulangi</Button>
         </div>
       </div>
     )
@@ -213,9 +213,9 @@ export function FlashcardSessionSummary({
         <div className="mb-4 px-4 py-3 rounded-xl bg-muted/40 border border-border/40 text-xs text-muted-foreground text-center leading-relaxed">
           💡 {getStudyTip(finalAccuracy, lupa)}
         </div>
-        <div className="flex gap-3">
-          <Button variant="outline" className="flex-1 rounded-2xl h-11" onClick={() => router.back()}>Kembali</Button>
-          <Button className="flex-1 rounded-2xl h-11 shadow-sm" onClick={onRetry}>Ulangi</Button>
+        <div className="flex gap-3 result-action-pair">
+          <Button variant="outline" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
+          <Button className="h-11 flex-1" onClick={onRetry}>Ulangi</Button>
         </div>
       </div>
     </div>

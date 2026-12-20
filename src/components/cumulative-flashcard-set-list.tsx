@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
 import { HskLevelFilter } from "@/components/hsk-level-filter";
 import { useUnlockedHSK, clampToUnlockedLevel, lockedLevelMessage } from "@/lib/tier-unlock";
 import { getHanziReadProgressBySet, getUserScoresByType } from "@/lib/user-scores";
@@ -161,7 +162,7 @@ export function CumulativeFlashcardSetList({
                   <p className="mt-3 mb-4 min-h-10 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                     {set.description ?? ""}
                   </p>
-                  <span data-bottom-accent={isLocked ? "off" : "on"} className={`mt-auto inline-flex h-7 w-full items-center justify-center rounded-md text-xs font-semibold transition-colors ${isLocked ? "bg-muted text-muted-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))]" : "bg-primary text-primary-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--primary)_45%,black_55%)] group-hover:bg-primary/90"}`}>
+                  <span data-slot="button" data-bottom-accent={isLocked ? "off" : "on"} className={buttonVariants({ className: `mt-auto w-full whitespace-nowrap px-1.5 text-xs ${isLocked ? "bg-muted text-muted-foreground" : ""}` })}>
                     {isLocked ? "Terkunci" : "Buka"}
                   </span>
                 </CardContent>

@@ -22,6 +22,7 @@ import {
   Gamepad2,
   BookText,
   SquareStack,
+  Shapes,
   Zap,
   Sun,
   Moon,
@@ -813,7 +814,7 @@ export default function DashboardPage() {
                 <h2 className="text-lg font-bold leading-tight tracking-tight sm:text-2xl lg:text-3xl">Tingkatkan dirimu setiap hari<span className="mt-1 block text-primary">Terus maju!</span></h2>
                 <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-muted-foreground sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats.displayName}.</p>
               </div>
-              <Button className="w-fit rounded-full whitespace-nowrap px-3 text-[10px] leading-tight sm:px-4 sm:text-sm" onClick={() => router.push("/dashboard/path")}>
+              <Button className="dashboard-cta w-fit rounded-full whitespace-nowrap px-3 text-[10px] leading-tight sm:px-4 sm:text-sm" onClick={() => router.push("/dashboard/path")}>
                 MULAI BELAJAR <ArrowRight className="size-3 sm:size-4" aria-hidden="true" />
               </Button>
             </CardContent>
@@ -860,6 +861,7 @@ export default function DashboardPage() {
               { title: "Cari Kosakata", href: "/dashboard/flashcard?tab=search", icon: Search },
               { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
               { title: "Peta Hanzi", href: "/dashboard/peta-hanzi", icon: Network },
+              { title: "Radikal Kangxi", href: "/dashboard/radikal", icon: Shapes },
               { title: "Dialog Percakapan", upcoming: true, icon: MessageCircle },
               { title: "Mini Games", href: "/dashboard/games", icon: Gamepad2 },
             ].map(({ title, href, icon: Icon, upcoming }) => {
@@ -908,7 +910,7 @@ export default function DashboardPage() {
                         >
                           {dot.active ? (
                             <Flame
-                              className="h-3.5 w-3.5 fill-current animate-flame-pop"
+                              className="h-5 w-5 fill-current drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] animate-flame-pop"
                               style={{ animationDelay: `${i * 75}ms` }}
                             />
                           ) : null}
@@ -1085,14 +1087,14 @@ export default function DashboardPage() {
                           {/* CTA */}
                           {countToReview > 0 ? (
                             <Button
-                              className="w-full rounded-full"
+                              className="dashboard-cta w-full rounded-full"
                               onClick={() => router.push(`/dashboard/review?hsk=${activeSrsLevel}`)}
                             >
                               Review Kosakata · {countToReview} kata
                             </Button>
                           ) : reviewed === 0 && lupa === 0 ? (
                             <Button
-                              className="w-full rounded-full"
+                              className="dashboard-cta w-full rounded-full"
                               onClick={() => router.push('/dashboard/flashcard')}
                             >
                               Mulai belajar kosakata

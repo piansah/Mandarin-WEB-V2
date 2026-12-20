@@ -96,13 +96,13 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
                   <p className="mb-4 mt-3 text-xs text-primary/80">{deck.wordCount} Kosakata</p>
                   <div className="mt-auto">
                     <Button
-                      size="sm"
+                      size="default"
                       variant="default"
-                      data-bottom-accent="on"
+                      data-bottom-accent={isLocked ? "off" : "on"}
                       disabled={isLocked}
-                      className={`h-7 w-full border-0 text-xs disabled:opacity-100 ${isLocked
+                      className={`mt-auto w-full whitespace-nowrap px-1.5 text-xs disabled:opacity-100 ${isLocked
                         ? "bg-muted text-muted-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))]"
-                        : "bg-primary text-primary-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--primary)_45%,black_55%)] hover:bg-primary/90"
+                        : ""
                       }`}
                     >
                       {isLocked ? "Terkunci" : "Buka"}
