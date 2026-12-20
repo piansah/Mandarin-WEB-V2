@@ -857,7 +857,7 @@ export default function DashboardPage() {
           </section>
         <section aria-labelledby="learning-tools-title" className="order-4 mt-6 lg:order-none">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2></div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {[
               { title: "Cari Kosakata", href: "/dashboard/flashcard?tab=search", icon: Search },
               { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
@@ -867,8 +867,8 @@ export default function DashboardPage() {
               { title: "Dialog Percakapan", upcoming: true, icon: MessageCircle },
               { title: "Mini Games", href: "/dashboard/games", icon: Gamepad2 },
             ].map(({ title, href, icon: Icon, upcoming }) => {
-              const content = <>{upcoming && <span className="absolute right-2 top-2 rounded-full border border-border/70 bg-background/80 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Segera hadir</span>}<span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-muted/70 text-primary"><Icon className="h-6 w-6" aria-hidden="true" /></span><span className="line-clamp-2 text-sm font-medium leading-tight text-foreground">{title}</span></>
-              const className = `relative flex min-h-[132px] flex-col items-center justify-center gap-2.5 rounded-2xl border border-border/60 bg-card/50 px-2 py-4 text-center transition-colors ${upcoming ? "cursor-not-allowed opacity-65" : "hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}`
+              const content = <>{upcoming && <span className="absolute right-1 top-1 rounded-full border border-border/70 bg-background/80 px-1.5 py-0.5 text-[8px] font-medium text-muted-foreground sm:right-2 sm:top-2 sm:px-2 sm:text-[10px]">Segera hadir</span>}<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary sm:h-14 sm:w-14 sm:rounded-2xl"><Icon className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true" /></span><span className="line-clamp-2 text-[10px] font-medium leading-tight text-foreground sm:text-sm">{title}</span></>
+              const className = `relative flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-border/60 bg-card/50 px-1.5 py-3 text-center transition-colors sm:min-h-[132px] sm:gap-2.5 sm:rounded-2xl sm:px-2 sm:py-4 ${upcoming ? "cursor-not-allowed opacity-65" : "hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}`
               return href ? <Link key={title} href={href} data-bottom-accent="off" className={className}>{content}</Link> : <div key={title} aria-disabled="true" className={className}>{content}</div>
             })}
           </div>
