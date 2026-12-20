@@ -74,9 +74,9 @@ export async function exportVideo(id: string): Promise<{ error?: string; data?: 
     if (!page.data.length && offset < total) return { error: "Transkrip belum terambil lengkap. Coba lagi." }
     allSegments.push(...page.data)
   }
-  const { title, title_zh, youtube_url, youtube_video_id, source_name, description, duration_seconds, is_published } = lesson.data
+  const { title, title_zh, series_name, youtube_url, youtube_video_id, source_name, description, duration_seconds, is_published } = lesson.data
   return { data: {
-    title, title_zh, youtube_url, youtube_video_id, source_name, description, duration_seconds, is_published,
+    title, title_zh, series_name, youtube_url, youtube_video_id, source_name, description, duration_seconds, is_published,
     segments: allSegments.map(({ segment_index, start_seconds, end_seconds, hanzi, pinyin, translation_id }) =>
       ({ segment_index, start_seconds, end_seconds, hanzi, pinyin, translation_id })),
   } }

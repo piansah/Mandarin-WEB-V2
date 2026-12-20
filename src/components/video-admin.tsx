@@ -7,11 +7,11 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { formatVideoTime, parseVideoImport, type VideoImport, type VideoLesson } from "@/lib/video-lessons"
+import { formatVideoTime, inferVideoSeries, parseVideoImport, type VideoImport, type VideoLesson } from "@/lib/video-lessons"
 import { deleteVideo, exportVideo, importVideo, setVideoPublished } from "@/app/dashboard/admin/video/actions"
 
 const example = JSON.stringify({
-  title: "Judul bahasa Indonesia", title_zh: "中文标题", youtube_url: "https://www.youtube.com/watch?v=abcdefghijk",
+  title: "Judul bahasa Indonesia", title_zh: "中文标题", series_name: "Nama seri", youtube_url: "https://www.youtube.com/watch?v=abcdefghijk",
   youtube_video_id: "abcdefghijk", source_name: "Nama kreator",
   description: "Deskripsi materi", duration_seconds: null, is_published: false,
   segments: [{ segment_index: 0, start_seconds: 0, end_seconds: 3.5, hanzi: "什么是真正的财富？", pinyin: "Shénme shì zhēnzhèng de cáifù?", translation_id: "Apa kekayaan sejati?" }],
@@ -26,22 +26,44 @@ export function VideoAdmin({ lessons, loadError }: { lessons: VideoLesson[]; loa
   const [deleteError, setDeleteError] = React.useState("")
   const [deleteTitle, setDeleteTitle] = React.useState("")
   const [sourceFilter, setSourceFilter] = React.useState("all")
+  const [seriesFilter, setSeriesFilter] = React.useState("all")
   const selectedLesson = lessons.find(lesson => lesson.id === confirmId)
   const titleMatches = !!selectedLesson?.title.trim() && deleteTitle.trim() === selectedLesson.title.trim()
-  const lessonGroups = React.useMemo(() => {
-    const grouped = new Map<string, { source: string; videos: VideoLesson[] }>()
+  const sourceOptions = React.useMemo(() => {
+    const sources = new Map<string, string>()
     for (const lesson of lessons) {
       const source = lesson.source_name?.trim() || "Tanpa sumber"
       const key = source.toLocaleLowerCase()
+      if (!sources.has(key)) sources.set(key, source)
+    }
+    return [...sources.entries()].map(([key, name]) => ({ key, name }))
+  }, [lessons])
+  const seriesOptions = React.useMemo(() => {
+    const seriesNames = new Map<string, string>()
+    for (const lesson of lessons) {
+      const series = lesson.series_name?.trim() || inferVideoSeries(lesson.title)
+      const key = series.toLocaleLowerCase()
+      if (!seriesNames.has(key)) seriesNames.set(key, series)
+    }
+    return [...seriesNames.entries()].map(([key, name]) => ({ key, name }))
+  }, [lessons])
+  const filteredLessons = React.useMemo(() => sourceFilter === "all"
+    ? lessons
+    : lessons.filter(lesson => `source:${(lesson.source_name?.trim() || "Tanpa sumber").toLocaleLowerCase()}` === sourceFilter), [lessons, sourceFilter])
+  const filteredBySeries = React.useMemo(() => seriesFilter === "all"
+    ? filteredLessons
+    : filteredLessons.filter(lesson => `series:${(lesson.series_name?.trim() || inferVideoSeries(lesson.title)).toLocaleLowerCase()}` === seriesFilter), [filteredLessons, seriesFilter])
+  const lessonGroups = React.useMemo(() => {
+    const grouped = new Map<string, { series: string; videos: VideoLesson[] }>()
+    for (const lesson of filteredBySeries) {
+      const series = lesson.series_name?.trim() || inferVideoSeries(lesson.title)
+      const key = series.toLocaleLowerCase()
       const group = grouped.get(key)
       if (group) group.videos.push(lesson)
-      else grouped.set(key, { source, videos: [lesson] })
+      else grouped.set(key, { series, videos: [lesson] })
     }
     return [...grouped.values()]
-  }, [lessons])
-  const visibleLessonGroups = sourceFilter === "all"
-    ? lessonGroups
-    : lessonGroups.filter(group => `source:${group.source.toLocaleLowerCase()}` === sourceFilter)
+  }, [filteredBySeries])
 
   function closeDelete() {
     setConfirmId(null)
@@ -117,7 +139,7 @@ export function VideoAdmin({ lessons, loadError }: { lessons: VideoLesson[]; loa
       <Button variant="outline" disabled={!raw.trim() || busy} onClick={inspect}>Lihat pratinjau</Button>
       {preview && <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
         <h2 className="font-semibold">Pratinjau · {preview.title}</h2>
-        <p className="text-sm text-muted-foreground">{preview.segments.length} segmen · {preview.source_name ?? "Kreator belum diisi"}</p>
+        <p className="text-sm text-muted-foreground">{preview.segments.length} segmen · Seri: {preview.series_name || inferVideoSeries(preview.title)} · {preview.source_name ?? "Kreator belum diisi"}</p>
         <div className="max-h-80 space-y-2 overflow-y-auto">
           {preview.segments.map(segment => <div key={segment.segment_index} className="rounded-lg border border-border bg-card p-3">
             <span className="text-xs text-muted-foreground">{formatVideoTime(segment.start_seconds)} – {formatVideoTime(segment.end_seconds)}</span>
@@ -131,16 +153,25 @@ export function VideoAdmin({ lessons, loadError }: { lessons: VideoLesson[]; loa
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Daftar video</h2>
-        {!!lessons.length && <Select value={sourceFilter} onValueChange={value => { if (value) setSourceFilter(value) }}>
-          <SelectTrigger aria-label="Filter berdasarkan nama sumber" className="w-auto min-w-48"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Semua sumber</SelectItem>
-            {lessonGroups.map(group => <SelectItem key={group.source.toLocaleLowerCase()} value={`source:${group.source.toLocaleLowerCase()}`}>{group.source}</SelectItem>)}
-          </SelectContent>
-        </Select>}
+        {!!lessons.length && <div className="flex flex-wrap gap-2">
+          <Select value={seriesFilter} onValueChange={value => { if (value) setSeriesFilter(value) }}>
+            <SelectTrigger aria-label="Filter berdasarkan seri" className="w-auto min-w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua seri</SelectItem>
+              {seriesOptions.map(series => <SelectItem key={series.key} value={`series:${series.key}`}>{series.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={sourceFilter} onValueChange={value => { if (value) setSourceFilter(value) }}>
+            <SelectTrigger aria-label="Filter berdasarkan nama sumber" className="w-auto min-w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua sumber</SelectItem>
+              {sourceOptions.map(source => <SelectItem key={source.key} value={`source:${source.key}`}>{source.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>}
       </div>
-      {loadError ? <p className="text-sm text-destructive">Gagal memuat tabel video. Pastikan migrasi sudah dijalankan. {loadError}</p> : !lessons.length ? <p className="text-sm text-muted-foreground">Belum ada video.</p> : visibleLessonGroups.map(group => <div key={group.source.toLocaleLowerCase()} className="space-y-2">
-        <h3 className="flex items-baseline gap-2 pt-2 text-sm font-semibold">{group.source}<span className="text-xs font-normal text-muted-foreground">{group.videos.length} video</span></h3>
+      {loadError ? <p className="text-sm text-destructive">Gagal memuat tabel video. Pastikan migrasi sudah dijalankan. {loadError}</p> : !lessons.length ? <p className="text-sm text-muted-foreground">Belum ada video.</p> : !lessonGroups.length ? <p className="text-sm text-muted-foreground">Tidak ada video untuk sumber ini.</p> : lessonGroups.map(group => <div key={group.series.toLocaleLowerCase()} className="space-y-2">
+        <h3 className="flex items-baseline gap-2 pt-2 text-sm font-semibold">{group.series}<span className="text-xs font-normal text-muted-foreground">{group.videos.length} video</span></h3>
         {group.videos.map(lesson => <article key={lesson.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
         <div><p className="font-semibold">{lesson.title}</p><p className="text-xs text-muted-foreground">{lesson.is_published ? "Terbit" : "Draf"}</p></div>
         <div className="flex flex-wrap gap-2">
