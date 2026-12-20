@@ -6,6 +6,8 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
+import { getRadicalDetailKey } from "@/lib/kangxi-radicals"
 import { PageLoader } from "@/components/page-loader"
 import { TonePinyin, TonePinyinText } from "@/components/tone-pinyin"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
@@ -400,7 +402,7 @@ export default function WordDetailPage() {
   if (!card) return null
 
   const chars = [...card.hanzi].filter(isHanzi)
-  const tabs: Array<{ id: DetailTab; label: string }> = [{ id: "kalimat", label: "Kalimat" }, { id: "stroke", label: "Goresan" }, { id: "karakter", label: "Karakter" }, { id: "kata", label: "Kata" }]
+  const tabs: Array<{ id: DetailTab; label: string }> = [{ id: "kalimat", label: "Kalimat" }, { id: "stroke", label: "Goresan" }, { id: "karakter", label: "Radikal" }, { id: "kata", label: "Kata" }]
 
   async function handleToggleFavorite() {
     if (!card) return
@@ -938,10 +940,42 @@ function WordRow({ word, count, isScrolling, onSpeak, onOpen, onReport }: { word
 
 function CharBreakdown({ char, dictionary }: { char: string; dictionary: DictionaryMap | null }) {
   const entry = dictionary?.[char]; const { ids, label, parts } = decompParts(entry)
-  return <section className={styles.charBlock}><div className={styles.charMain}><div className={styles.charHeader}><CharSpeaker char={char} className={styles.charHanzi} /><div className="min-w-0">{entry?.pinyin?.length ? <div className={styles.pinyin}><TonePinyin text={entry.pinyin.join(", ")} /></div> : <div className="text-sm text-slate-500">Pinyin belum tersedia</div>}<div className={styles.charDefinition}>{entry?.definition || "Data karakter belum tersedia."}</div>{label && <div className={styles.charStructure}>{ids} · {label}</div>}</div></div>{entry?.etymology?.hint && <p className={styles.charEtymology}>{entry.etymology.hint}</p>}</div>{parts.length > 0 ? <><div className={styles.componentLabel}>↓ komponen</div><div className={styles.componentGrid}>{parts.map(part => <CharComponent key={part} char={part} entry={dictionary?.[part]} />)}</div></> : <p className="py-3 text-center text-sm text-slate-500">Tidak ada data komponen.</p>}</section>
+  return <section className={styles.charBlock}><div className={styles.charMain}><div className={styles.charHeader}><CharSpeaker char={char} className={styles.charHanzi} /><div className="min-w-0">{entry?.pinyin?.length ? <div className={styles.pinyin}><TonePinyin text={entry.pinyin.join(", ")} /></div> : <div className="text-sm text-slate-500">Pinyin belum tersedia</div>}<div className={styles.charDefinition}>{entry?.definition || "Data karakter belum tersedia."}</div>{label && <div className={styles.charStructure}>{ids} · {label}</div>}</div></div>{entry?.etymology?.hint && <p className={styles.charEtymology}>{entry.etymology.hint}</p>}<RadicalDetailLink radical={entry?.radical} /></div>{parts.length > 0 ? <><div className={styles.componentLabel}>↓ komponen</div><div className={styles.componentGrid}>{parts.map(part => <CharComponent key={part} char={part} entry={dictionary?.[part]} />)}</div></> : <p className="py-3 text-center text-sm text-slate-500">Tidak ada data komponen.</p>}</section>
 }
+function RadicalDetailLink({ radical }: { radical?: string }) {
+  const key = getRadicalDetailKey(radical)
+  if (!key) return null
+  return (
+    <Link href={`/dashboard/radikal/${encodeURIComponent(key)}`} data-bottom-accent="off"
+      className={`${styles.radicalLink} inline-flex items-center gap-1.5 rounded-lg border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10`}>
+      Detail radikal <span className="font-hanzi">{key}</span> →
+    </Link>
+  )
+}
+
 function CharSpeaker({ char, className }: { char: string; className: string }) { const gesture = useLongPress(() => speakMandarin(char), () => speakMandarin(char)); return <button type="button" aria-label={`Dengarkan ${char}`} className={className} {...gesture}>{char}</button> }
-function CharComponent({ char, entry }: { char: string; entry?: DictionaryEntry }) { const { ids, label, parts } = decompParts(entry); return <article className={styles.componentCard}><div className={styles.componentHeader}><CharSpeaker char={char} className={styles.componentHanzi} /><div className="min-w-0">{entry?.pinyin?.length ? <div className={styles.pinyin}><TonePinyin text={entry.pinyin.join(", ")} /></div> : null}<div className={styles.charDefinition}>{entry?.definition || "Data komponen belum tersedia."}</div>{label && <div className={styles.charStructure}>{ids} · {label}</div>}</div></div>{entry?.etymology?.hint && <p className={styles.charEtymology}>{entry.etymology.hint}</p>}{parts.length > 0 && <p className={styles.componentSub}>Komponen: {parts.join(" · ")}</p>}</article> }
+function CharComponent({ char, entry }: { char: string; entry?: DictionaryEntry }) {
+  const { ids, label, parts } = decompParts(entry)
+  return (
+    <article className={styles.componentCard}>
+      <div className={styles.componentHeader}>
+        <CharSpeaker char={char} className={styles.componentHanzi} />
+        <div className="min-w-0">
+          {entry?.pinyin?.length ? <div className={styles.pinyin}><TonePinyin text={entry.pinyin.join(", ")} /></div> : null}
+          <div className={styles.charDefinition}>{entry?.definition || "Data komponen belum tersedia."}</div>
+          {label && <div className={styles.charStructure}>{ids} &middot; {label}</div>}
+        </div>
+      </div>
+      <div className={styles.componentDetails}>
+        {entry?.etymology?.hint && <p className={styles.charEtymology}>{entry.etymology.hint}</p>}
+        {parts.length > 0 && <p className={styles.componentSub}>Komponen: {parts.join(" · ")}</p>}
+      </div>
+      <div className={styles.componentActions}>
+        <RadicalDetailLink radical={entry?.radical} />
+      </div>
+    </article>
+  )
+}
 
 function StrokePreview({ char }: { char: string }) {
   const targetRef = React.useRef<HTMLDivElement>(null); const writerRef = React.useRef<{ animateCharacter: () => void } | null>(null)

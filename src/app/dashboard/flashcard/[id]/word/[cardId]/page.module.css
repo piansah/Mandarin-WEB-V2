@@ -786,3 +786,57 @@
   --c-chip-text: #83a6c7;
   --c-divider: #17344a;
 }
+
+.componentGrid {
+  align-items: stretch;
+}
+
+.componentCard {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+
+.radicalLink {
+  margin-top: 16px;
+}
+
+.componentCard > .componentHeader {
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.componentCard .componentHanzi {
+  flex: 0 0 48px;
+  width: 48px;
+  text-align: center;
+}
+
+.componentDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-divider);
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+.componentDetails > .charEtymology,
+.componentDetails > .componentSub {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.componentActions {
+  display: flex;
+  align-items: end;
+}
+
+.componentActions > .radicalLink {
+  margin-top: 0;
+}

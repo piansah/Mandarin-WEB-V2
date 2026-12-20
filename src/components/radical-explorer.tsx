@@ -45,7 +45,16 @@ export function RadicalExplorer({ groups, error, totalWords }: { groups: Group[]
           <Button className="w-full" onClick={() => { sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); searchRef.current?.focus({ preventScroll: true }) }}><ArrowDown className="size-4" /> Pilih radikal</Button>
         </section>
       </div>
-      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">Radikal membantu mengelompokkan hanzi berdasarkan komponen utamanya. Pilih kelompok untuk melihat radikal dan jumlah hanzi serta kosakata yang terkait dalam koleksi belajar.</p>
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-7">
+        <h2 className="flex items-center gap-2 text-lg font-bold sm:text-xl">
+          <Shapes className="size-5 shrink-0 text-primary" /> Cara belajar kosakata lewat radikal
+        </h2>
+        <div className="space-y-3 text-sm leading-relaxed text-muted-foreground">
+          <p>Radikal (部首) membantu kita mengelompokkan hanzi berdasarkan bagian tertentu dalam bentuknya. Mengenali bagian ini memudahkan kita membandingkan karakter yang tampak mirip dan menemukan hubungan makna di antaranya.</p>
+          <p>Mulailah dari satu kelompok kecil. Misalnya, 氵 adalah salah satu bentuk 水 yang sering muncul pada 河 (sungai) dan 海 (laut). Perhatikan juga 木 pada 林 (hutan) dan 枝 (cabang). Radikal dapat memberi petunjuk makna, walaupun arti lengkap setiap hanzi tetap perlu dipelajari.</p>
+          <p>Buka sebuah radikal, lalu baca hanzi dan kosakata yang terkait. Ucapkan pinyin, perhatikan bagian yang sama, dan coba tulis beberapa karakter. Setelah itu, kembali ke kelompok tersebut untuk menguji ingatan dengan menebak arti sebelum membacanya.</p>
+        </div>
+      </section>
       <section ref={sectionRef} className="scroll-mt-4 space-y-4">
         <div className="relative max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -85,6 +94,7 @@ export function RadicalExplorer({ groups, error, totalWords }: { groups: Group[]
           </div>
         </div>
       </section>
+
     </main>
   )
 }
