@@ -108,7 +108,8 @@ export function StreakCelebration() {
             </p>
             <Button
               onClick={() => setCelebration(null)}
-              className="mt-8 h-14 w-full max-w-sm rounded-2xl bg-gradient-to-r from-[#f04432] to-[#ff982f] text-base font-semibold text-white shadow-[0_4px_0_#bd3825] hover:brightness-110 active:translate-y-0.5 active:shadow-[0_2px_0_#bd3825]"
+              data-bottom-accent="off"
+              className="mt-8 h-14 w-full max-w-sm rounded-full bg-gradient-to-r from-[#f04432] to-[#ff982f] text-base font-semibold text-white shadow-[0_4px_0_#bd3825] hover:brightness-110 active:translate-y-0.5 active:shadow-[0_2px_0_#bd3825]"
             >
               Lanjutkan
             </Button>
