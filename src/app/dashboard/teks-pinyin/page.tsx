@@ -61,7 +61,7 @@ export default function TextPinyinPage() {
   return (
     <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <header className="space-y-2">
-        <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl"><Type className="size-6 text-primary" /> Hanzi ke Pinyin</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl"><Type className="size-6 text-primary" /> Teks → Pinyin</h1>
         <p className="text-sm text-muted-foreground">Masukkan teks Mandarin untuk melihat pinyin dengan warna sesuai nada.</p>
         <div className="flex flex-wrap gap-3 text-xs font-medium">
           {[1, 2, 3, 4, 5].map(tone => <span key={tone} className={`tone${tone === 5 ? 0 : tone}`}>● Nada {tone}</span>)}
