@@ -863,7 +863,7 @@ export default function DashboardPage() {
               { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
               { title: "Peta Hanzi", href: "/dashboard/peta-hanzi", icon: Network },
               { title: "Radikal Kangxi", href: "/dashboard/radikal", icon: Shapes },
-              { title: "Teks → Pinyin", href: "/dashboard/teks-pinyin", icon: Type },
+              { title: "Hanzi ke Pinyin", href: "/dashboard/teks-pinyin", icon: Type },
               { title: "Dialog Percakapan", upcoming: true, icon: MessageCircle },
               { title: "Mini Games", href: "/dashboard/games", icon: Gamepad2 },
             ].map(({ title, href, icon: Icon, upcoming }) => {
