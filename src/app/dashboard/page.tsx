@@ -887,7 +887,7 @@ export default function DashboardPage() {
                 <div>
                   <div className="mb-3 flex w-full items-center justify-between">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-bold text-white sm:text-3xl">{stats.streak}</span>
+                      <span className="text-2xl font-bold text-foreground sm:text-3xl">{stats.streak}</span>
                       <span className="text-xs text-muted-foreground">hari beruntun</span>
                     </div>
                     <Flame className="h-5 w-5 text-primary drop-shadow-md" />
@@ -925,11 +925,11 @@ export default function DashboardPage() {
 
                 <div className="mt-3 grid w-full grid-cols-2 gap-2">
                   <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
-                    <div className="text-lg font-bold leading-tight text-white">{stats.bestStreak}</div>
+                    <div className="text-lg font-bold leading-tight text-foreground">{stats.bestStreak}</div>
                     <div className="mt-1 text-[10px] text-muted-foreground">Streak terbaik</div>
                   </div>
                   <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
-                    <div className="text-lg font-bold leading-tight text-white">{stats.consistency}%</div>
+                    <div className="text-lg font-bold leading-tight text-foreground">{stats.consistency}%</div>
                     <div className="mt-1 text-[10px] text-muted-foreground">Konsistensi</div>
                   </div>
                 </div>
