@@ -360,15 +360,15 @@ export function WordSelector({
               </Button>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2">
             {selectedWords.map((word) => (
               <Badge 
                 key={word.hanzi} 
                 variant="secondary" 
-                className="cursor-pointer hover:bg-destructive/20 transition-colors"
+                className="h-auto min-h-9 w-full min-w-0 cursor-pointer rounded-md border-border/60 px-2 py-1.5 transition-colors hover:bg-destructive/15 hover:text-destructive"
                 onClick={() => onRemoveWord(word.hanzi)}
               >
-                <span className="font-hanzi text-lg">{word.hanzi}</span>
+                <span className="font-hanzi text-lg leading-none">{word.hanzi}</span>
               </Badge>
             ))}
             {selectedWords.length === 0 && (

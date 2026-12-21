@@ -1,0 +1,125 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { ArrowRight, Headphones, LoaderCircle, Lock, RefreshCw } from "lucide-react"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { HskLevelFilter } from "@/components/hsk-level-filter"
+
+type ListeningSet = {
+  id: string
+  title: string
+  description: string | null
+  level: string | null
+  hsk_level: number | null
+  question_count: number
+  unlock_after_deck: number
+  is_unlocked: boolean
+}
+
+export function ListeningPracticeList() {
+  const [sets, setSets] = React.useState<ListeningSet[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState<string | null>(null)
+  const [selectedHsk, setSelectedHsk] = React.useState(1)
+
+  const loadSets = React.useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const response = await fetch("/api/listening/sets", { cache: "no-store" })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error ?? "Daftar latihan gagal dimuat.")
+      setSets(Array.isArray(result?.data) ? result.data : [])
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Daftar latihan gagal dimuat.")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  React.useEffect(() => { void loadSets() }, [loadSets])
+
+  const hskLevels = React.useMemo(() => [...new Set(sets.map(set => set.hsk_level).filter((level): level is number => Number.isInteger(level)))].sort((a, b) => a - b), [sets])
+  React.useEffect(() => {
+    if (hskLevels.length > 0 && !hskLevels.includes(selectedHsk)) setSelectedHsk(hskLevels[0])
+  }, [hskLevels, selectedHsk])
+  const visibleSets = React.useMemo(
+    () => hskLevels.length === 0 ? sets : sets.filter(set => set.hsk_level === selectedHsk),
+    [sets, hskLevels, selectedHsk],
+  )
+
+  return (
+    <main className="space-y-6 px-[10%] py-4 sm:py-6">
+      <header className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <Headphones className="size-6 text-primary" aria-hidden="true" />
+          <h1 className="text-2xl font-bold tracking-tight">Latihan Mendengar</h1>
+        </div>
+        <p className="text-sm text-muted-foreground">Dengarkan percakapan Mandarin, lalu pilih jawaban yang paling tepat.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Setiap sesi berisi 10 soal. Teks, pinyin, dan arti tersedia sebagai bantuan belajar.</p>
+      </header>
+
+      {loading ? (
+        <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Memuat paket latihan…
+        </div>
+      ) : error ? (
+        <Card><CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+          <p className="text-sm text-destructive">{error}</p>
+          <Button type="button" variant="outline" onClick={() => void loadSets()}><RefreshCw className="size-4" /> Coba lagi</Button>
+        </CardContent></Card>
+      ) : sets.length === 0 ? (
+        <Card><CardContent className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
+          <Headphones className="size-8 text-muted-foreground/60" aria-hidden="true" />
+          <p className="font-semibold">Belum ada paket latihan</p>
+          <p className="max-w-md text-sm text-muted-foreground">Paket latihan yang tersedia akan muncul di sini.</p>
+        </CardContent></Card>
+      ) : (
+        <div className="space-y-4">
+          {hskLevels.length > 0 && <HskLevelFilter levels={hskLevels} selectedLevel={selectedHsk} onChange={setSelectedHsk} label="Paket latihan" />}
+          {visibleSets.length === 0 ? (
+            <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">Tidak ada paket untuk filter HSK ini.</CardContent></Card>
+          ) : (
+            <section aria-label="Paket latihan mendengar" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {visibleSets.map(set => {
+                const ready = set.question_count >= 10
+                return (
+                  <Card key={set.id} className="flex h-full flex-col">
+                    <CardContent className="flex h-full flex-col gap-4 p-5">
+                      <div className="flex min-h-7 items-center justify-between gap-2">
+                        {set.hsk_level !== null && <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">HSK {set.hsk_level}</Badge>}
+                        {set.level && <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">{set.level}</Badge>}
+                      </div>
+                      <div className="min-h-20">
+                        <h2 className="line-clamp-2 text-lg font-semibold">{set.title}</h2>
+                        {set.description && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{set.description}</p>}
+                      </div>
+                      <div className="mt-auto flex items-center gap-2">
+                        {!set.is_unlocked ? (
+                          <Button type="button" className="w-full" disabled title={`Selesaikan quiz Flashcard Deck ${set.unlock_after_deck}`}>
+                            <Lock className="size-4" /> Terkunci
+                          </Button>
+                        ) : ready ? (
+                          <Link href={`/dashboard/latihan-mendengar/${set.id}`} className={buttonVariants({ className: "w-full" })}>
+                            Mulai sesi <ArrowRight className="size-4" />
+                          </Link>
+                        ) : (
+                          <Button type="button" className="w-full" disabled title="Paket perlu memiliki 10 soal">
+                            Belum siap · perlu 10 soal
+                          </Button>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </section>
+          )}
+        </div>
+      )}
+    </main>
+  )
+}

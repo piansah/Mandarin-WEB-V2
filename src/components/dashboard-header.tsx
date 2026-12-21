@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Bell, Video, Lock } from "lucide-react"
+import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Bell, Video, Lock, Headphones } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +28,7 @@ const menuItems: SearchResult[] = [
   { type: 'page', title: 'Modul', description: 'Daftar modul pembelajaran', url: '/dashboard/modul', icon: <BookOpen className="h-4 w-4" /> },
   { type: 'page', title: 'Daftar Kata', description: 'Flashcard kosakata, quiz, nada & tulis per deck', url: '/dashboard/flashcard', icon: <Layers className="h-4 w-4" /> },
   { type: 'page', title: 'Belajar Lewat Video', description: 'Daftar video Mandarin dengan transkrip, pinyin, dan terjemahan', url: '/dashboard/video', icon: <Video className="h-4 w-4" /> },
+  { type: 'page', title: 'Latihan Mendengar', description: 'Dengarkan percakapan Mandarin dan jawab pertanyaan', url: '/dashboard/latihan-mendengar', icon: <Headphones className="h-4 w-4" /> },
   { type: 'page', title: 'Peta Hanzi', description: 'Eksplorasi koneksi antar karakter Hanzi', url: '/dashboard/peta-hanzi', icon: <Network className="h-4 w-4" /> },
   { type: 'page', title: 'Tulis Hanzi', description: 'Buat lembar latihan menulis Hanzi kustom', url: '/dashboard/tulis-hanzi', icon: <PenLine className="h-4 w-4" /> },
   { type: 'page', title: 'Mini Games', description: 'Permainan untuk belajar Mandarin', url: '/dashboard/games', icon: <Gamepad2 className="h-4 w-4" /> },
@@ -206,6 +207,26 @@ export function DashboardHeader() {
               url: `/dashboard/video/${video.id}`,
               icon: <Video className="h-4 w-4" />,
               category: 'Video'
+            })
+          })
+        }
+
+        const listeningResponse = await fetch("/api/listening/sets", { cache: "no-store" })
+        if (listeningResponse.ok) {
+          const listeningResult = await listeningResponse.json() as { data?: Array<{
+            id: string; title: string; topic: string | null; description: string | null; question_count: number
+          }> }
+          listeningResult.data?.filter(set =>
+            [set.title, set.topic, set.description].some(value => value?.toLocaleLowerCase().includes(normalizedQuery))
+          ).slice(0, 5).forEach(set => {
+            results.push({
+              type: 'page',
+              title: set.title,
+              description: `${set.question_count} soal · Latihan Mendengar`,
+              url: `/dashboard/latihan-mendengar/${set.id}`,
+              icon: <Headphones className="h-4 w-4" />,
+              category: 'Latihan Mendengar',
+              locked: set.question_count < 10,
             })
           })
         }

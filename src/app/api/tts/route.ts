@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js"
 import { after } from "next/server"
 import { EdgeTTS } from "node-edge-tts"
 import { MAX_STORED_CHARS, TTS_BUCKET, ttsStorageKey } from "@/lib/tts-key"
+import { createListeningAdminClient } from "@/lib/listening-practice-server"
 
 export const runtime = "nodejs"
 
@@ -40,7 +41,33 @@ async function isKnownText(text: string) {
     if (error) console.warn(`TTS text lookup failed (${table}):`, error.message)
     else if (data?.length) return true
   }
-  return false
+
+  // Listening dialog lines live inside question_json.dialogue rather than a
+  // standalone content table. Only cache lines belonging to published content.
+  const listeningAdmin = createListeningAdminClient()
+  if (!listeningAdmin) return false
+
+  const { data: matchingQuestions, error: questionError } = await listeningAdmin
+    .from("listening_questions")
+    .select("set_id")
+    .eq("is_published", true)
+    .contains("question_json", { dialogue: [{ hanzi: text }] })
+    .limit(20)
+  if (questionError) {
+    console.warn("TTS listening text lookup failed:", questionError.message)
+    return false
+  }
+
+  const setIds = [...new Set((matchingQuestions ?? []).map(question => question.set_id))]
+  if (setIds.length === 0) return false
+  const { data: publishedSets, error: setError } = await listeningAdmin
+    .from("listening_sets")
+    .select("id")
+    .eq("is_published", true)
+    .in("id", setIds)
+    .limit(1)
+  if (setError) console.warn("TTS listening set lookup failed:", setError.message)
+  return Boolean(publishedSets?.length)
 }
 
 async function storedFiles(voice: string, text: string) {

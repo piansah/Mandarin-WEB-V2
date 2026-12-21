@@ -66,7 +66,7 @@ export default function CeritaListPage() {
 
   if (error) {
     return (
-      <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+      <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center gap-2 px-[10%] py-8 text-center">
         <p className="text-sm text-red-400">Gagal memuat cerita: {error}</p>
       </div>
     )
@@ -74,7 +74,7 @@ export default function CeritaListPage() {
 
   if (sets.length === 0) {
     return (
-      <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center gap-4 px-[10%] py-8 text-center">
         <BookMarked className="h-10 w-10 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">Belum ada cerita yang tersedia.</p>
       </div>
@@ -82,7 +82,7 @@ export default function CeritaListPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-6 px-[10%] py-4 sm:py-6">
       <div className="flex flex-col gap-1 mb-4">
         <div className="flex items-center gap-2">
           <BookMarked className="h-6 w-6 text-primary" />

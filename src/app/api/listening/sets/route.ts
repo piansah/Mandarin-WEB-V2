@@ -1,0 +1,44 @@
+import { createClient } from "@/lib/supabase/server"
+import { createListeningAdminClient } from "@/lib/listening-practice-server"
+import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
+
+export async function GET() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return Response.json({ error: "Silakan masuk untuk membuka latihan." }, { status: 401 })
+
+  const admin = createListeningAdminClient()
+  if (!admin) return Response.json({ error: "Koneksi data latihan belum tersedia." }, { status: 503 })
+
+  const setsQuery = admin.from("listening_sets")
+    .select("id, title, description, level, hsk_level, sort_order")
+    .order("sort_order", { ascending: true })
+    .order("title", { ascending: true })
+  const questionsQuery = admin.from("listening_questions").select("set_id")
+
+  const [{ data: sets, error: setError }, { data: questions, error: questionError }] = await Promise.all([setsQuery, questionsQuery])
+
+  if (setError || questionError) {
+    return Response.json({ error: "Daftar latihan belum dapat dimuat." }, { status: 503 })
+  }
+
+  const listeningSets = sets ?? []
+  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, listeningSets)
+  if (!unlockResult.data) {
+    return Response.json({ error: unlockResult.error }, { status: 503 })
+  }
+
+  const totalCounts = new Map<string, number>()
+  for (const row of questions ?? []) {
+    totalCounts.set(row.set_id, (totalCounts.get(row.set_id) ?? 0) + 1)
+  }
+
+  return Response.json({
+    data: listeningSets.map(set => ({
+      ...set,
+      question_count: totalCounts.get(set.id) ?? 0,
+      unlock_after_deck: unlockResult.data?.get(set.id)?.unlock_after_deck ?? 5,
+      is_unlocked: unlockResult.data?.get(set.id)?.is_unlocked ?? false,
+    })),
+  })
+}

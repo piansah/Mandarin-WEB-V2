@@ -520,7 +520,7 @@ export async function fetchSavedModuleQuizResult(moduleId: string): Promise<Modu
     .from("user_scores")
     .select("score, meta")
     .eq("user_id", user.id)
-    .eq("type", "quiz")
+    .eq("type", "modul_quiz")
     .eq("key", `module:${moduleId}`)
     .maybeSingle()
 
@@ -738,7 +738,7 @@ export async function saveQuizResult(
   if (!user) throw new Error("Sesi pengguna tidak ditemukan; hasil kuis tidak dapat disimpan.")
 
   const wrongCount = Math.max(0, questionCount - correctCount)
-  const { error: quizScoreError } = await saveUserScore("quiz", `module:${moduleId}`, scorePercent, {
+  const { error: quizScoreError } = await saveUserScore("modul_quiz", `module:${moduleId}`, scorePercent, {
     module_quiz: true,
     latest_score: scorePercent,
     passed,

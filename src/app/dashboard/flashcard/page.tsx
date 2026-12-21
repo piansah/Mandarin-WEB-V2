@@ -17,7 +17,7 @@ export default async function FlashcardPage() {
 
   if (error) {
     return (
-      <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-col gap-4 px-[10%] py-4 sm:py-6">
         <h1 className="text-2xl font-bold">Daftar Kata</h1>
         <p className="text-red-400 text-sm">Gagal memuat data: {error.message}</p>
       </div>
@@ -51,7 +51,7 @@ export default async function FlashcardPage() {
   )
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-6 px-[10%] py-4 sm:py-6">
       <VocabularyTabs>
         {deckContent}
       </VocabularyTabs>
