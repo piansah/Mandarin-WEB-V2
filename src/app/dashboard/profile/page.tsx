@@ -19,13 +19,12 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import {
   fetchUserProfile,
   updateAvatar,
-  updateProfileName,
   uploadAvatarPhoto,
   AVATAR_OPTIONS,
   BADGES,
   type UserProfile,
 } from "@/lib/user-profile"
-import { Trophy, Star, Flame, BookOpen, Target, Award, PenLine, Camera, Loader2, FolderHeart, Settings, ChevronDown, Check, LockKeyhole } from "lucide-react"
+import { Trophy, Star, Flame, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, ChevronDown, Check, LockKeyhole } from "lucide-react"
 
 async function compressAvatarImage(file: File): Promise<File> {
   let width = 0
@@ -91,8 +90,6 @@ async function compressAvatarImage(file: File): Promise<File> {
 export default function ProfilePage() {
   const [profile, setProfile] = React.useState<UserProfile | null>(null)
   const [loading, setLoading] = React.useState(true)
-  const [editingName, setEditingName] = React.useState(false)
-  const [newName, setNewName] = React.useState("")
   const [saving, setSaving] = React.useState(false)
   const [uploading, setUploading] = React.useState(false)
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
@@ -113,22 +110,8 @@ export default function ProfilePage() {
     fetchUserProfile().then((p) => {
       setProfile(p)
       setLoading(false)
-      if (p) setNewName(p.displayName)
     })
   }, [])
-
-  const handleSaveName = async () => {
-    if (!newName.trim()) return
-    setSaving(true)
-    const result = await updateProfileName(newName.trim())
-    setSaving(false)
-    if (!result.error) {
-      setEditingName(false)
-      fetchUserProfile().then(setProfile)
-    } else {
-      toast.error(result.error)
-    }
-  }
 
   const handleSelectAvatar = async (avatarId: string) => {
     const option = AVATAR_OPTIONS.find(avatar => avatar.id === avatarId)
@@ -282,34 +265,7 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex-1 flex flex-col items-center md:items-start space-y-2">
-              <div className="flex items-center gap-2">
-                {editingName ? (
-                  <div className="flex flex-col md:flex-row items-center gap-3 w-full">
-                    <input
-                      type="text"
-                      value={newName}
-                      onChange={(e) => setNewName(e.target.value)}
-                      className="text-2xl font-bold bg-transparent border-b-2 border-primary focus:outline-none w-full max-w-[200px] md:max-w-[300px] text-center md:text-left"
-                      maxLength={30}
-                    />
-                    <div className="flex gap-2">
-                      <Button size="sm" onClick={handleSaveName} disabled={saving}>
-                        {saving ? "Menyimpan..." : "Simpan"}
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => { setEditingName(false); setNewName(profile.displayName) }}>
-                        Batal
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 max-w-full">
-                    <h2 className="text-2xl font-bold truncate">{profile.displayName}</h2>
-                    <Button size="sm" variant="ghost" onClick={() => setEditingName(true)} className="shrink-0" aria-label="Edit nama" title="Edit nama">
-                      <PenLine className="h-4 w-4" />
-                    </Button>
-                  </div>
-                )}
-              </div>
+              <h2 className="text-2xl font-medium truncate">{profile.displayName}</h2>
               <p className="text-sm text-muted-foreground">{profile.email}</p>
               <div className="flex items-center gap-2">
                 <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 dark:text-amber-400">

@@ -73,7 +73,14 @@ export function VideoLessonList({ lessons, loadError }: { lessons: VideoLesson[]
             <p className="h-4 w-full truncate font-hanzi text-xs leading-4 text-muted-foreground">{lesson.title_zh}</p>
             {lesson.source_name && <p className="h-4 w-full truncate text-xs leading-4 text-muted-foreground">{lesson.source_name}</p>}
             {lesson.duration_seconds != null && <p className="text-xs leading-4 text-muted-foreground">{formatVideoTime(lesson.duration_seconds)}</p>}
-            <Link href={`/dashboard/video/${lesson.id}`} className={buttonVariants({ className: "w-full" })}>Buka video</Link>
+            <Link
+              href={`/dashboard/video/${lesson.id}`}
+              data-slot="button"
+              data-bottom-accent="on"
+              className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}
+            >
+              Buka video
+            </Link>
           </div>
         </article>)}
         </div>

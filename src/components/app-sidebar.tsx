@@ -294,7 +294,7 @@ export function AppSidebar({
                   </AvatarFallback>
                 </Avatar>
                 <span className="flex min-w-0 flex-1 flex-col items-start group-data-[collapsed=true]/sidebar:hidden">
-                  <span className="max-w-full truncate text-sm font-semibold leading-tight">{user.name}</span>
+                  <span className="max-w-full truncate text-sm font-medium leading-tight">{user.name}</span>
                   <span className="max-w-full truncate text-[11px] leading-tight text-muted-foreground">{user.email}</span>
                 </span>
                 <DropdownMenu>
