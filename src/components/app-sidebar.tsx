@@ -14,6 +14,7 @@ import {
   FolderOpen,
   BookText,
   Video,
+  Headphones,
   Shield,
 } from "lucide-react"
 import {
@@ -82,6 +83,12 @@ const learningItems = [
     subtitle: "Tonton video dan ikuti transkrip",
     url: "/dashboard/video",
     icon: Video,
+  },
+  {
+    title: "Latihan Mendengar",
+    subtitle: "Pahami percakapan dan jawab pertanyaan",
+    url: "/dashboard/latihan-mendengar",
+    icon: Headphones,
   },
   {
     title: "Statistik",

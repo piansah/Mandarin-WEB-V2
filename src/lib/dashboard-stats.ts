@@ -52,6 +52,7 @@ export type DashboardStats = {
 
 const TYPE_LABEL: Record<string, string> = {
   quiz: "Quiz",
+  modul_quiz: "Kuis Modul",
   kal: "Quiz Estafet",
   cerita: "Cerita",
   cerita_quiz: "Quiz Cerita",
@@ -60,6 +61,7 @@ const TYPE_LABEL: Record<string, string> = {
   speaking_session: "Speaking",
   nada_session: "Nada",
   tulis_session: "Tulis Hanzi",
+  listening_session: "Latihan Mendengar",
   modul: "Modul",
   lesson: "Lesson",
   minigame_snake: "Snake",
@@ -87,6 +89,7 @@ export function xpFromKalScore(score: number): number {
 export function calcXPForItem(type: string, score: number): number {
   switch (type) {
     case "quiz":
+    case "modul_quiz":
     case "grammar": // Keep XP for legacy grammar scores without showing the removed feature.
       return xpFromQuizScore(score);
     case "kal":
@@ -99,6 +102,7 @@ export function calcXPForItem(type: string, score: number): number {
       return Math.min(score, XP_CORE);
     case "nada_session":
     case "speaking_session":
+    case "listening_session":
     case "tulis_session":
       return Math.min(score, XP_PRACTICE);
     case "lesson":
@@ -250,7 +254,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats | null> {
       const hanziKeys: string[] = []     // hanzi, kal (kalimat sekarang menggunakan hanzi_sets)
       const grammarKeys: string[] = []   // grammar
       const ceritaKeys: string[] = []    // cerita, cerita_quiz
-      const moduleIds: string[] = []     // lesson (key: "module:{id}")
+      const moduleIds: string[] = []     // modul_quiz, lesson (key: "module:{id}")
 
       const FLASHCARD_TYPES = new Set(["fc_session", "nada_session", "speaking_session", "tulis_session", "quiz"])
 
@@ -259,7 +263,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats | null> {
         else if (r.type === "hanzi" || r.type === "kal") hanziKeys.push(r.key)
         else if (r.type === "grammar") grammarKeys.push(r.key)
         else if (r.type === "cerita" || r.type === "cerita_quiz") ceritaKeys.push(r.key)
-        else if ((r.type === "modul" || r.type === "lesson" || r.type === "quiz") && r.key.startsWith("module:")) {
+        else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
           moduleIds.push(r.key.slice("module:".length))
         }
       }
@@ -314,7 +318,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats | null> {
           resolvedTitle = [gameName, hskLevel, stageNum].filter(Boolean).join(" ")
         } else if (FLASHCARD_TYPES.has(r.type) && /^\d+$/.test(r.key)) {
           resolvedTitle = deckMap[Number(r.key)] ?? `Deck #${r.key}`
-        } else if ((r.type === "modul" || r.type === "lesson" || r.type === "quiz") && r.key.startsWith("module:")) {
+        } else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
           const modId = r.key.slice("module:".length)
           resolvedTitle = moduleMap[modId] ?? "Modul Pembelajaran"
         } else if (keyTitleMap[r.key]) {
@@ -330,7 +334,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats | null> {
         const isMinigame = r.type.startsWith("minigame_")
         return {
           key: resolvedTitle,
-          typeLabel: r.type === "quiz" && r.key.startsWith("module:") ? "Kuis Modul" : TYPE_LABEL[r.type] ?? r.type,
+          typeLabel: TYPE_LABEL[r.type] ?? r.type,
           score: r.score,
           xp: isMinigame ? null : xp, // No XP for minigames
           timeAgo: timeAgo(r.updated_at ?? new Date().toISOString()),

@@ -10,7 +10,7 @@ export default async function EstafetPage() {
     .order("sort_order", { ascending: true })
 
   if (error) {
-    return <div className="p-6"><p className="text-sm text-destructive">Gagal memuat daftar Estafet: {error.message}</p></div>
+    return <div className="px-[10%] py-4 text-sm text-destructive sm:py-6">Gagal memuat daftar Estafet: {error.message}</div>
   }
 
   const sets: CumulativeFlashcardSet[] = (data ?? []).map((set) => ({
@@ -25,7 +25,7 @@ export default async function EstafetPage() {
   }))
 
   return (
-    <main className="flex w-full flex-col gap-6 p-6">
+    <main className="flex w-full flex-col gap-6 px-[10%] py-4 sm:py-6">
       <header className="mb-4 flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <BookText className="h-6 w-6 text-primary" aria-hidden="true" />

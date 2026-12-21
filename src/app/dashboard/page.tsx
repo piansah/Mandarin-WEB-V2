@@ -787,7 +787,7 @@ export default function DashboardPage() {
         </div>
         <h1 className="text-3xl sm:text-4xl font-normal tracking-tight">
           <span className="text-foreground/90">Halo, </span>
-          <span className="font-extrabold text-foreground capitalize">{stats.displayName.toLowerCase()}</span>
+          <span className="font-medium text-foreground capitalize">{stats.displayName.toLowerCase()}</span>
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground mt-0.5">
           Ayo lanjutkan perjalanan belajar Mandarinmu!

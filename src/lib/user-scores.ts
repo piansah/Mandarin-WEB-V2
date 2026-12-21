@@ -5,6 +5,7 @@ import { localDateString } from "@/lib/local-date"
 // supabase/functions/get-user-stats/index.ts
 export type ScoreType =
   | "quiz"
+  | "modul_quiz"
   | "grammar"
   | "kal"
   | "hanzi"
@@ -13,6 +14,7 @@ export type ScoreType =
   | "fc_session"
   | "nada_session"
   | "speaking_session"
+  | "listening_session"
   | "tulis_session"
   | "nada_word"
   | "lesson"

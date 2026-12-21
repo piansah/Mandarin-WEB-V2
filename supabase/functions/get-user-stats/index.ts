@@ -45,6 +45,7 @@ function calcXPFromRows(rows: ScoreRow[]): number {
     switch (type) {
       // Tier 1: Core Learning (36 XP)
       case "quiz":
+      case "modul_quiz":
       case "grammar":
         xp += xpFromQuizScore(score);
         break;
@@ -62,6 +63,7 @@ function calcXPFromRows(rows: ScoreRow[]): number {
         break;
 
       // Tier 2: Practice (24 XP)
+      case "listening_session":
       case "nada_session":
       case "speaking_session":
       case "tulis_session":
