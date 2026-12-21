@@ -73,6 +73,7 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [playbackRate, setPlaybackRate] = React.useState(1)
   const [availableRates, setAvailableRates] = React.useState<number[]>([1])
+  const controlsDisabled = !ready || failed
   const speedOptions = SPEED_OPTIONS.filter(option => availableRates.includes(option.rate))
   const selectedSpeed = speedOptions.reduce((closest, option) =>
     Math.abs(option.rate - playbackRate) < Math.abs(closest.rate - playbackRate) ? option : closest, SPEED_OPTIONS[0])
@@ -196,8 +197,8 @@ export function VideoLessonPlayer({ lesson, segments }: { lesson: VideoLesson; s
       <Button size="sm" variant={autoScroll ? "default" : "outline"} aria-pressed={autoScroll} onClick={() => { lastManualScroll.current = 0; setAutoScroll(value => !value) }}><ListRestart /> Auto-scroll</Button>
       <Button size="sm" variant={showPinyin ? "default" : "outline"} aria-pressed={showPinyin} onClick={() => setShowPinyin(v => !v)}><Eye /> Pinyin</Button>
       <Button size="sm" variant={showTranslation ? "default" : "outline"} aria-pressed={showTranslation} onClick={() => setShowTranslation(v => !v)}><Languages /> Arti</Button>
-      <Select value={String(selectedSpeed.rate)} disabled={!ready || failed} onValueChange={value => player.current?.setPlaybackRate(Number(value))}>
-        <SelectTrigger hideIcon aria-label="Kecepatan video dan transkrip" data-slot="button" data-bottom-accent="on"
+      <Select value={String(selectedSpeed.rate)} disabled={controlsDisabled} onValueChange={value => player.current?.setPlaybackRate(Number(value))}>
+        <SelectTrigger disabled={controlsDisabled} hideIcon aria-label="Kecepatan video dan transkrip" data-slot="button" data-bottom-accent="on"
           className={buttonVariants({ size: "sm", className: "w-auto gap-1.5" })}>
           <Gauge className="size-3.5" />
           <SelectValue />

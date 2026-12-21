@@ -178,7 +178,7 @@ export function VideoAdmin({ lessons, loadError }: { lessons: VideoLesson[]; loa
           {lesson.is_published && <Link href={`/dashboard/video/${lesson.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Eye /> Lihat</Link>}
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void downloadVideo(lesson.id)}><Download /> Export JSON</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(() => setVideoPublished(lesson.id, !lesson.is_published), lesson.is_published ? "Materi dijadikan draf." : "Materi diterbitkan.")}>{lesson.is_published ? "Jadikan draf" : "Terbitkan"}</Button>
-          <Link href={`/dashboard/admin/video/${lesson.id}/edit`} aria-label={`Edit ${lesson.title}`} title="Edit" className={buttonVariants({ variant: "outline", size: "icon-sm" })}><Pencil /></Link>
+          <Link href={`/dashboard/admin/video?edit=${encodeURIComponent(lesson.id)}`} aria-label={`Edit ${lesson.title}`} title="Edit" className={buttonVariants({ variant: "outline", size: "icon-sm" })}><Pencil /></Link>
           <Button size="icon-sm" variant="destructive" aria-label={`Hapus ${lesson.title}`} title="Hapus" disabled={busy} onClick={() => { setDeleteTitle(""); setDeleteError(""); setConfirmId(lesson.id) }}><Trash2 /></Button>
         </div>
         </article>)}
