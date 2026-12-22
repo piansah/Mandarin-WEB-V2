@@ -6,6 +6,7 @@ import { isHanzi, splitPinyin as splitHanziPinyin } from "./hanzi-utils"
 export type GlobalWord = {
   id: string | number
   set_id?: number
+  set_title?: string | null
   hanzi: string
   pinyin: string | null
   arti: string | null
@@ -18,6 +19,7 @@ export type GlobalWord = {
 export type SegmentedWord = {
   id?: string | number
   set_id?: number
+  set_title?: string | null
   source?: "hsk" | "compound"
   hanzi: string
   pinyin?: string | null
@@ -326,7 +328,7 @@ function getSegmentWordMap(): Map<string, GlobalWord> {
 
 const DB_NAME = "hanzi_cache_db"
 const STORE_NAME = "hanzi_store"
-const CACHE_KEY = "global_search_v6" // Bump version to force refresh for updated word class labels
+const CACHE_KEY = "global_search_v7" // Include source deck title for vocabulary search results
 
 async function getIDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -391,10 +393,12 @@ export async function initGlobalSearchCache(forceRefresh = false) {
 
     const setHskMap: Record<number, number> = {}
     const setBadgeMap: Record<number, string> = {}
+    const setTitleMap: Record<number, string> = {}
     if (sets) {
       sets.forEach((s) => {
         setHskMap[s.id] = s.hsk_level || 1
         setBadgeMap[s.id] = s.badge || ""
+        setTitleMap[s.id] = s.title
       })
     }
 
@@ -439,6 +443,7 @@ export async function initGlobalSearchCache(forceRefresh = false) {
     const hskMapped: GlobalWord[] = (cards || []).map((c) => ({
       ...c,
       source: "hsk" as const,
+      set_title: c.set_id ? setTitleMap[c.set_id] ?? null : null,
       hsk_level: c.set_id ? (setHskMap[c.set_id] || 1) : 1,
       badge: c.set_id ? setBadgeMap[c.set_id] : null,
     }))
@@ -596,6 +601,7 @@ export function segmentText(text: string): SegmentedWord[] {
         result.push({
           id: wordData.id,
           set_id: wordData.set_id,
+          set_title: wordData.set_title,
           source: wordData.source,
           hanzi: candidate,
           pinyin: wordData.pinyin,

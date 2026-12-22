@@ -31,12 +31,13 @@ import { prefetchStoredTts, speakParagraph } from "@/lib/tts"
 import { segmentSentenceByPinyin } from "@/lib/hanzi-segmentation"
 import { saveUserScore, getEstafetPracticeScores, getHanziReadProgressBySet, saveHanziReadProgress, deleteUserScore } from "@/lib/user-scores"
 import { checkUserContentReports } from "@/lib/bug-reports"
+import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
 import styles from "./page.module.css"
 
 type HanziSet = {
   key: string
   title: string
-  sub: string
+  subtitle: string
   hsk_level: number
   sort_order: number
 }
@@ -163,7 +164,7 @@ export default function CumulativeFlashcardSessionPage() {
 
     async function load() {
       const [setResult, itemsResult] = await Promise.all([
-        supa.from("hanzi_sets").select("key, title, sub, hsk_level, sort_order").eq("key", key).single(),
+        supa.from("hanzi_sets").select("key, title, hsk_level, sort_order").eq("key", key).single(),
         supa
           .from("hanzi_items")
           .select("id, section_label, section_tag, sort_order, hanzi, pinyin, arti, user_contribution")
@@ -211,7 +212,10 @@ export default function CumulativeFlashcardSessionPage() {
 
       const restored = Object.fromEntries(restoredIds.map((id) => [id, 2])) as Record<number, 0 | 1 | 2>
 
-      setSet(setResult.data)
+      setSet({
+        ...setResult.data,
+        subtitle: getHanziSetDeckDescription(itemsResult.data),
+      })
       setItems(itemsResult.data ?? [])
       setQuizKey(quizKey)
       setStateById(restored)
@@ -381,7 +385,7 @@ export default function CumulativeFlashcardSessionPage() {
       <div className="flex flex-col flex-1 select-none relative z-10 min-h-0">
         <PracticeHeader
           title={set.title}
-          subtitle={set.sub}
+          subtitle={set.subtitle}
           progress={progress}
           rightContent={`${completedCount}/${items.length}`}
           showStats={false}

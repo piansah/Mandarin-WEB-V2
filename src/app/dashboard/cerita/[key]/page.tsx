@@ -22,6 +22,7 @@ import {
   Gauge,
   CheckCircle2,
   XCircle,
+  Lock,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -35,6 +36,7 @@ import { saveUserScore } from "@/lib/user-scores"
 import { shuffle } from "@/lib/array-utils"
 import { PracticeHeader } from "@/components/practice-header"
 import { initGlobalSearchCache, segmentText, type SegmentedWord } from "@/lib/hanzi-segmentation"
+import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import styles from "./page.module.css"
 
 type QuizQuestion = {
@@ -115,6 +117,8 @@ export default function CeritaReadPage() {
   const [data, setData] = React.useState<CeritaDetail | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [lockedAfterDeck, setLockedAfterDeck] = React.useState<number | null>(null)
+  const [lockedAfterSessionTitle, setLockedAfterSessionTitle] = React.useState<string | null>(null)
 
   const [fontLevel, setFontLevel] = React.useState(2)
   const [pct, setPct] = React.useState(0)
@@ -262,6 +266,15 @@ export default function CeritaReadPage() {
   const rootRef = React.useRef<HTMLDivElement>(null)
   const quizPanelRef = React.useRef<HTMLDivElement>(null)
   const lastSavedPctRef = React.useRef(-1)
+  const readingCompletionSavedRef = React.useRef<string | null>(null)
+
+  const saveReadingCompletion = React.useCallback(() => {
+    if (readingCompletionSavedRef.current === key) return
+    readingCompletionSavedRef.current = key
+    void saveUserScore("cerita", key, 100).catch(() => {
+      if (readingCompletionSavedRef.current === key) readingCompletionSavedRef.current = null
+    })
+  }, [key])
 
   // Target level highlight: story ber-badge "HSK 1" -> hanya kosakata
   // hsk_level === 1 yang di-highlight/klik. Kata di luar level itu (termasuk
@@ -328,6 +341,63 @@ export default function CeritaReadPage() {
     let cancelled = false
 
     async function load() {
+      setLoading(true)
+      setError(null)
+      setData(null)
+      setLockedAfterDeck(null)
+      setLockedAfterSessionTitle(null)
+
+      const { data: { user }, error: authError } = await supa.auth.getUser()
+      if (cancelled) return
+      if (authError || !user) {
+        setError("Silakan masuk untuk membuka cerita.")
+        setLoading(false)
+        return
+      }
+
+      const setsRes = await supa
+        .from("cerita_sets")
+        .select("id, key, title, hsk_level, sort_order")
+        .eq("is_published", true)
+        .order("hsk_level", { ascending: true })
+        .order("sort_order", { ascending: true })
+        .order("title", { ascending: true })
+      if (cancelled) return
+      if (setsRes.error) {
+        setError("Aturan akses cerita belum dapat diperiksa.")
+        setLoading(false)
+        return
+      }
+
+      const sets = setsRes.data ?? []
+      const currentSet = sets.find(set => set.key === key)
+      if (!currentSet) {
+        setError("Cerita tidak ditemukan.")
+        setLoading(false)
+        return
+      }
+      const localProgress = getCeritaProgress()
+      const unlockResult = await getListeningUnlockStatuses(supa, user.id, sets.map(set => ({
+        id: String(set.id),
+        title: set.title,
+        hsk_level: set.hsk_level,
+        sort_order: set.sort_order ?? 0,
+        session_key: set.key,
+      })), "reading", Object.entries(localProgress).filter(([, progress]) => progress >= 95).map(([storyKey]) => storyKey))
+      if (cancelled) return
+      if (!unlockResult.data) {
+        setError(unlockResult.error ?? "Progres deck atau sesi sebelumnya belum dapat dibaca.")
+        setLoading(false)
+        return
+      }
+      const unlockStatus = unlockResult.data.get(String(currentSet.id))
+      if (!unlockStatus?.is_unlocked) {
+        setLockedAfterDeck(unlockStatus?.unlock_after_deck ?? 5)
+        setLockedAfterSessionTitle(unlockStatus?.previous_session_title ?? null)
+        setLoading(false)
+        return
+      }
+
       const [metaRes, parasRes] = await Promise.all([
         supa.from("cerita_sets").select("title, title_zh, badge, quiz_questions").eq("key", key).single(),
         supa.from("cerita_paragraphs").select("para_index, hanzi_text").eq("cerita_key", key).order("para_index", { ascending: true }),
@@ -486,6 +556,7 @@ export default function CeritaReadPage() {
         const sentenceRatio = sent.end / Math.max(1, paraText.length)
         const currentProgressRatio = (i + sentenceRatio) / data.paragraphs.length
         const calculatedPct = Math.min(100, Math.round(currentProgressRatio * 100))
+        if (calculatedPct >= 95) saveReadingCompletion()
 
         setPct((prev) => {
           const next = Math.max(prev, calculatedPct)
@@ -516,8 +587,9 @@ export default function CeritaReadPage() {
       setPct(100)
       lastSavedPctRef.current = 100
       setCeritaProgress(key, 100)
+      saveReadingCompletion()
     }
-  }, [data, storySegments, key])
+  }, [data, storySegments, key, saveReadingCompletion])
 
   function toggleAutoplay() {
     if (autoplayOn) stopAutoplay()
@@ -693,6 +765,7 @@ export default function CeritaReadPage() {
       saveUserScore("cerita_quiz", key, scorePct).catch(() => {
         // gagal simpan (mis. offline) — tidak mengganggu UX, user tetap lihat hasil kuis
       })
+      saveReadingCompletion()
       return
     }
     setQuizIdx(nextIdx)
@@ -700,6 +773,25 @@ export default function CeritaReadPage() {
   }
 
   if (loading) return <PageLoader />
+
+  if (lockedAfterDeck !== null) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center p-6">
+        <Card className="w-full max-w-md border-border/60 text-center">
+          <CardContent className="flex flex-col items-center gap-3 p-6">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><Lock className="size-5" /></span>
+            <h1 className="text-lg font-semibold">Cerita terkunci</h1>
+            <p className="text-sm text-muted-foreground">
+              {lockedAfterSessionTitle
+                ? `Selesaikan bacaan sebelumnya (${lockedAfterSessionTitle}) untuk membuka cerita ini.`
+                : `Selesaikan quiz Flashcard Deck ${lockedAfterDeck} untuk membuka cerita ini.`}
+            </p>
+            <Link href="/dashboard/cerita" className={buttonVariants({ variant: "outline", className: "mt-2" })}>Kembali ke Membaca</Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   if (error || !data) {
     return (

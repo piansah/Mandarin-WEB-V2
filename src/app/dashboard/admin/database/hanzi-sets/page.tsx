@@ -33,7 +33,6 @@ interface HanziSet {
   id: number
   key: string
   title: string
-  sub: string
   description: string | null
   badge: string
   hsk_level: number
@@ -47,7 +46,7 @@ export default function HanziSetsPage() {
   const supa = useSupabase()
   const queryClient = useQueryClient()
 
-  const EMPTY_FORM = { key: "", title: "", sub: "", description: "", badge: "", hsk_level: 1, sort_order: 0, unlock_after: 0 }
+  const EMPTY_FORM = { key: "", title: "", description: "", badge: "", hsk_level: 1, sort_order: 0, unlock_after: 0 }
   const [searchQuery, setSearchQuery] = React.useState("")
   const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [showAddModal, setShowAddModal] = React.useState(false)
@@ -86,7 +85,7 @@ export default function HanziSetsPage() {
   const addMutation = useMutation({
     mutationFn: async () => {
       const { error } = await supa.from("hanzi_sets").insert({
-        key: formData.key, title: formData.title, sub: formData.sub,
+        key: formData.key, title: formData.title,
         description: formData.description || null, badge: formData.badge,
         hsk_level: formData.hsk_level, sort_order: formData.sort_order, unlock_after: formData.unlock_after
       })
@@ -113,7 +112,7 @@ export default function HanziSetsPage() {
     mutationFn: async () => {
       if (!editingSet) return
       const { error } = await supa.from("hanzi_sets").update({
-        key: formData.key, title: formData.title, sub: formData.sub,
+        key: formData.key, title: formData.title,
         description: formData.description || null, badge: formData.badge,
         hsk_level: formData.hsk_level, sort_order: formData.sort_order, unlock_after: formData.unlock_after
       }).eq("id", editingSet.id)
@@ -174,7 +173,7 @@ export default function HanziSetsPage() {
   const openEditModal = (set: HanziSet) => {
     setEditingSet(set)
     setFormData({
-      key: set.key, title: set.title, sub: set.sub,
+      key: set.key, title: set.title,
       description: set.description || "", badge: set.badge,
       hsk_level: set.hsk_level, sort_order: set.sort_order, unlock_after: set.unlock_after
     })
@@ -182,14 +181,13 @@ export default function HanziSetsPage() {
 
   const openAddModal = () => {
     setEditingSet(null)
-    setFormData({ key: "", title: "", sub: "", description: "", badge: "", hsk_level: 1, sort_order: 0, unlock_after: 0 })
+    setFormData({ key: "", title: "", description: "", badge: "", hsk_level: 1, sort_order: 0, unlock_after: 0 })
     setShowAddModal(true)
   }
 
   const filteredSets = sets.filter(set =>
     set.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    set.key.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    set.sub.toLowerCase().includes(searchQuery.toLowerCase())
+    set.key.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   // Pagination logic (server-side)
@@ -251,7 +249,6 @@ export default function HanziSetsPage() {
                   <TableHead>ID</TableHead>
                   <TableHead>Key</TableHead>
                   <TableHead>Title</TableHead>
-                  <TableHead>Sub</TableHead>
                   <TableHead>HSK Level</TableHead>
                   <TableHead>Badge</TableHead>
                   <TableHead>Unlock After</TableHead>
@@ -265,7 +262,6 @@ export default function HanziSetsPage() {
                     <TableCell className="font-medium">{set.id}</TableCell>
                     <TableCell className="font-mono text-xs">{set.key}</TableCell>
                     <TableCell>{set.title}</TableCell>
-                    <TableCell className="max-w-xs truncate">{set.sub}</TableCell>
                     <TableCell>
                       <Badge variant="outline">HSK {set.hsk_level}</Badge>
                     </TableCell>
@@ -333,14 +329,6 @@ export default function HanziSetsPage() {
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="Contoh: HSK 1 Basics"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Sub</label>
-                <Input
-                  value={formData.sub}
-                  onChange={(e) => setFormData({ ...formData, sub: e.target.value })}
-                  placeholder="Deskripsi singkat..."
                 />
               </div>
               <div className="space-y-2">

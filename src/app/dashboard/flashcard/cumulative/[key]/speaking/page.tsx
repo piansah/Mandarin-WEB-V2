@@ -19,6 +19,7 @@ import { TonePinyin } from "@/components/tone-pinyin"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { saveUserScore } from "@/lib/user-scores"
+import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
 import {
   scorePronunciation,
   classifyPronunciation,
@@ -30,7 +31,7 @@ import styles from "./page.module.css"
 type HanziSet = {
   key: string
   title: string
-  sub: string
+  subtitle: string
 }
 
 type HanziItem = {
@@ -114,7 +115,7 @@ export default function SpeakingPracticePage() {
 
     async function load() {
       const [setResult, itemsResult] = await Promise.all([
-        supa.from("hanzi_sets").select("key, title, sub").eq("key", key).single(),
+        supa.from("hanzi_sets").select("key, title").eq("key", key).single(),
         supa
           .from("hanzi_items")
           .select("id, section_label, section_tag, sort_order, hanzi, pinyin, arti")
@@ -134,8 +135,11 @@ export default function SpeakingPracticePage() {
         return
       }
 
-      setSet(setResult.data)
       const allItems = itemsResult.data ?? []
+      setSet({
+        ...setResult.data,
+        subtitle: getHanziSetDeckDescription(allItems),
+      })
       const shuffledItems = shuffle(allItems)
       const selectedItems = shuffledItems.slice(0, 20)
       setItems(selectedItems)
@@ -353,7 +357,7 @@ export default function SpeakingPracticePage() {
         {/* Header */}
         <PracticeHeader
           title="Latihan Speaking"
-          subtitle={set.title}
+          subtitle={set.subtitle}
           progress={progress}
           rightContent={`${currentIndex + 1}/${items.length}`}
           showStats={false}

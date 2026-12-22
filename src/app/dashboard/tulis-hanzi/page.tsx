@@ -19,6 +19,7 @@ export default function TulisHanziPage() {
   const supa = useSupabase()
   const unlockedHSK = useUnlockedHSK()
   const [selectedWords, setSelectedWords] = React.useState<VocabularyWord[]>([])
+  const selectedWordsRef = React.useRef<VocabularyWord[]>([])
   const [selectedIndex, setSelectedIndex] = React.useState(0)
   const [hydrated, setHydrated] = React.useState(false)
 
@@ -28,7 +29,16 @@ export default function TulisHanziPage() {
       const saved = localStorage.getItem(STORAGE_KEY)
       if (saved) {
         const parsed = JSON.parse(saved) as VocabularyWord[]
-        if (Array.isArray(parsed)) setSelectedWords(parsed)
+        if (Array.isArray(parsed)) {
+          const seen = new Set<string>()
+          const uniqueWords = parsed.filter((word) => {
+            if (!word || typeof word.hanzi !== "string" || seen.has(word.hanzi)) return false
+            seen.add(word.hanzi)
+            return true
+          })
+          selectedWordsRef.current = uniqueWords
+          setSelectedWords(uniqueWords)
+        }
       }
     } catch {
       // abaikan
@@ -50,7 +60,8 @@ export default function TulisHanziPage() {
   const safeIndex = Math.min(selectedIndex, Math.max(selectedWords.length - 1, 0))
 
   const handleAddWords = (words: VocabularyWord[]) => {
-    const currentSet = new Set(selectedWords.map((w) => w.hanzi))
+    const currentWords = selectedWordsRef.current
+    const currentSet = new Set(currentWords.map((w) => w.hanzi))
     const seen = new Set<string>()
     const newWords = words.filter((w) => {
       if (currentSet.has(w.hanzi) || seen.has(w.hanzi)) return false
@@ -63,25 +74,32 @@ export default function TulisHanziPage() {
       return
     }
 
-    const room = MAX_WORDS - selectedWords.length
+    const room = MAX_WORDS - currentWords.length
     if (newWords.length > room) {
       toast.info(`Maksimal ${MAX_WORDS} kata per lembar (sisa ${room})`)
       return
     }
 
-    setSelectedWords((prev) => [...prev, ...newWords])
+    const nextWords = [...currentWords, ...newWords]
+    selectedWordsRef.current = nextWords
+    setSelectedWords(nextWords)
     toast.success(`Ditambahkan ${newWords.length} kata`)
   }
 
   const handleRemoveWord = (hanzi: string) => {
-    setSelectedWords((prev) => prev.filter((w) => w.hanzi !== hanzi))
+    const nextWords = selectedWordsRef.current.filter((w) => w.hanzi !== hanzi)
+    selectedWordsRef.current = nextWords
+    setSelectedWords(nextWords)
   }
 
   const handleRemoveChapter = (chapterId: string | number) => {
-    setSelectedWords((prev) => prev.filter((w) => w.set_id !== chapterId))
+    const nextWords = selectedWordsRef.current.filter((w) => w.set_id !== chapterId)
+    selectedWordsRef.current = nextWords
+    setSelectedWords(nextWords)
   }
 
   const handleClearAll = () => {
+    selectedWordsRef.current = []
     setSelectedWords([])
     setSelectedIndex(0)
     toast.success("Semua kata dihapus")

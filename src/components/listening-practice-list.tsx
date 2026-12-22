@@ -17,6 +17,8 @@ type ListeningSet = {
   question_count: number
   unlock_after_deck: number
   is_unlocked: boolean
+  locked_by_previous_session: boolean
+  previous_session_title: string | null
 }
 
 export function ListeningPracticeList() {
@@ -56,7 +58,7 @@ export function ListeningPracticeList() {
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <Headphones className="size-6 text-primary" aria-hidden="true" />
-          <h1 className="text-2xl font-bold tracking-tight">Latihan Mendengar</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Mendengarkan</h1>
         </div>
         <p className="text-sm text-muted-foreground">Dengarkan percakapan Mandarin, lalu pilih jawaban yang paling tepat.</p>
         <p className="mt-2 text-xs text-muted-foreground">Setiap sesi berisi 10 soal. Teks, pinyin, dan arti tersedia sebagai bantuan belajar.</p>
@@ -86,6 +88,9 @@ export function ListeningPracticeList() {
             <section aria-label="Paket latihan mendengar" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {visibleSets.map(set => {
                 const ready = set.question_count >= 10
+                const lockedTitle = set.locked_by_previous_session
+                  ? `Selesaikan sesi sebelumnya: ${set.previous_session_title ?? "paket sebelumnya"}`
+                  : `Selesaikan quiz Flashcard Deck ${set.unlock_after_deck}`
                 return (
                   <Card key={set.id} className="flex h-full flex-col">
                     <CardContent className="flex h-full flex-col gap-4 p-5">
@@ -99,7 +104,13 @@ export function ListeningPracticeList() {
                       </div>
                       <div className="mt-auto flex items-center gap-2">
                         {!set.is_unlocked ? (
-                          <Button type="button" className="w-full" disabled title={`Selesaikan quiz Flashcard Deck ${set.unlock_after_deck}`}>
+                          <Button
+                            type="button"
+                            data-bottom-accent="off"
+                            className="w-full bg-muted text-muted-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))] disabled:opacity-100"
+                            disabled
+                            title={lockedTitle}
+                          >
                             <Lock className="size-4" /> Terkunci
                           </Button>
                         ) : ready ? (

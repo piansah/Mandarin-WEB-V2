@@ -15,21 +15,23 @@ export async function GET() {
     .order("sort_order", { ascending: true })
     .order("title", { ascending: true })
   const questionsQuery = admin.from("listening_questions").select("set_id")
+  const [setsResult, questionsResult] = await Promise.all([
+    setsQuery,
+    questionsQuery,
+  ])
 
-  const [{ data: sets, error: setError }, { data: questions, error: questionError }] = await Promise.all([setsQuery, questionsQuery])
-
-  if (setError || questionError) {
+  if (setsResult.error || questionsResult.error) {
     return Response.json({ error: "Daftar latihan belum dapat dimuat." }, { status: 503 })
   }
 
-  const listeningSets = sets ?? []
+  const listeningSets = setsResult.data ?? []
   const unlockResult = await getListeningUnlockStatuses(supabase, user.id, listeningSets)
   if (!unlockResult.data) {
-    return Response.json({ error: unlockResult.error }, { status: 503 })
+    return Response.json({ error: unlockResult.error ?? "Progres sesi belum dapat dibaca." }, { status: 503 })
   }
 
   const totalCounts = new Map<string, number>()
-  for (const row of questions ?? []) {
+  for (const row of questionsResult.data ?? []) {
     totalCounts.set(row.set_id, (totalCounts.get(row.set_id) ?? 0) + 1)
   }
 
@@ -37,8 +39,10 @@ export async function GET() {
     data: listeningSets.map(set => ({
       ...set,
       question_count: totalCounts.get(set.id) ?? 0,
-      unlock_after_deck: unlockResult.data?.get(set.id)?.unlock_after_deck ?? 5,
-      is_unlocked: unlockResult.data?.get(set.id)?.is_unlocked ?? false,
+      unlock_after_deck: unlockResult.data.get(set.id)?.unlock_after_deck ?? 5,
+      is_unlocked: unlockResult.data.get(set.id)?.is_unlocked ?? false,
+      locked_by_previous_session: unlockResult.data.get(set.id)?.locked_by_previous_session ?? false,
+      previous_session_title: unlockResult.data.get(set.id)?.previous_session_title ?? null,
     })),
   })
 }

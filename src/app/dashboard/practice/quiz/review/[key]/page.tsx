@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog"
 import styles from "../../[key]/page.module.css"
 import { toast } from "sonner"
+import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
 
 type HanziItem = {
   id: number
@@ -232,7 +233,7 @@ export default function CumulativeQuizPracticePage() {
 
       // Ambil metadata & items lebih awal agar selalu tersedia saat reload / retry
       const [metaRes, itemsRes] = await Promise.all([
-        supa.from("hanzi_sets").select("title,sub").eq("key", key).single(),
+        supa.from("hanzi_sets").select("title").eq("key", key).single(),
         supa
           .from("hanzi_items")
           .select("id, section_label, section_tag, sort_order, hanzi, pinyin, arti, user_contribution")
@@ -254,10 +255,11 @@ export default function CumulativeQuizPracticePage() {
 
       const items = (itemsRes.data ?? []) as HanziItem[]
       itemsRef.current = items
+      const setDescription = getHanziSetDeckDescription(items)
 
       if (items.length === 0) {
         setQuizTitle(metaRes.data?.title ?? "")
-        setQuizSub(metaRes.data?.sub ?? "")
+        setQuizSub(setDescription)
         setAllQ([])
         setLoading(false)
         return
@@ -279,7 +281,7 @@ export default function CumulativeQuizPracticePage() {
       if (savedSectionsAreCurrent && !state?.submitted && hoursDiff < 24) {
         if (!cancelled) {
           setQuizTitle(metaRes.data.title)
-          setQuizSub(metaRes.data.sub)
+          setQuizSub(setDescription)
           setAllQ(hydrateKalimatQuizDetails(savedQ, items))
           setAnswered(savedAnswered)
           setSubmitted(false)
@@ -304,7 +306,7 @@ export default function CumulativeQuizPracticePage() {
 
       if (!cancelled && (state?.submitted || dbScore)) {
         setQuizTitle(metaRes.data.title)
-        setQuizSub(metaRes.data.sub)
+        setQuizSub(setDescription)
 
         if (state?.submitted && savedSectionsAreCurrent) {
           // Ada detail jawaban lokal -> tampilkan dengan detail
@@ -332,7 +334,7 @@ export default function CumulativeQuizPracticePage() {
       localStorage.setItem("hsk_kal_state", JSON.stringify(saved))
 
       setQuizTitle(metaRes.data.title)
-      setQuizSub(metaRes.data.sub)
+      setQuizSub(setDescription)
       setAllQ(built)
       setAnswered({})
       setSubmitted(false)

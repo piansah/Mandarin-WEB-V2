@@ -554,7 +554,6 @@ export type Database = {
           id: number
           key: string
           sort_order: number
-          sub: string
           title: string
           unlock_after: number
           updated_at: string
@@ -567,7 +566,6 @@ export type Database = {
           id?: number
           key: string
           sort_order?: number
-          sub: string
           title: string
           unlock_after?: number
           updated_at?: string
@@ -580,7 +578,6 @@ export type Database = {
           id?: number
           key?: string
           sort_order?: number
-          sub?: string
           title?: string
           unlock_after?: number
           updated_at?: string

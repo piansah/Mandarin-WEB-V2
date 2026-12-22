@@ -61,7 +61,7 @@ const TYPE_LABEL: Record<string, string> = {
   speaking_session: "Speaking",
   nada_session: "Nada",
   tulis_session: "Tulis Hanzi",
-  listening_session: "Latihan Mendengar",
+  listening_session: "Mendengarkan",
   modul: "Modul",
   lesson: "Lesson",
   minigame_snake: "Snake",
@@ -189,7 +189,10 @@ export function timeAgo(iso: string): string {
 
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
 
-export async function fetchDashboardStats(): Promise<DashboardStats | null> {
+export async function fetchDashboardStats(options: {
+  forceRefresh?: boolean
+  onRefresh?: (stats: DashboardStats) => void
+} = {}): Promise<DashboardStats | null> {
   const supa = createClient()
   // Dashboard only needs the signed-in user's id for RLS-filtered reads.
   // getSession reads the already-persisted client session; getUser adds an
@@ -207,6 +210,15 @@ export async function fetchDashboardStats(): Promise<DashboardStats | null> {
     try {
       const { data, timestamp } = JSON.parse(cached)
       if (Date.now() - timestamp < CACHE_DURATION) {
+        return data
+      }
+      if (!options.forceRefresh && data) {
+        // Show the last dashboard snapshot immediately, then refresh it in
+        // the background so returning users do not wait through a full-page
+        // skeleton when the short cache has expired.
+        void fetchDashboardStats({ forceRefresh: true })
+          .then((fresh) => { if (fresh) options.onRefresh?.(fresh) })
+          .catch(() => undefined)
         return data
       }
     } catch {

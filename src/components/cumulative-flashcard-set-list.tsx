@@ -14,7 +14,6 @@ import { toast } from "sonner";
 export type CumulativeFlashcardSet = {
   key: string;
   title: string;
-  sub: string;
   description: string | null;
   badge: string;
   hsk_level: number;

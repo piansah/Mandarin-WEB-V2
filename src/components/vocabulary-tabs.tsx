@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { BookOpen, Search, Camera, Loader2, Clock, X, Sparkles, ChevronDown, SlidersHorizontal, MoreHorizontal, Flag } from "lucide-react"
+import { BookOpen, Search, Camera, Loader2, Clock, X, Sparkles, ChevronDown, SlidersHorizontal, MoreHorizontal, Flag, FolderOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import dynamic from "next/dynamic"
 
@@ -546,6 +546,10 @@ function VocabularySearch() {
                   hskLevel={hskLevel}
                   badge={badge}
                   arti={arti}
+                  onOpenDeck={item.source === "hsk" && item.set_id != null
+                    ? () => router.push(`/dashboard/flashcard/${item.set_id}`)
+                    : undefined}
+                  deckTitle={item.source === "hsk" ? item.set_title ?? null : null}
                   onOpen={() => {
                     const path = getWordDetailPath(item)
                     if (path) router.push(`${path}?from=search`)
@@ -569,7 +573,7 @@ function VocabularySearch() {
   )
 }
 
-function VocabularyRow({ item, hskLevel, badge, arti, onOpen, onReport }: { item: GlobalWord | SegmentedWord; hskLevel: number | null; badge: string | null; arti: string | null; onOpen: () => void; onReport: () => void }) {
+function VocabularyRow({ item, hskLevel, badge, arti, onOpen, onOpenDeck, deckTitle, onReport }: { item: GlobalWord | SegmentedWord; hskLevel: number | null; badge: string | null; arti: string | null; onOpen: () => void; onOpenDeck?: () => void; deckTitle: string | null; onReport: () => void }) {
   const hanzi = item.hanzi
   const rowRef = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
@@ -597,11 +601,17 @@ function VocabularyRow({ item, hskLevel, badge, arti, onOpen, onReport }: { item
         <DropdownMenuTrigger render={<button type="button" data-bottom-accent="off" aria-label={`Menu kosakata ${hanzi}`} title="Menu kosakata" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" />}>
           <MoreHorizontal className="h-5 w-5" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48 p-1">
+        <DropdownMenuContent align="end" className="w-64 p-1">
           <DropdownMenuItem onClick={onOpen} className="flex w-full items-center justify-start gap-2 whitespace-nowrap px-2.5 py-2.5 text-left text-sm">
             <BookOpen aria-hidden="true" className="size-4 text-primary" />
             <span>Detail Kosakata</span>
           </DropdownMenuItem>
+          {onOpenDeck && (
+            <DropdownMenuItem onClick={onOpenDeck} className="flex w-full items-center justify-start gap-2 px-2.5 py-2.5 text-left text-sm">
+              <FolderOpen aria-hidden="true" className="size-4 text-primary" />
+              <span className="truncate">Daftar kata dari {deckTitle ?? "deck ini"}</span>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={onReport} className="flex w-full items-center justify-start gap-2 px-2.5 py-2.5 text-left text-sm">
             <Flag aria-hidden="true" className="size-4 text-orange-500" />
             <span>Laporkan</span>

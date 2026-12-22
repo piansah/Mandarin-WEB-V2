@@ -12,7 +12,7 @@
  * Kontennya juga disesuaikan ke fitur yang benar-benar ada sekarang, bukan
  * port apa adanya dari demo lama:
  * - Selamat Datang -> brand mark + jalur mini yang menyala bertahap (ganti emoji)
- * - Daftar Kata  -> mockup search bar + hasil kata (pakai TonePinyin & HskBadge asli)
+ * - Kosakata     -> mockup search bar + hasil kata (pakai TonePinyin & HskBadge asli)
  * - Flashcard    -> hanzi tetap tampil, pinyin & arti terungkap di bawahnya (representasi SRS)
  * - Modul Belajar-> jalur/roadmap modul yang terbuka bertahap (fitur ini "segera hadir")
  * - Quiz         -> soal hanzi -> arti dengan 4 opsi, opsi benar ter-highlight

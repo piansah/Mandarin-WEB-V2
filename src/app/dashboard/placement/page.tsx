@@ -45,7 +45,7 @@ const STEPS = [...INTRO_STEPS, "loading", ...PLACEMENT_STEPS] as const
 
 // Mini demo animasi untuk tiap slide intro (1-6). Index harus sinkron
 // dengan urutan di ONBOARDING_SLIDES (lib/onboarding.ts): 0 Selamat
-// datang, 1 Daftar Kata, 2 Flashcard, 3 Modul Belajar, 4 Quiz, 5 Estafet,
+// datang, 1 Kosakata, 2 Flashcard, 3 Modul Belajar, 4 Quiz, 5 Estafet,
 // 6 Membaca. Slide 0 (Selamat datang) ditangani terpisah lewat
 // <WelcomeDemo /> tanpa card pembungkus — lihat render di bawah. Ikon
 // emoji tetap dipertahankan sebagai fallback bila ada slide baru ditambah
