@@ -9,7 +9,7 @@
  * middleware untuk placement.
  *
  * Slide fitur di bawah ini sengaja dipetakan 1:1 ke menu utama di sidebar
- * (`app-sidebar.tsx`) — Daftar Kata, Flashcard, Modul Belajar, Quiz,
+ * (`app-sidebar.tsx`) — Kosakata, Flashcard, Modul Belajar, Quiz,
  * Estafet, Membaca — supaya user baru langsung kenal nama fitur
  * yang bakal mereka temui, bukan istilah generik yang beda dari UI asli.
  */
@@ -31,7 +31,7 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   {
     emoji: "🔤",
     pill: "Kosakata",
-    title: "Daftar Kata",
+    title: "Kosakata",
     desc: "Jelajahi kosakata per tema dan level, lengkap dengan arti, pelafalan, dan contoh pemakaian.",
   },
   {

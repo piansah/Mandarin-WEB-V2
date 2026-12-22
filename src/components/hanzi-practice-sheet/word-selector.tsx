@@ -363,7 +363,7 @@ export function WordSelector({
           <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2">
             {selectedWords.map((word) => (
               <Badge 
-                key={word.hanzi} 
+                key={`${word.source}-${word.id}`}
                 variant="secondary" 
                 className="h-auto min-h-9 w-full min-w-0 cursor-pointer rounded-md border-border/60 px-2 py-1.5 transition-colors hover:bg-destructive/15 hover:text-destructive"
                 onClick={() => onRemoveWord(word.hanzi)}

@@ -11,6 +11,7 @@ import { useSidebar } from "@/components/ui/sidebar"
 import { useSupabase } from "@/hooks/use-supabase"
 import { fetchUnlockedTiers, unlockedHSKFromTiers } from "@/lib/tier-unlock"
 import { getUserScoresByType } from "@/lib/user-scores"
+import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
 import { fetchModulOverview } from "@/lib/modul"
 
 type SearchResult = {
@@ -26,14 +27,14 @@ type SearchResult = {
 const menuItems: SearchResult[] = [
   { type: 'page', title: 'Beranda', description: 'Halaman utama dashboard', url: '/dashboard', icon: <Home className="h-4 w-4" /> },
   { type: 'page', title: 'Modul', description: 'Daftar modul pembelajaran', url: '/dashboard/modul', icon: <BookOpen className="h-4 w-4" /> },
-  { type: 'page', title: 'Daftar Kata', description: 'Flashcard kosakata, quiz, nada & tulis per deck', url: '/dashboard/flashcard', icon: <Layers className="h-4 w-4" /> },
+  { type: 'page', title: 'Kosakata', description: 'Flashcard kosakata, quiz, nada & tulis per deck', url: '/dashboard/flashcard', icon: <Layers className="h-4 w-4" /> },
   { type: 'page', title: 'Belajar Lewat Video', description: 'Daftar video Mandarin dengan transkrip, pinyin, dan terjemahan', url: '/dashboard/video', icon: <Video className="h-4 w-4" /> },
-  { type: 'page', title: 'Latihan Mendengar', description: 'Dengarkan percakapan Mandarin dan jawab pertanyaan', url: '/dashboard/latihan-mendengar', icon: <Headphones className="h-4 w-4" /> },
+  { type: 'page', title: 'Mendengarkan', description: 'Dengarkan percakapan Mandarin dan jawab pertanyaan', url: '/dashboard/latihan-mendengar', icon: <Headphones className="h-4 w-4" /> },
   { type: 'page', title: 'Peta Hanzi', description: 'Eksplorasi koneksi antar karakter Hanzi', url: '/dashboard/peta-hanzi', icon: <Network className="h-4 w-4" /> },
   { type: 'page', title: 'Tulis Hanzi', description: 'Buat lembar latihan menulis Hanzi kustom', url: '/dashboard/tulis-hanzi', icon: <PenLine className="h-4 w-4" /> },
   { type: 'page', title: 'Mini Games', description: 'Permainan untuk belajar Mandarin', url: '/dashboard/games', icon: <Gamepad2 className="h-4 w-4" /> },
-  { type: 'page', title: 'Membaca', description: 'Kumpulan kalimat dari deck kumulatif', url: '/dashboard/estafet', icon: <BookText className="h-4 w-4" /> },
-  { type: 'page', title: 'Baca', description: 'Baca cerita Mandarin', url: '/dashboard/cerita', icon: <BookOpen className="h-4 w-4" /> },
+  { type: 'page', title: 'Kalimat', description: 'Kumpulan kalimat dari deck kumulatif', url: '/dashboard/estafet', icon: <BookText className="h-4 w-4" /> },
+  { type: 'page', title: 'Membaca', description: 'Baca cerita Mandarin', url: '/dashboard/cerita', icon: <BookOpen className="h-4 w-4" /> },
   { type: 'page', title: 'Favorit', description: 'Kata favorit kamu', url: '/dashboard/favorit', icon: <Star className="h-4 w-4" /> },
   { type: 'page', title: 'Profile', description: 'Profil pengguna', url: '/dashboard/profile', icon: <User className="h-4 w-4" /> },
   { type: 'page', title: 'Settings', description: 'Pengaturan aplikasi', url: '/dashboard/settings', icon: <Settings className="h-4 w-4" /> },
@@ -109,7 +110,7 @@ export function DashboardHeader() {
         // never become direct links from the global search.
         const [flashcardResponse, estafetResponse, moduleOverview, storiesResponse, quizScores, tiers] = await Promise.all([
           supa.from("flashcard_sets").select("id, title, description, hsk_level").eq("is_default", true).order("id", { ascending: true }),
-          supa.from("hanzi_sets").select("key, title, sub, hsk_level, unlock_after").ilike("title", pattern).limit(20),
+          supa.from("hanzi_sets").select("key, title, hsk_level, unlock_after, hanzi_items(section_label, section_tag)").ilike("title", pattern).limit(20),
           fetchModulOverview(supa).catch((error) => {
             console.error("Failed to load module access for search", error)
             return null
@@ -156,7 +157,7 @@ export function DashboardHeader() {
           results.push({
             type: 'page',
             title: set.title,
-            description: set.sub || 'Membaca',
+            description: getHanziSetDeckDescription(set.hanzi_items),
             url: `/dashboard/flashcard/cumulative/${set.key}`,
             icon: <BookText className="h-4 w-4" />,
             category: 'Membaca',
@@ -222,10 +223,10 @@ export function DashboardHeader() {
             results.push({
               type: 'page',
               title: set.title,
-              description: `${set.question_count} soal · Latihan Mendengar`,
+              description: `${set.question_count} soal · Mendengarkan`,
               url: `/dashboard/latihan-mendengar/${set.id}`,
               icon: <Headphones className="h-4 w-4" />,
-              category: 'Latihan Mendengar',
+              category: 'Mendengarkan',
               locked: set.question_count < 10,
             })
           })
@@ -271,12 +272,12 @@ export function DashboardHeader() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           {mobileSearchActive && !searchQuery && (
             <span aria-hidden="true" className="pointer-events-none absolute left-9 right-3 top-1/2 -translate-y-1/2 overflow-hidden text-ellipsis whitespace-nowrap text-base text-muted-foreground">
-              Cari Modul, Daftar Kata, Peta Hanzi, Video
+              Cari Modul, Kosakata, Peta Hanzi, Video
             </span>
           )}
           <Input
             type="search"
-            placeholder="Cari Modul, Daftar Kata, Peta Hanzi, Video..."
+            placeholder="Cari Modul, Kosakata, Peta Hanzi, Video..."
             value={searchQuery}
             onChange={(e) => {
               handleSearch(e.target.value)

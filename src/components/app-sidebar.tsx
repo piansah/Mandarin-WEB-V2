@@ -7,13 +7,12 @@ import {
   LayoutDashboard,
   Languages,
   Settings,
-  User,
+  UserRound,
   LogOut,
   Bug,
-  BarChart3,
   FolderOpen,
   BookText,
-  Video,
+  BookMarked,
   Headphones,
   Shield,
 } from "lucide-react"
@@ -67,34 +66,34 @@ const learningItems = [
     icon: FolderOpen,
   },
   {
-    title: "Daftar Kata",
+    title: "Kosakata",
     subtitle: "Kosakata dan latihan flashcard",
     url: "/dashboard/flashcard",
     icon: Languages,
   },
   {
-    title: "Membaca",
-    subtitle: "Kumpulan kalimat dari deck kumulatif",
+    title: "Kalimat",
+    subtitle: "Latihan kalimat dari deck kumulatif",
     url: "/dashboard/estafet",
     icon: BookText,
   },
   {
-    title: "Belajar Lewat Video",
-    subtitle: "Tonton video dan ikuti transkrip",
-    url: "/dashboard/video",
-    icon: Video,
+    title: "Membaca",
+    subtitle: "Baca cerita Mandarin",
+    url: "/dashboard/cerita",
+    icon: BookMarked,
   },
   {
-    title: "Latihan Mendengar",
+    title: "Mendengarkan",
     subtitle: "Pahami percakapan dan jawab pertanyaan",
     url: "/dashboard/latihan-mendengar",
     icon: Headphones,
   },
   {
-    title: "Statistik",
-    subtitle: "Pantau progres dan pencapaian",
-    url: "/dashboard/statistik",
-    icon: BarChart3,
+    title: "Profil",
+    subtitle: "Akun, statistik, dan pencapaian",
+    url: "/dashboard/profile",
+    icon: UserRound,
   },
 ]
 
@@ -187,15 +186,8 @@ export function AppSidebar({
     router.refresh()
   }
 
-  async function handleProfileClick() {
-    closeMobileSidebar()
-    if (pathname !== "/dashboard/profile") window.dispatchEvent(new Event("journey:navigation-loading"))
-    router.push("/dashboard/profile")
-  }
-
   async function handleSettingsClick() {
     closeMobileSidebar()
-    if (pathname !== "/dashboard/settings") window.dispatchEvent(new Event("journey:navigation-loading"))
     router.push("/dashboard/settings")
   }
 
@@ -326,10 +318,6 @@ export function AppSidebar({
                   sideOffset={4}
                 >
                   <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={handleProfileClick}>
-                      <User className="h-4 w-4" />
-                      Profil
-                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={handleSettingsClick}>
                       <Settings className="h-4 w-4" />
                       Pengaturan

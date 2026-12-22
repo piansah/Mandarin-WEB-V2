@@ -13,11 +13,12 @@ import {
   CheckCircle2,
   Languages,
   Search,
-  MessageCircle,
   Flame,
   ClipboardList,
   FolderOpen,
   BookMarked,
+  Headphones,
+  Film,
   PenLine,
   Gamepad2,
   BookText,
@@ -37,7 +38,7 @@ import {
 } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,6 +53,8 @@ import { useRouter } from "next/navigation"
 import { speakMandarin } from "@/lib/tts"
 import { getHanziReadProgressBySet } from "@/lib/user-scores"
 import { fetchLearningPath, type PathStep } from "@/lib/path"
+import { getCeritaProgress } from "@/lib/cerita-progress"
+import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 
 type LevelBreakdown = {
   mudah: number
@@ -95,6 +98,30 @@ type ActiveDeckHero = {
   watermarkList: string[]
   actionUrl: string
   isCompletedToday: boolean
+}
+
+type CurrentStory = { key: string; title: string; isResuming: boolean }
+type CurrentListeningSet = { id: string; title: string; isResuming: boolean }
+type ListeningDashboardSet = {
+  id: string
+  title: string
+  hsk_level: number | null
+  sort_order: number
+  question_count: number
+  is_unlocked: boolean
+}
+
+function getSavedListeningProgress(setId: string): { started: boolean; finished: boolean } {
+  if (typeof window === "undefined") return { started: false, finished: false }
+  try {
+    const raw = window.localStorage.getItem(`listening_practice:${setId}`)
+    if (!raw) return { started: false, finished: false }
+    const value = JSON.parse(raw) as { version?: unknown; finished?: unknown }
+    if (value.version !== 1) return { started: false, finished: false }
+    return { started: true, finished: value.finished === true }
+  } catch {
+    return { started: false, finished: false }
+  }
 }
 
 function DashboardImageCard({
@@ -201,6 +228,9 @@ function DashboardImageCard({
 export default function DashboardPage() {
   const supa = useSupabase()
   const router = useRouter()
+  const navigateFromDashboard = (path: string) => {
+    router.push(path)
+  }
   const [stats, setStats] = React.useState<DashboardStats | null>(null)
   const [learningPath, setLearningPath] = React.useState<PathStep[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -213,6 +243,8 @@ export default function DashboardPage() {
   const [isWatermarkPopping, setIsWatermarkPopping] = React.useState(false)
   const [nextModule, setNextModule] = React.useState<{ slug: string; title: string } | null>(null)
   const [nextEstafet, setNextEstafet] = React.useState<{ key: string; title: string } | null>(null)
+  const [nextStory, setNextStory] = React.useState<CurrentStory | null>(null)
+  const [nextListeningSet, setNextListeningSet] = React.useState<CurrentListeningSet | null>(null)
   const [lastOpenedEstafet, setLastOpenedEstafet] = React.useState<{ key: string; title: string } | null>(null)
   const [deckQuotaMet, setDeckQuotaMet] = React.useState(false)
   const [runningDeckHsk, setRunningDeckHsk] = React.useState<number | null>(() => {
@@ -368,6 +400,37 @@ export default function DashboardPage() {
           .eq("user_id", user.id)
           .eq("type", "kal"),
       ])
+      const currentStudyContentPromise = Promise.all([
+        supa
+          .from("cerita_sets")
+          .select("id, key, title, hsk_level, sort_order")
+          .eq("is_published", true)
+          .order("hsk_level", { ascending: true })
+          .order("sort_order", { ascending: true })
+          .order("title", { ascending: true }),
+        supa
+          .from("user_scores")
+          .select("key, score")
+          .eq("user_id", user.id)
+          .eq("type", "cerita_quiz"),
+        supa
+          .from("user_scores")
+          .select("key, score")
+          .eq("user_id", user.id)
+          .eq("type", "cerita"),
+        supa
+          .from("user_scores")
+          .select("key")
+          .eq("user_id", user.id)
+          .eq("type", "listening_session"),
+        fetch("/api/listening/sets", { cache: "no-store" })
+          .then(async (response) => {
+            if (!response.ok) return [] as ListeningDashboardSet[]
+            const result = await response.json() as { data?: ListeningDashboardSet[] }
+            return Array.isArray(result.data) ? result.data : []
+          })
+          .catch(() => [] as ListeningDashboardSet[]),
+      ])
       fetchModulOverview()
         .then((overview) => {
           setNextModule(overview.nextStep ? { slug: overview.nextStep.slug, title: overview.nextStep.title } : null)
@@ -389,6 +452,68 @@ export default function DashboardPage() {
       ])
       const decks = decksResult.data
       const allQuizScores = allQuizScoresResult.data
+
+      const [storySetsResult, storyQuizScoresResult, storyReadScoresResult, listeningScoresResult, listeningSets] = await currentStudyContentPromise
+
+      const storySets = storySetsResult.data ?? []
+      if (storySetsResult.error) {
+        setNextStory(null)
+      } else {
+        const readProgress = getCeritaProgress()
+        const locallyCompletedStoryKeys = storySets
+          .filter((set) => (readProgress[set.key] ?? 0) >= 95)
+          .map((set) => set.key)
+        const storyUnlockResult = await getListeningUnlockStatuses(supa, user.id, storySets.map((set) => ({
+          id: String(set.id),
+          title: set.title,
+          hsk_level: set.hsk_level,
+          sort_order: set.sort_order ?? 0,
+          session_key: set.key,
+        })), "reading", locallyCompletedStoryKeys)
+        if (storyUnlockResult.data) {
+          const completedStoryKeys = new Set([
+            ...(storyReadScoresResult.data ?? []).filter((score) => score.score >= 95).map((score) => score.key),
+            ...(storyQuizScoresResult.data ?? []).filter((score) => score.score > 0).map((score) => score.key),
+          ])
+          const unlockedStories = storySets.filter((set) => storyUnlockResult.data?.get(String(set.id))?.is_unlocked)
+          const unfinishedStory = (set: typeof storySets[number]) => {
+            const pct = readProgress[set.key]
+            return !(pct !== undefined && pct >= 95) && !completedStoryKeys.has(set.key)
+          }
+          const resumableStory = unlockedStories.find((set) => {
+            const pct = readProgress[set.key]
+            return pct !== undefined && pct > 0 && pct < 95 && !completedStoryKeys.has(set.key)
+          })
+          const currentStory = resumableStory ?? unlockedStories.find(unfinishedStory) ?? unlockedStories[0]
+          setNextStory(currentStory ? {
+            key: currentStory.key,
+            title: currentStory.title,
+            isResuming: currentStory.key === resumableStory?.key,
+          } : null)
+        } else {
+          setNextStory(null)
+        }
+      }
+
+      const readyListeningSets = [...listeningSets]
+        .filter((set) => set.is_unlocked && set.question_count >= 10)
+        .sort((left, right) => (left.hsk_level ?? Number.MAX_SAFE_INTEGER) - (right.hsk_level ?? Number.MAX_SAFE_INTEGER)
+          || left.sort_order - right.sort_order
+          || left.title.localeCompare(right.title)
+          || left.id.localeCompare(right.id))
+      const completedListeningSetIds = new Set((listeningScoresResult.data ?? [])
+        .map((score) => score.key.startsWith("set:") ? score.key.slice(4) : ""))
+      const unfinishedListeningSets = readyListeningSets.filter((set) => !completedListeningSetIds.has(set.id))
+      const resumableListeningSet = unfinishedListeningSets.find((set) => {
+        const progress = getSavedListeningProgress(set.id)
+        return progress.started && !progress.finished
+      })
+      const currentListeningSet = resumableListeningSet ?? unfinishedListeningSets[0] ?? readyListeningSets[0]
+      setNextListeningSet(currentListeningSet ? {
+        id: currentListeningSet.id,
+        title: currentListeningSet.title,
+        isResuming: currentListeningSet.id === resumableListeningSet?.id,
+      } : null)
 
       let hasCompletedDeckToday = false
       let todayCompletedDeckId: number | null = null
@@ -682,7 +807,11 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     let active = true
-    fetchDashboardStats()
+    fetchDashboardStats({
+      onRefresh: (fresh) => {
+        if (active) setStats(fresh)
+      },
+    })
       .then((s) => {
         if (active) setStats(s)
       })
@@ -806,33 +935,39 @@ export default function DashboardPage() {
         {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
         <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/60 bg-card sm:min-h-60 lg:order-none lg:min-h-64">
-            <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[46%] sm:block">
-              <Image src="/image-e.jpg" alt="Ilustrasi flashcard Mandarin" fill sizes="(min-width: 1024px) 40vw, 46vw" className="object-cover object-right" />
+            <div className="pointer-events-none absolute inset-0 bg-black">
+              <Image src="/banner-dashboard.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="100vw" unoptimized className="object-cover object-center opacity-65" />
+              <div className="absolute inset-0 bg-black/35" />
             </div>
             <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:max-w-[52%] sm:gap-3 sm:p-7 lg:min-h-64">
               <div>
-                <h2 className="text-lg font-bold leading-tight tracking-tight sm:text-2xl lg:text-3xl">Tingkatkan dirimu setiap hari<span className="mt-1 block text-primary">Terus maju!</span></h2>
-                <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-muted-foreground sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats.displayName}.</p>
+                <h2 className="text-lg font-bold leading-tight tracking-tight text-white sm:text-2xl lg:text-3xl">Tingkatkan dirimu setiap hari<span className="mt-1 block text-primary">Terus maju!</span></h2>
+                <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-white/80 sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats.displayName}.</p>
               </div>
               <Button className="dashboard-cta w-fit rounded-full whitespace-nowrap px-3 text-[10px] leading-tight sm:px-4 sm:text-sm" onClick={() => router.push("/dashboard/path")}>
                 MULAI BELAJAR <ArrowRight className="size-3 sm:size-4" aria-hidden="true" />
               </Button>
             </CardContent>
           </Card>
-          <section className="order-2 grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:order-none xl:grid-cols-4">
+          <section aria-labelledby="today-session-title" className="order-2 min-w-0 lg:order-none">
+            <div className="mb-3 flex flex-col gap-1 sm:mb-4">
+              <h2 id="today-session-title" className="text-lg font-semibold tracking-tight">Sesi hari ini</h2>
+              <p className="text-xs text-muted-foreground sm:text-sm">Lanjutkan perjalanan belajarmu dari lima aktivitas utama.</p>
+            </div>
+            <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
               <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
                 <CardContent className="flex h-full flex-col p-3 sm:p-5">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><FolderOpen className="h-5 w-5" /></div>
                   <h2 className="line-clamp-2 min-w-0 break-words text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
                   <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar" : "Materi belajar Mandarin"}</p>
-                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push("/dashboard/modul")}>Buka Modul</Button>
+                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => navigateFromDashboard("/dashboard/modul")}>Buka Modul</Button>
                 </CardContent>
               </Card>
             <Card className="group relative min-h-48 cursor-pointer border-primary/30 bg-card" onClick={handleNextWatermark} title="Tap untuk mengganti Hanzi">
               <CardContent className="relative flex h-full flex-col p-3 sm:p-5">
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500"><Languages className="h-5 w-5" /></div>
                 <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
-                <p className="mt-1 mb-3 text-[11px] leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : `Bagian ${activeDeckHero?.currentStep || 1} dari 2`}</p>
+                <p className="mt-1 mb-3 text-[11px] leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : "Kosakata dan latihan Flashcard"}</p>
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-8 select-none text-4xl font-black leading-none text-primary/30 sm:right-5 sm:text-6xl">{activeDeckHero?.watermarkList[watermarkIndex % (activeDeckHero?.watermarkList.length || 1)] || "你好"}</span>
                 <Button className="relative z-10 mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={(event) => { event.stopPropagation(); router.push(activeDeckHero?.actionUrl || "/dashboard/flashcard") }}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
               </CardContent>
@@ -840,37 +975,73 @@ export default function DashboardPage() {
               <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
                 <CardContent className="flex h-full flex-col p-3 sm:p-5">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><BookText className="h-5 w-5" /></div>
-                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextEstafet?.title ?? "Membaca"}</h2>
-                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Baca kalimat berurutan untuk melatih pemahaman</p>
-                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Membaca</Button>
+                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextEstafet?.title ?? "Kalimat"}</h2>
+                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Latihan kalimat dari kosakata deck kumulatif</p>
+                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => navigateFromDashboard(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Kalimat</Button>
                 </CardContent>
               </Card>
-              <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
+              <Link href={nextStory ? `/dashboard/cerita/${nextStory.key}` : "/dashboard/cerita"} className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card transition-colors group-hover:border-primary/50">
                 <CardContent className="flex h-full flex-col p-3 sm:p-5">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500"><BookMarked className="h-5 w-5" /></div>
-                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">Mode Membaca</h2>
-                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Baca cerita Mandarin dengan pinyin dan arti</p>
-                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push("/dashboard/cerita")}>Buka Membaca</Button>
+                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextStory?.title ?? "Membaca"}</h2>
+                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">{nextStory?.isResuming ? "Lanjutkan cerita yang sedang berjalan" : "Cerita berikutnya yang tersedia"}</p>
+                  <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>{nextStory?.isResuming ? "Lanjutkan Membaca" : nextStory ? "Mulai Membaca" : "Buka Membaca"}</span>
                 </CardContent>
               </Card>
+              </Link>
+              <Link href={nextListeningSet ? `/dashboard/latihan-mendengar/${nextListeningSet.id}` : "/dashboard/latihan-mendengar"} className="group block h-full rounded-2xl last:col-span-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:last:col-span-1">
+              <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card transition-colors group-hover:border-primary/50">
+                <CardContent className="flex h-full flex-col p-3 sm:p-5">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400"><Headphones className="h-5 w-5" /></div>
+                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextListeningSet?.title ?? "Mendengarkan"}</h2>
+                  <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">{nextListeningSet?.isResuming ? "Lanjutkan sesi yang sedang berjalan" : nextListeningSet ? "Sesi latihan berikutnya" : "Dengarkan percakapan, pahami isi, lalu jawab"}</p>
+                  <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>{nextListeningSet?.isResuming ? "Lanjutkan Mendengarkan" : "Mulai Mendengarkan"}</span>
+                </CardContent>
+              </Card>
+              </Link>
+            </div>
           </section>
         <section aria-labelledby="learning-tools-title" className="order-4 mt-6 lg:order-none">
-          <div className="mb-3 flex items-center justify-between gap-3"><h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2></div>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="mb-3 flex flex-col gap-1 sm:mb-4">
+            <h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2>
+            <p className="text-xs text-muted-foreground sm:text-sm">Gunakan alat tambahan untuk mendukung belajar Mandarinmu.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
             {[
               { title: "Cari Kosakata", href: "/dashboard/flashcard?tab=search", icon: Search },
               { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
               { title: "Peta Hanzi", href: "/dashboard/peta-hanzi", icon: Network },
               { title: "Radikal Kangxi", href: "/dashboard/radikal", icon: Shapes },
               { title: "Hanzi ke Pinyin", href: "/dashboard/teks-pinyin", icon: Type },
-              { title: "Dialog Percakapan", upcoming: true, icon: MessageCircle },
-              { title: "Mini Games", href: "/dashboard/games", icon: Gamepad2 },
-            ].map(({ title, href, icon: Icon, upcoming }) => {
-              const content = <>{upcoming && <span className="absolute right-1 top-1 rounded-full border border-border/70 bg-background/80 px-1.5 py-0.5 text-[8px] font-medium text-muted-foreground sm:right-2 sm:top-2 sm:px-2 sm:text-[10px]">Segera hadir</span>}<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary sm:h-14 sm:w-14 sm:rounded-2xl"><Icon className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true" /></span><span className="line-clamp-2 text-[10px] font-medium leading-tight text-foreground sm:text-sm">{title}</span></>
-              const className = `relative flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-border/60 bg-card/50 px-1.5 py-3 text-center transition-colors sm:min-h-[132px] sm:gap-2.5 sm:rounded-2xl sm:px-2 sm:py-4 ${upcoming ? "cursor-not-allowed opacity-65" : "hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}`
+            ].map(({ title, href, icon: Icon }) => {
+              const content = <><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary sm:h-14 sm:w-14 sm:rounded-2xl"><Icon className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true" /></span><span className="line-clamp-2 text-[10px] font-medium leading-tight text-foreground sm:text-sm">{title}</span></>
+              const className = "relative flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-border/60 bg-card/50 px-1.5 py-3 text-center transition-colors hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[132px] sm:gap-2.5 sm:rounded-2xl sm:px-2 sm:py-4"
               return href ? <Link key={title} href={href} data-bottom-accent="off" className={className}>{content}</Link> : <div key={title} aria-disabled="true" className={className}>{content}</div>
             })}
           </div>
+        </section>
+        <section aria-label="Eksplorasi Mandarin" className="order-5 mt-6 grid gap-4 sm:grid-cols-2 lg:order-none">
+          <Link href="/dashboard/video" className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className="h-full min-h-36 border-border/60 bg-card transition-colors group-hover:border-primary/50 group-hover:bg-accent/20">
+              <CardContent className="flex h-full flex-col p-3">
+                <span className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Film className="h-4 w-4" /></span>
+                <span className="block text-sm font-semibold sm:text-base">Belajar lewat video</span>
+                <span className="mt-1 mb-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Tonton video Mandarin dan ikuti transkrip</span>
+                <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>Lihat video</span>
+              </CardContent>
+            </Card>
+          </Link>
+          <Link href="/dashboard/games" className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className="h-full min-h-36 border-border/60 bg-card transition-colors group-hover:border-primary/50 group-hover:bg-accent/20">
+              <CardContent className="flex h-full flex-col p-3">
+                <span className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-violet-500"><Gamepad2 className="h-4 w-4" /></span>
+                <span className="block text-sm font-semibold sm:text-base">Mini Games</span>
+                <span className="mt-1 mb-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Permainan santai dengan kosakata Mandarin</span>
+                <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>Mulai bermain</span>
+              </CardContent>
+            </Card>
+          </Link>
         </section>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">

@@ -9,6 +9,7 @@ import { PageLoader } from "@/components/page-loader"
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -24,7 +25,7 @@ import {
   BADGES,
   type UserProfile,
 } from "@/lib/user-profile"
-import { Trophy, Star, Flame, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, ChevronDown, Check, LockKeyhole } from "lucide-react"
+import { Trophy, Star, Flame, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, ChevronDown, Check, LockKeyhole, BarChart3, ArrowRight } from "lucide-react"
 
 async function compressAvatarImage(file: File): Promise<File> {
   let width = 0
@@ -215,13 +216,21 @@ export default function ProfilePage() {
   return (
     <div className="flex flex-col gap-6 p-6 max-w-6xl mx-auto">
       {/* Profile Card */}
-      <Card className={`relative isolate overflow-visible ${avatarPickerOpen ? "z-20" : ""}`}>
+      <Card className={`relative isolate overflow-visible border-white/20 bg-slate-950 text-white ${avatarPickerOpen ? "z-20" : ""}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]">
-          <span className="absolute -bottom-10 -right-2 select-none font-hanzi text-[15rem] font-black leading-none text-primary/[0.09] dark:text-primary/[0.045]">
+          <Image
+            src="/backround%20profile.jpeg"
+            alt=""
+            fill
+            sizes="(max-width: 768px) 100vw, 1152px"
+            className="object-cover object-center opacity-65"
+          />
+          <div className="absolute inset-0 bg-slate-950/55" />
+          <span className="absolute -bottom-10 -right-2 select-none font-hanzi text-[15rem] font-black leading-none text-white/[0.06]">
             {profileWatermark}
           </span>
         </div>
-        <CardContent className="relative z-10 p-6">
+        <CardContent className="relative z-10 p-6 text-white">
           <div className="flex flex-col md:flex-row gap-6 items-center md:items-start text-center md:text-left">
             {/* Avatar with upload button */}
             <div className="relative shrink-0">
@@ -266,9 +275,9 @@ export default function ProfilePage() {
 
             <div className="flex-1 flex flex-col items-center md:items-start space-y-2">
               <h2 className="text-2xl font-medium truncate">{profile.displayName}</h2>
-              <p className="text-sm text-muted-foreground">{profile.email}</p>
+              <p className="text-sm text-white/75">{profile.email}</p>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <Badge variant="secondary" className="border border-amber-300/20 bg-amber-500/15 text-amber-300">
                   <Award className="h-3 w-3 mr-1" />
                   {selectedAvatar?.title ?? profile.title}
                 </Badge>
@@ -279,13 +288,13 @@ export default function ProfilePage() {
                     aria-label="Pilih avatar gelar"
                     aria-expanded={avatarPickerOpen}
                     onClick={() => setAvatarPickerOpen(open => !open)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-2 text-sm transition-colors hover:bg-muted/60"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/40 bg-white/90 px-2 text-sm text-slate-900 transition-colors hover:bg-white"
                   >
                     <span className="text-base leading-none">{selectedAvatar?.emoji ?? "👤"}</span>
-                    <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${avatarPickerOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown className={`h-3.5 w-3.5 text-slate-600 transition-transform ${avatarPickerOpen ? "rotate-180" : ""}`} />
                   </button>
                   {avatarPickerOpen && !isMobileViewport && (
-                    <div className="absolute left-0 top-full z-30 mt-2 hidden max-h-[min(60vh,24rem)] w-[19rem] overflow-y-auto rounded-xl border border-border bg-card p-3 text-left shadow-xl sm:block">
+                    <div className="absolute left-0 top-full z-30 mt-2 hidden max-h-[min(60vh,24rem)] w-[19rem] overflow-y-auto rounded-xl border border-border bg-card p-3 text-left text-foreground shadow-xl sm:block">
                       <p className="mb-2 text-xs font-semibold text-muted-foreground">Avatar terbuka dari gelar</p>
                       <div className="grid grid-cols-2 gap-2">
                         {sortedAvatarOptions.map(option => {
@@ -360,11 +369,11 @@ export default function ProfilePage() {
           {/* Level Progress */}
           <div className="mt-8 space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Level {profile.level}</span>
-              <span className="text-muted-foreground">Level {profile.level + 1}</span>
+              <span className="text-white/75">Level {profile.level}</span>
+              <span className="text-white/75">Level {profile.level + 1}</span>
             </div>
             <Progress value={getLevelProgress(profile.level)} className="h-2" />
-            <div className="text-xs text-muted-foreground text-center md:text-left">
+            <div className="text-xs text-white/75 text-center md:text-left">
               {getXPForNextLevel(profile.level + 1) - profile.totalScore} XP ke level berikutnya
             </div>
           </div>
@@ -421,6 +430,21 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      <Link
+        href="/dashboard/statistik"
+        data-bottom-accent="off"
+        className="flex min-h-16 items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <BarChart3 className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Statistik belajar</span>
+          <span className="block truncate text-sm text-muted-foreground">Lihat ringkasan dan detail progres belajarmu</span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>
 
       {/* Koleksi pribadi */}
       <Card>

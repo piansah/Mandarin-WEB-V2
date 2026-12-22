@@ -157,7 +157,7 @@ export default function AdminDatabasePage() {
     },
     {
       id: "daftar-kata",
-      title: "Daftar Kata",
+      title: "Kosakata",
       description: "Kelola vocabulary dan flashcard",
       icon: BookOpen,
       color: "bg-emerald-500",

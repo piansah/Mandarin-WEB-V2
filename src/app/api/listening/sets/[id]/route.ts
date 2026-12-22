@@ -157,7 +157,9 @@ export async function GET(_request: Request, context: RouteContext<"/api/listeni
   const unlockStatus = unlockResult.data.get(id)
   if (!unlockStatus?.is_unlocked) {
     return Response.json({
-      error: `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
+      error: unlockStatus?.locked_by_previous_session
+        ? `Selesaikan sesi sebelumnya${unlockStatus.previous_session_title ? ` (${unlockStatus.previous_session_title})` : ""} untuk membuka paket ini.`
+        : `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
     }, { status: 403 })
   }
 
@@ -212,7 +214,9 @@ export async function POST(request: Request, context: RouteContext<"/api/listeni
   const unlockStatus = unlockResult.data.get(setId)
   if (!unlockStatus?.is_unlocked) {
     return Response.json({
-      error: `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
+      error: unlockStatus?.locked_by_previous_session
+        ? `Selesaikan sesi sebelumnya${unlockStatus.previous_session_title ? ` (${unlockStatus.previous_session_title})` : ""} untuk membuka paket ini.`
+        : `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
     }, { status: 403 })
   }
 
