@@ -41,7 +41,7 @@ async function compressAvatarImage(file: File): Promise<File> {
     cleanup = () => bitmap.close()
   } else {
     const objectUrl = URL.createObjectURL(file)
-    const image = new Image()
+    const image = new window.Image()
     try {
       await new Promise<void>((resolve, reject) => {
         image.onload = () => resolve()

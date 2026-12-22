@@ -29,6 +29,7 @@ export async function GET() {
   if (!unlockResult.data) {
     return Response.json({ error: unlockResult.error ?? "Progres sesi belum dapat dibaca." }, { status: 503 })
   }
+  const unlockStatuses = unlockResult.data
 
   const totalCounts = new Map<string, number>()
   for (const row of questionsResult.data ?? []) {
@@ -39,10 +40,10 @@ export async function GET() {
     data: listeningSets.map(set => ({
       ...set,
       question_count: totalCounts.get(set.id) ?? 0,
-      unlock_after_deck: unlockResult.data.get(set.id)?.unlock_after_deck ?? 5,
-      is_unlocked: unlockResult.data.get(set.id)?.is_unlocked ?? false,
-      locked_by_previous_session: unlockResult.data.get(set.id)?.locked_by_previous_session ?? false,
-      previous_session_title: unlockResult.data.get(set.id)?.previous_session_title ?? null,
+      unlock_after_deck: unlockStatuses.get(set.id)?.unlock_after_deck ?? 5,
+      is_unlocked: unlockStatuses.get(set.id)?.is_unlocked ?? false,
+      locked_by_previous_session: unlockStatuses.get(set.id)?.locked_by_previous_session ?? false,
+      previous_session_title: unlockStatuses.get(set.id)?.previous_session_title ?? null,
     })),
   })
 }
