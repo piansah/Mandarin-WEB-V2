@@ -80,7 +80,7 @@ function removeNeutralBackgroundFromEdges(frame: ImageData, width: number, heigh
 export function NavigationProgress() {
   const pathname = usePathname()
   const [progress, setProgress] = React.useState(0)
-  const [visible, setVisible] = React.useState(false)
+  const [visible, setVisible] = React.useState(true)
   const videoRef = React.useRef<HTMLVideoElement | null>(null)
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
   const startedAtRef = React.useRef<number | null>(null)
@@ -123,6 +123,7 @@ export function NavigationProgress() {
 
     document.addEventListener("click", handleClick, true)
     window.addEventListener("journey:navigation-loading", startLoading)
+    startLoading()
     return () => {
       document.removeEventListener("click", handleClick, true)
       window.removeEventListener("journey:navigation-loading", startLoading)
