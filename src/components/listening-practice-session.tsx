@@ -4,12 +4,13 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Headphones, Languages, LoaderCircle, Pause, Play, RotateCcw } from "lucide-react"
+import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Headphones, Languages, LoaderCircle, Play, RotateCcw, Square } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { TonePinyin } from "@/components/tone-pinyin"
-import { cancelTTS } from "@/lib/tts"
+import { playErrorSound, playQuizCorrectSound } from "@/lib/audio-fx"
+import { cancelTTS, speakParagraph } from "@/lib/tts"
 import { saveUserScore } from "@/lib/user-scores"
 
 type VoiceCode = "A" | "B" | "C" | "D" | "E" | "F"
@@ -19,20 +20,24 @@ type DialogueLine = {
   hanzi: string
   pinyin: string
   translation_id: string
-  is_question_line?: boolean
   pause_after_ms?: number
 }
-type QuestionJson = { speakers: Speaker[]; dialogue: DialogueLine[] }
+type NarratorPrompt = { hanzi: string; pinyin: string; translation_id: string; voice_code: VoiceCode }
+type QuestionJson = { speakers: Speaker[]; dialogue: DialogueLine[]; prompt: NarratorPrompt }
+type DialoguePlaybackTiming = { speakerId: string; start: number; end: number }
+type CachedDialogueAudio = { url: string; timings: DialoguePlaybackTiming[] }
 type Choice = { key: string; hanzi?: string; pinyin?: string; translation_id?: string }
 type ListeningQuestion = {
   id: string
   question_index: number
   question_json: QuestionJson
   choices: Choice[]
-  display_mode: "hanzi" | "translation_id" | "bilingual"
 }
 type ListeningSet = { id: string; title: string; description: string | null; topic: string | null; hsk_level: number | null }
 type SessionData = { set: ListeningSet; questions: ListeningQuestion[] }
+type CheckedAnswer = { correct: boolean; correctKey: string | null; explanation: string | null }
+type SavedAnswer = { choiceKey: string; checked: CheckedAnswer | null }
+type SavedListeningProgress = { version: 1; index: number; answers: Record<string, SavedAnswer>; finished: boolean }
 
 const VOICES: Record<VoiceCode, string> = {
   A: "zh-CN-YunxiNeural",
@@ -43,15 +48,96 @@ const VOICES: Record<VoiceCode, string> = {
   F: "zh-CN-XiaoxuanNeural",
 }
 const SPEEDS = [
-  { label: "Lambat", rate: 0.6 },
-  { label: "Pelan", rate: 0.75 },
-  { label: "Normal", rate: 1 },
+  { rate: 1, display: "1×", label: "Normal" },
+  { rate: 0.75, display: "0,75×", label: "Pelan" },
+  { rate: 0.5, display: "0,5×", label: "Lambat" },
 ]
+const NARRATOR_SPEAKER_ID = "__narrator__"
+
+function audioBufferToWav(buffer: AudioBuffer) {
+  const channelCount = buffer.numberOfChannels
+  const frameCount = buffer.length
+  const bytesPerSample = 2
+  const dataSize = frameCount * channelCount * bytesPerSample
+  const wav = new ArrayBuffer(44 + dataSize)
+  const view = new DataView(wav)
+  const writeAscii = (offset: number, value: string) => {
+    for (let index = 0; index < value.length; index += 1) view.setUint8(offset + index, value.charCodeAt(index))
+  }
+
+  writeAscii(0, "RIFF")
+  view.setUint32(4, 36 + dataSize, true)
+  writeAscii(8, "WAVE")
+  writeAscii(12, "fmt ")
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, channelCount, true)
+  view.setUint32(24, buffer.sampleRate, true)
+  view.setUint32(28, buffer.sampleRate * channelCount * bytesPerSample, true)
+  view.setUint16(32, channelCount * bytesPerSample, true)
+  view.setUint16(34, bytesPerSample * 8, true)
+  writeAscii(36, "data")
+  view.setUint32(40, dataSize, true)
+
+  const channels = Array.from({ length: channelCount }, (_, index) => buffer.getChannelData(index))
+  let offset = 44
+  for (let frame = 0; frame < frameCount; frame += 1) {
+    for (let channel = 0; channel < channelCount; channel += 1) {
+      const sample = Math.max(-1, Math.min(1, channels[channel][frame]))
+      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true)
+      offset += bytesPerSample
+    }
+  }
+
+  return new Blob([wav], { type: "audio/wav" })
+}
+
+function applyListeningPlaybackRate(audio: HTMLAudioElement, rate: number) {
+  audio.defaultPlaybackRate = rate
+  audio.playbackRate = rate
+  audio.preservesPitch = true
+}
 
 function isSessionData(value: unknown): value is SessionData {
   if (!value || typeof value !== "object") return false
   const data = value as Partial<SessionData>
   return Boolean(data.set?.id && Array.isArray(data.questions) && data.questions.length === 10)
+}
+
+function readSavedProgress(raw: string | null, questions: ListeningQuestion[]): SavedListeningProgress | null {
+  if (!raw) return null
+  try {
+    const value = JSON.parse(raw) as Partial<SavedListeningProgress>
+    if (value.version !== 1 || !Number.isInteger(value.index) || !value.answers || typeof value.answers !== "object") return null
+    const questionById = new Map(questions.map(question => [question.id, question]))
+    const answers: Record<string, SavedAnswer> = {}
+    for (const [questionId, candidate] of Object.entries(value.answers)) {
+      const question = questionById.get(questionId)
+      if (!question || !candidate || typeof candidate !== "object") continue
+      const savedAnswer = candidate as Partial<SavedAnswer>
+      if (typeof savedAnswer.choiceKey !== "string" || !question.choices.some(item => item.key === savedAnswer.choiceKey)) continue
+      let checked: CheckedAnswer | null = null
+      if (savedAnswer.checked && typeof savedAnswer.checked === "object" && typeof savedAnswer.checked.correct === "boolean") {
+        const correctKey = typeof savedAnswer.checked.correctKey === "string" && question.choices.some(item => item.key === savedAnswer.checked?.correctKey)
+          ? savedAnswer.checked.correctKey
+          : null
+        checked = {
+          correct: savedAnswer.checked.correct,
+          correctKey,
+          explanation: typeof savedAnswer.checked.explanation === "string" ? savedAnswer.checked.explanation : null,
+        }
+      }
+      answers[questionId] = { choiceKey: savedAnswer.choiceKey, checked }
+    }
+    return {
+      version: 1,
+      index: Math.max(0, Math.min(questions.length - 1, value.index as number)),
+      answers,
+      finished: value.finished === true,
+    }
+  } catch {
+    return null
+  }
 }
 
 export function ListeningPracticeSession() {
@@ -62,13 +148,17 @@ export function ListeningPracticeSession() {
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [index, setIndex] = React.useState(0)
   const [choice, setChoice] = React.useState<string | null>(null)
-  const [checked, setChecked] = React.useState<{ correct: boolean; correctKey: string | null; explanation: string | null } | null>(null)
+  const [checked, setChecked] = React.useState<CheckedAnswer | null>(null)
   const [correctCount, setCorrectCount] = React.useState(0)
+  const [answersByQuestion, setAnswersByQuestion] = React.useState<Record<string, SavedAnswer>>({})
+  const [progressRestored, setProgressRestored] = React.useState(false)
   const [checking, setChecking] = React.useState(false)
   const [showPinyinAndMeaningStep, setShowPinyinAndMeaningStep] = React.useState(0)
+  const [answerHintStep, setAnswerHintStep] = React.useState(0)
   const [transcriptVisible, setTranscriptVisible] = React.useState(false)
   const [rate, setRate] = React.useState(1)
   const [isSpeaking, setIsSpeaking] = React.useState(false)
+  const [activeSpeakerId, setActiveSpeakerId] = React.useState<string | null>(null)
   const [isPreparingAudio, setIsPreparingAudio] = React.useState(false)
   const [audioError, setAudioError] = React.useState<string | null>(null)
   const [savingScore, setSavingScore] = React.useState(false)
@@ -76,28 +166,50 @@ export function ListeningPracticeSession() {
   const [finished, setFinished] = React.useState(false)
   const playbackRun = React.useRef(0)
   const playbackAbortRef = React.useRef<AbortController | null>(null)
+  const answerSpeechTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const audioContextRef = React.useRef<AudioContext | null>(null)
-  const audioSourceRef = React.useRef<AudioBufferSourceNode | null>(null)
-  const dialogueBufferCacheRef = React.useRef(new Map<string, AudioBuffer>())
+  const audioRef = React.useRef<HTMLAudioElement | null>(null)
+  const dialogueAudioCacheRef = React.useRef(new Map<string, CachedDialogueAudio>())
   const rateRef = React.useRef(rate)
 
   React.useEffect(() => {
-    rateRef.current = rate
-    const context = audioContextRef.current
-    const source = audioSourceRef.current
-    if (context && source) source.playbackRate.setValueAtTime(rate, context.currentTime)
-  }, [rate])
-
-  React.useEffect(() => {
     let active = true
+    setProgressRestored(false)
     setLoading(true)
     setLoadError(null)
+    setData(null)
+    setIndex(0)
+    setChoice(null)
+    setChecked(null)
+    setCorrectCount(0)
+    setAnswersByQuestion({})
+    setFinished(false)
+    setAnswerHintStep(0)
     fetch(`/api/listening/sets/${encodeURIComponent(setId)}`, { cache: "no-store" })
       .then(async response => {
         const result = await response.json().catch(() => null)
         if (!response.ok) throw new Error(result?.error ?? "Sesi gagal dimuat.")
         if (!isSessionData(result)) throw new Error("Format paket latihan tidak valid.")
-        if (active) setData(result)
+        if (active) {
+          let stored: SavedListeningProgress | null = null
+          try {
+            stored = readSavedProgress(window.localStorage.getItem(`listening_practice:${setId}`), result.questions)
+          } catch {
+            stored = null
+          }
+          const restoredIndex = stored?.index ?? 0
+          const currentQuestion = result.questions[restoredIndex]
+          const currentAnswer = currentQuestion ? stored?.answers[currentQuestion.id] : undefined
+          const restoredAnswers = stored?.answers ?? {}
+          setIndex(restoredIndex)
+          setAnswersByQuestion(restoredAnswers)
+          setChoice(currentAnswer?.choiceKey ?? null)
+          setChecked(currentAnswer?.checked ?? null)
+          setCorrectCount(Object.values(restoredAnswers).filter(answer => answer.checked?.correct).length)
+          setFinished(stored?.finished ?? false)
+          setData(result)
+          setProgressRestored(true)
+        }
       })
       .catch(error => { if (active) setLoadError(error instanceof Error ? error.message : "Sesi gagal dimuat.") })
       .finally(() => { if (active) setLoading(false) })
@@ -105,11 +217,30 @@ export function ListeningPracticeSession() {
       active = false
       playbackRun.current += 1
       playbackAbortRef.current?.abort()
-      try { audioSourceRef.current?.stop() } catch { /* source may have ended */ }
+      audioRef.current?.pause()
+      audioRef.current = null
+      for (const cachedAudio of dialogueAudioCacheRef.current.values()) URL.revokeObjectURL(cachedAudio.url)
+      dialogueAudioCacheRef.current.clear()
+      if (answerSpeechTimeoutRef.current) clearTimeout(answerSpeechTimeoutRef.current)
       void audioContextRef.current?.close().catch(() => undefined)
       cancelTTS()
     }
   }, [setId])
+
+  React.useEffect(() => {
+    if (!data || data.set.id !== setId || !progressRestored) return
+    const progress: SavedListeningProgress = { version: 1, index, answers: answersByQuestion, finished }
+    const saveProgress = () => {
+      try {
+        window.localStorage.setItem(`listening_practice:${setId}`, JSON.stringify(progress))
+      } catch {
+        // Session remains usable if browser storage is unavailable or full.
+      }
+    }
+    saveProgress()
+    window.addEventListener("pagehide", saveProgress)
+    return () => window.removeEventListener("pagehide", saveProgress)
+  }, [answersByQuestion, data, finished, index, progressRestored, setId])
 
   const question = data?.questions[index]
   const total = data?.questions.length ?? 10
@@ -120,10 +251,35 @@ export function ListeningPracticeSession() {
     playbackRun.current += 1
     playbackAbortRef.current?.abort()
     playbackAbortRef.current = null
-    try { audioSourceRef.current?.stop() } catch { /* source may have ended */ }
-    audioSourceRef.current = null
+    audioRef.current?.pause()
+    if (audioRef.current) audioRef.current.currentTime = 0
+    audioRef.current = null
     setIsSpeaking(false)
     setIsPreparingAudio(false)
+    setActiveSpeakerId(null)
+  }
+
+  function cancelPendingAnswerSpeech() {
+    if (answerSpeechTimeoutRef.current) clearTimeout(answerSpeechTimeoutRef.current)
+    answerSpeechTimeoutRef.current = null
+  }
+
+  function queueAnswerSpeech(text: string, voice: string, delayMs: number) {
+    cancelPendingAnswerSpeech()
+    if (!text.trim()) return
+    answerSpeechTimeoutRef.current = setTimeout(() => {
+      answerSpeechTimeoutRef.current = null
+      void speakParagraph(text, 1, undefined, undefined, voice).catch(error => {
+        console.warn("Listening answer TTS failed:", error)
+      })
+    }, delayMs)
+  }
+
+  function selectPlaybackRate(nextRate: number) {
+    rateRef.current = nextRate
+    const audio = audioRef.current
+    if (audio) applyListeningPlaybackRate(audio, nextRate)
+    setRate(nextRate)
   }
 
   async function playDialogue() {
@@ -133,10 +289,13 @@ export function ListeningPracticeSession() {
       return
     }
     const run = ++playbackRun.current
+    cancelPendingAnswerSpeech()
+    cancelTTS()
     const controller = new AbortController()
     playbackAbortRef.current = controller
     setIsSpeaking(true)
     setIsPreparingAudio(true)
+    setActiveSpeakerId(null)
     setAudioError(null)
     try {
       const AudioContextClass = window.AudioContext
@@ -148,16 +307,21 @@ export function ListeningPracticeSession() {
       }
       await context.resume()
 
-      let buffer = dialogueBufferCacheRef.current.get(question.id)
-      if (!buffer) {
+      let cachedAudio = dialogueAudioCacheRef.current.get(question.id)
+      if (!cachedAudio) {
         const speakerVoices = new Map(question.question_json.speakers.map(speaker => [speaker.id, VOICES[speaker.voice_code] ?? VOICES.A]))
         const lines = question.question_json.dialogue
-          .map(line => ({ text: line.hanzi.trim(), voice: speakerVoices.get(line.speaker_id) ?? VOICES.A }))
+          .map(line => ({ speakerId: line.speaker_id, text: line.hanzi.trim(), voice: speakerVoices.get(line.speaker_id) ?? VOICES.A, pauseAfterMs: line.pause_after_ms ?? 80 }))
           .filter(line => line.text.length > 0)
+        const prompt = question.question_json.prompt
+        if (prompt.hanzi.trim()) {
+          if (lines.length > 0) lines[lines.length - 1].pauseAfterMs = Math.max(lines[lines.length - 1].pauseAfterMs, 350)
+          lines.push({ speakerId: NARRATOR_SPEAKER_ID, text: prompt.hanzi.trim(), voice: VOICES[prompt.voice_code] ?? VOICES.E, pauseAfterMs: 0 })
+        }
         if (lines.length === 0) throw new Error("Percakapan ini belum memiliki teks untuk diputar.")
 
-        // Generate each turn with its assigned character voice, then decode and
-        // stitch the clips before starting playback so there is no network gap.
+        // Generate each turn with its assigned voice, then stitch the decoded
+        // clips into one audio file so playback keeps the original voice timing.
         const clips = await Promise.all(lines.map(async (line, lineIndex) => {
           const response = await fetch("/api/tts", {
             method: "POST",
@@ -182,37 +346,67 @@ export function ListeningPracticeSession() {
         if (controller.signal.aborted || playbackRun.current !== run) return
 
         const channelCount = Math.max(1, ...clips.map(clip => clip.numberOfChannels))
-        const gapSamples = Math.round(context.sampleRate * 0.08)
-        const frameCount = clips.reduce((totalFrames, clip) => totalFrames + clip.length, 0) + gapSamples * Math.max(0, clips.length - 1)
-        buffer = context.createBuffer(channelCount, frameCount, context.sampleRate)
+        const gapSamplesByLine = lines.map(line => Math.round(context.sampleRate * line.pauseAfterMs / 1000))
+        const frameCount = clips.reduce((totalFrames, clip, lineIndex) => totalFrames + clip.length + (lineIndex < clips.length - 1 ? gapSamplesByLine[lineIndex] : 0), 0)
+        const buffer = context.createBuffer(channelCount, frameCount, context.sampleRate)
         let offset = 0
-        for (const clip of clips) {
+        const lineTimings: DialoguePlaybackTiming[] = []
+        for (const [lineIndex, clip] of clips.entries()) {
+          const start = offset / context.sampleRate
           for (let channel = 0; channel < channelCount; channel += 1) {
             const input = clip.getChannelData(Math.min(channel, clip.numberOfChannels - 1))
             buffer.getChannelData(channel).set(input, offset)
           }
-          offset += clip.length + gapSamples
+          offset += clip.length
+          lineTimings.push({ speakerId: lines[lineIndex].speakerId, start, end: offset / context.sampleRate })
+          if (lineIndex < clips.length - 1) offset += gapSamplesByLine[lineIndex]
         }
-        dialogueBufferCacheRef.current.set(question.id, buffer)
-        if (dialogueBufferCacheRef.current.size > 2) {
-          const oldestKey = dialogueBufferCacheRef.current.keys().next().value
-          if (oldestKey) dialogueBufferCacheRef.current.delete(oldestKey)
+        const url = URL.createObjectURL(audioBufferToWav(buffer))
+        cachedAudio = { url, timings: lineTimings }
+        dialogueAudioCacheRef.current.set(question.id, cachedAudio)
+        if (dialogueAudioCacheRef.current.size > 2) {
+          const oldestKey = dialogueAudioCacheRef.current.keys().next().value
+          const oldestAudio = oldestKey ? dialogueAudioCacheRef.current.get(oldestKey) : undefined
+          if (oldestKey && oldestAudio) {
+            URL.revokeObjectURL(oldestAudio.url)
+            dialogueAudioCacheRef.current.delete(oldestKey)
+          }
         }
       }
       if (controller.signal.aborted || playbackRun.current !== run) return
 
-      const source = context.createBufferSource()
-      source.buffer = buffer
-      source.playbackRate.value = rateRef.current
-      source.connect(context.destination)
-      audioSourceRef.current = source
+      const readyAudio = cachedAudio
+      const audio = new Audio(readyAudio.url)
+      applyListeningPlaybackRate(audio, rateRef.current)
+      audio.addEventListener("loadedmetadata", () => applyListeningPlaybackRate(audio, rateRef.current), { once: true })
+      audio.addEventListener("playing", () => applyListeningPlaybackRate(audio, rateRef.current), { once: true })
+      audioRef.current = audio
       setIsPreparingAudio(false)
-      await new Promise<void>(resolve => {
-        source.onended = () => {
-          if (audioSourceRef.current === source) audioSourceRef.current = null
+      await new Promise<void>((resolve, reject) => {
+        const lineTimings = readyAudio.timings
+        let animationFrameId = 0
+        const updateActiveSpeaker = () => {
+          if (audioRef.current !== audio || playbackRun.current !== run || audio.paused) return
+          const line = lineTimings.find(timing => audio.currentTime >= timing.start && audio.currentTime < timing.end)
+          setActiveSpeakerId(current => current === (line?.speakerId ?? null) ? current : line?.speakerId ?? null)
+          animationFrameId = window.requestAnimationFrame(updateActiveSpeaker)
+        }
+        const finish = () => {
+          window.cancelAnimationFrame(animationFrameId)
+          audio.removeEventListener("ended", finish)
+          audio.removeEventListener("pause", finish)
+          audio.removeEventListener("play", updateActiveSpeaker)
+          if (playbackRun.current === run) setActiveSpeakerId(null)
           resolve()
         }
-        source.start()
+        audio.addEventListener("ended", finish, { once: true })
+        audio.addEventListener("pause", finish, { once: true })
+        audio.addEventListener("play", updateActiveSpeaker)
+        updateActiveSpeaker()
+        void audio.play().catch(error => {
+          reject(error)
+          finish()
+        })
       })
     } catch (error) {
       if (playbackRun.current === run && !controller.signal.aborted) {
@@ -229,6 +423,9 @@ export function ListeningPracticeSession() {
 
   async function checkAnswer() {
     if (!question || !choice || checked || checking) return
+    stopDialoguePlayback()
+    cancelPendingAnswerSpeech()
+    cancelTTS()
     setChecking(true)
     setScoreError(null)
     try {
@@ -240,11 +437,24 @@ export function ListeningPracticeSession() {
       const result = await response.json().catch(() => null)
       if (!response.ok) throw new Error(result?.error ?? "Jawaban belum dapat diperiksa.")
       const nextCorrectCount = correctCount + (result.is_correct ? 1 : 0)
-      setChecked({
+      const checkedResult: CheckedAnswer = {
         correct: Boolean(result.is_correct),
         correctKey: typeof result.correct_key === "string" ? result.correct_key : null,
         explanation: typeof result.explanation_id === "string" ? result.explanation_id : null,
-      })
+      }
+      if (checkedResult.correct) playQuizCorrectSound()
+      else playErrorSound()
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate?.(checkedResult.correct ? 32 : [45, 35, 45])
+      }
+      const answerToRead = question.choices.find(item => item.key === (checkedResult.correctKey ?? choice))
+      queueAnswerSpeech(
+        answerToRead?.hanzi ?? "",
+        VOICES[question.question_json.prompt.voice_code] ?? VOICES.E,
+        checkedResult.correct ? 850 : 400,
+      )
+      setChecked(checkedResult)
+      setAnswersByQuestion(current => ({ ...current, [question.id]: { choiceKey: choice, checked: checkedResult } }))
       setCorrectCount(nextCorrectCount)
       if (index === total - 1) {
         setSavingScore(true)
@@ -262,6 +472,12 @@ export function ListeningPracticeSession() {
     }
   }
 
+  function selectChoice(nextChoice: string) {
+    if (!question || checked) return
+    setChoice(nextChoice)
+    setAnswersByQuestion(current => ({ ...current, [question.id]: { choiceKey: nextChoice, checked: null } }))
+  }
+
   function nextQuestion() {
     if (index === total - 1) {
       stopDialoguePlayback()
@@ -269,20 +485,44 @@ export function ListeningPracticeSession() {
       return
     }
     stopDialoguePlayback()
+    cancelPendingAnswerSpeech()
+    cancelTTS()
+    const nextQuestion = data?.questions[index + 1]
+    const savedAnswer = nextQuestion ? answersByQuestion[nextQuestion.id] : undefined
     setIndex(current => current + 1)
-    setChoice(null)
-    setChecked(null)
+    setChoice(savedAnswer?.choiceKey ?? null)
+    setChecked(savedAnswer?.checked ?? null)
     setShowPinyinAndMeaningStep(0)
+    setAnswerHintStep(0)
+    setTranscriptVisible(false)
+  }
+
+  function previousQuestion() {
+    if (!data || index === 0) return
+    stopDialoguePlayback()
+    cancelPendingAnswerSpeech()
+    cancelTTS()
+    const previous = data.questions[index - 1]
+    const savedAnswer = answersByQuestion[previous.id]
+    setIndex(current => current - 1)
+    setChoice(savedAnswer?.choiceKey ?? null)
+    setChecked(savedAnswer?.checked ?? null)
+    setShowPinyinAndMeaningStep(0)
+    setAnswerHintStep(0)
     setTranscriptVisible(false)
   }
 
   function restartSession() {
     stopDialoguePlayback()
+    cancelPendingAnswerSpeech()
+    cancelTTS()
     setIndex(0)
     setChoice(null)
     setChecked(null)
     setCorrectCount(0)
+    setAnswersByQuestion({})
     setShowPinyinAndMeaningStep(0)
+    setAnswerHintStep(0)
     setTranscriptVisible(false)
     setSavingScore(false)
     setScoreError(null)
@@ -325,11 +565,11 @@ export function ListeningPracticeSession() {
 
   if (!question) return null
   const speakers = new Map(question.question_json.speakers.map((speaker, speakerIndex) => [speaker.id, { ...speaker, speakerIndex }]))
+  const dialogueSpeakers = question.question_json.speakers.filter(speaker => question.question_json.dialogue.some(line => line.speaker_id === speaker.id))
 
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-3 sm:p-6">
       <header className="flex items-center gap-3">
-        <Link href="/dashboard/latihan-mendengar" aria-label="Keluar dari latihan" className={buttonVariants({ variant: "ghost", size: "icon" })}><ArrowLeft className="size-4" /></Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{data.set.title}</p>
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -349,21 +589,59 @@ export function ListeningPracticeSession() {
             <CardContent className="flex min-h-[300px] flex-col gap-5 p-4 sm:p-6">
               <div>
                 <Badge variant="secondary">MENYIMAK</Badge>
-                <p className="mt-2 text-sm text-muted-foreground">Dengarkan percakapan, lalu pilih jawaban.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Dengarkan audio, lalu pilih jawaban.</p>
               </div>
               <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-2xl border bg-muted/20 p-5">
-                <Button type="button" size="icon" aria-label={isSpeaking ? "Hentikan percakapan" : "Putar percakapan"} onClick={() => void playDialogue()} className="size-16 rounded-full">
-                  {isPreparingAudio ? <LoaderCircle className="size-6 animate-spin" /> : isSpeaking ? <Pause className="size-6" /> : <Play className="size-6" />}
-                </Button>
-                <div className="flex items-center justify-center gap-2">
+                <div className="flex items-center gap-2">
+                  <Button type="button" size="icon" aria-label={isSpeaking ? "Hentikan audio" : "Putar percakapan dan pertanyaan"} onClick={() => void playDialogue()} className="size-16 !rounded-full">
+                    {isPreparingAudio ? <LoaderCircle className="size-6 animate-spin" /> : isSpeaking ? <Square className="size-5 fill-current" /> : <Play className="size-6" />}
+                  </Button>
+                </div>
+                <div className="flex items-center justify-center gap-2" role="group" aria-label="Kecepatan audio">
                   {SPEEDS.map(speed => (
-                    <Button key={speed.rate} type="button" size="sm" variant={rate === speed.rate ? "default" : "outline"} onClick={() => setRate(speed.rate)}>
-                      {speed.rate}×
+                    <Button
+                      key={speed.rate}
+                      type="button"
+                      size="sm"
+                      variant={rate === speed.rate ? "default" : "outline"}
+                      aria-label={`${speed.label}, ${speed.display}`}
+                      aria-pressed={rate === speed.rate}
+                      onClick={() => selectPlaybackRate(speed.rate)}
+                    >
+                      {speed.display}
                     </Button>
                   ))}
                 </div>
+                {dialogueSpeakers.length > 0 && (
+                  <div role="group" aria-label="Suara percakapan dan narator" className="flex flex-wrap items-center justify-center gap-2">
+                    {dialogueSpeakers.map(speaker => {
+                      const active = activeSpeakerId === speaker.id
+                      return (
+                        <div
+                          key={speaker.id}
+                          aria-label={`${speaker.label}${active ? ", sedang berbicara" : ""}`}
+                          aria-current={active ? "true" : undefined}
+                          className={`flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 transition-colors ${active ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border bg-card/70"}`}
+                        >
+                          <Image src={speaker.avatar} alt="" aria-hidden="true" width={36} height={36} className={`size-9 shrink-0 rounded-full border object-cover ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`} />
+                          <span className={`inline-flex items-baseline gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-xs font-semibold ${active ? "rounded-bl-sm border-primary/50 bg-primary/15 text-primary" : "border-border bg-background text-foreground"}`}>
+                            <span>{speaker.label}</span>
+                            {speaker.pinyin && <><span aria-hidden="true">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
+                          </span>
+                        </div>
+                      )
+                    })}
+                    <div
+                      aria-label={`Narator${activeSpeakerId === NARRATOR_SPEAKER_ID ? ", sedang berbicara" : ""}`}
+                      aria-current={activeSpeakerId === NARRATOR_SPEAKER_ID ? "true" : undefined}
+                      className={`rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${activeSpeakerId === NARRATOR_SPEAKER_ID ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/20" : "border-border bg-card/70 text-muted-foreground"}`}
+                    >
+                      Narator
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-1 text-center text-xs text-muted-foreground">
-                  <p>{isPreparingAudio ? "Menyiapkan suara tiap pembicara…" : "Putar ulang audio kapan saja. Kecepatan dapat diubah saat latihan."}</p>
+                  <p>{isPreparingAudio ? "Menyiapkan suara tiap pembicara…" : "Kecepatan audio dapat dipilih kapan saja."}</p>
                   {audioError && <p role="alert" className="text-destructive">{audioError}</p>}
                 </div>
               </div>
@@ -372,6 +650,25 @@ export function ListeningPracticeSession() {
 
           <Card>
             <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+              <section className="rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-4" aria-label="Pertanyaan">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-muted-foreground">Dengarkan percakapan, lalu jawab pertanyaan.</p>
+                  <Button
+                    type="button"
+                    variant={answerHintStep > 0 ? "default" : "outline"}
+                    size="icon"
+                    aria-label={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
+                    aria-pressed={answerHintStep > 0}
+                    title={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
+                    onClick={() => setAnswerHintStep(step => (step + 1) % 3)}
+                  >
+                    <Languages className="size-4" />
+                  </Button>
+                </div>
+                <p className="mt-2 text-lg font-semibold leading-relaxed">{question.question_json.prompt.hanzi}</p>
+                {answerHintStep >= 1 && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
+                {answerHintStep >= 2 && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
+              </section>
               <fieldset disabled={Boolean(checked)} className="grid gap-2 sm:grid-cols-2">
                 <legend className="mb-2 text-sm font-semibold">Pilih jawaban</legend>
                 {question.choices.map(item => {
@@ -379,14 +676,15 @@ export function ListeningPracticeSession() {
                   const isCorrectChoice = Boolean(checked && item.key === checked.correctKey)
                   const isWrongSelection = checked && !checked.correct && item.key === choice
                   return (
-                    <button key={item.key} type="button" aria-pressed={selected} onClick={() => setChoice(item.key)}
+                    <button key={item.key} type="button" aria-pressed={selected} onClick={() => selectChoice(item.key)}
                       className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "border-destructive bg-destructive/5" : ""}`}>
                       <span className="flex items-start gap-3">
                         <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{item.key}</span>
                         <span className="min-w-0 flex-1">
-                          {question.display_mode !== "translation_id" && item.hanzi && <span className="block text-base leading-relaxed">{item.hanzi}</span>}
-                          {question.display_mode !== "translation_id" && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
-                          {question.display_mode !== "hanzi" && item.translation_id && <span className="mt-0.5 block text-sm text-muted-foreground">{item.translation_id}</span>}
+                          {item.hanzi && <span className="block text-base leading-relaxed">{item.hanzi}</span>}
+                          {answerHintStep >= 1 && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
+                          {answerHintStep >= 2 && item.translation_id && <span className="mt-0.5 block text-sm text-muted-foreground">{item.translation_id}</span>}
+                          {!item.hanzi && item.translation_id && <span className="block text-sm">{item.translation_id}</span>}
                           {!item.hanzi && !item.translation_id && <span className="block text-sm">—</span>}
                         </span>
                         {isCorrectChoice && <Check className="mt-1 size-4 shrink-0 text-emerald-600" />}
@@ -402,13 +700,16 @@ export function ListeningPracticeSession() {
               </div>}
               {scoreError && !checked && <p role="alert" className="text-sm text-destructive">{scoreError}</p>}
 
-              <div className="flex justify-end">
+              <div className="flex items-center justify-between gap-3">
+                <Button type="button" variant="outline" disabled={index === 0 || checking} onClick={previousQuestion}>
+                  <ArrowLeft className="size-4" /> Sebelumnya
+                </Button>
                 {checked ? (
                   <Button type="button" disabled={savingScore} onClick={nextQuestion}>{index === total - 1 ? "Lihat hasil" : "Soal berikutnya"} <ArrowLeft className="size-4 rotate-180" /></Button>
                 ) : (
-                  <Button type="button" disabled={!choice || checking} onClick={() => void checkAnswer()}>
-                    {checking ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}
-                    {checking ? "Memeriksa…" : "Periksa Jawaban"}
+                  <Button type="button" size="default" className="min-w-24 gap-2 px-4" disabled={!choice || checking} onClick={() => void checkAnswer()}>
+                    {checking && <LoaderCircle className="size-4 animate-spin" />}
+                    <span>{checking ? "Memeriksa…" : "Periksa"}</span>
                   </Button>
                 )}
               </div>
@@ -463,7 +764,6 @@ export function ListeningPracticeSession() {
                             <span className="text-xs font-semibold text-primary">{speaker?.label ?? "Pembicara"}</span>
                             {showPinyin && speaker?.pinyin && <><span className="text-xs text-muted-foreground">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
                           </span>
-                          {line.is_question_line && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Pertanyaan</Badge>}
                         </div>
                         <p className="text-lg leading-relaxed sm:text-xl">{line.hanzi}</p>
                         {showPinyin && line.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={line.pinyin} /></p>}
@@ -480,8 +780,8 @@ export function ListeningPracticeSession() {
                     <p className="text-sm font-semibold">Percakapan disamarkan</p>
                     <p className="mt-1 text-xs text-muted-foreground">Coba dengarkan dulu, lalu tampilkan teks jika dibutuhkan.</p>
                   </div>
-                  <Button type="button" variant="outline" onClick={() => setTranscriptVisible(true)}>
-                    <Eye className="size-4" /> Lihat teks & pinyin
+                  <Button type="button" variant="outline" size="icon" aria-label="Tampilkan percakapan" title="Tampilkan percakapan" onClick={() => setTranscriptVisible(true)}>
+                    <Eye className="size-4" />
                   </Button>
                 </div>
               )}

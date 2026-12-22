@@ -705,8 +705,8 @@ export default function ModulKuisPage() {
 
             {currentQuestion.questionType === "fill_blank" ? (
               <div className="flex items-center gap-3">
-                <p className="min-w-0 flex-1 text-xl font-bold text-white font-hanzi">{renderReadableQuestionText(completedFillBlankSentence)}</p>
-                <button type="button" data-bottom-accent="off" disabled={!feedbackSpeechText} aria-label="Putar kalimat Hanzi" onClick={() => speakMandarin(feedbackSpeechText)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-current/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"><Volume2 className="h-5 w-5" /></button>
+                <p className="min-w-0 flex-1 text-xl font-bold text-foreground font-hanzi">{renderReadableQuestionText(completedFillBlankSentence)}</p>
+                <button type="button" data-bottom-accent="off" disabled={!feedbackSpeechText} aria-label="Putar kalimat Hanzi" onClick={() => speakMandarin(feedbackSpeechText)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-current/80 transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-40"><Volume2 className="h-5 w-5" /></button>
               </div>
             ) : feedbackRows.length && currentQuestion.questionType !== "matching" ? (
               <div className="flex items-start gap-3">
@@ -720,9 +720,9 @@ export default function ModulKuisPage() {
                 >
                   {feedbackRows.map((row, index) => (
                     <span key={index} className="flex min-w-0 flex-col items-start gap-0.5">
-                      <span className="text-lg font-bold text-white">{row.hanzi}</span>
+                      <span className="text-lg font-bold text-foreground">{row.hanzi}</span>
                       {row.pinyin ? <span><TonePinyin text={row.pinyin} className="text-sm" /></span> : null}
-                      {row.meaning ? <span className="text-sm text-white/75">{row.meaning}</span> : null}
+                      {row.meaning ? <span className="text-sm text-muted-foreground">{row.meaning}</span> : null}
                     </span>
                   ))}
                 </button>
@@ -732,13 +732,13 @@ export default function ModulKuisPage() {
                   disabled={!feedbackSpeechText}
                   aria-label="Putar Hanzi"
                   onClick={() => feedbackSpeechText && speakMandarin(feedbackSpeechText)}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-current/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-current/80 transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-40"
                 >
                   <Volume2 className="h-5 w-5" />
                 </button>
               </div>
             ) : !isCorrect ? (
-              <p className="text-sm text-white/80">
+              <p className="text-sm text-muted-foreground">
                 {currentQuestion.questionType === "word_order"
                   ? `Urutan benar: ${(currentQuestion.correctOrder ?? []).map((id) => currentQuestion.options.find((option) => option.id === id)?.text ?? id).join(" ")}`
                   : currentQuestion.questionType === "matching"

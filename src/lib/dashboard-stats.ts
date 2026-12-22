@@ -53,7 +53,7 @@ export type DashboardStats = {
 const TYPE_LABEL: Record<string, string> = {
   quiz: "Quiz",
   modul_quiz: "Kuis Modul",
-  kal: "Quiz Estafet",
+  kal: "Quiz Membaca",
   cerita: "Cerita",
   cerita_quiz: "Quiz Cerita",
   hanzi: "Hanzi",
@@ -325,7 +325,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats | null> {
           resolvedTitle = keyTitleMap[r.key]
         } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
           const level = r.key.slice(1)
-          resolvedTitle = `Estafet — Level ${level}`
+          resolvedTitle = `Membaca — Level ${level}`
         } else {
           resolvedTitle = r.key
         }

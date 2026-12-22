@@ -283,7 +283,7 @@ export default function CumulativeFlashcardSessionPage() {
       setStateById({})
       window.scrollTo({ top: 0, behavior: "smooth" })
     } catch {
-      setError("Gagal menghapus progres Estafet. Coba lagi.")
+      setError("Gagal menghapus progres Membaca. Coba lagi.")
     } finally {
       setResettingProgress(false)
     }
@@ -344,7 +344,7 @@ export default function CumulativeFlashcardSessionPage() {
             <div className="h-11 w-11 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
               <ListChecks className="h-5 w-5" />
             </div>
-            <span className="text-xs font-semibold text-center leading-tight">Quiz Estafet</span>
+            <span className="text-xs font-semibold text-center leading-tight">Quiz Membaca</span>
             {!quizKey && (
               <span className="text-[10px] text-muted-foreground text-center leading-tight">Belum Tersedia</span>
             )}

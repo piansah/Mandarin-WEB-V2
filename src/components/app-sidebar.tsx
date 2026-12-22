@@ -73,8 +73,8 @@ const learningItems = [
     icon: Languages,
   },
   {
-    title: "Estafet",
-    subtitle: "Latihan membaca dan kuis kalimat",
+    title: "Membaca",
+    subtitle: "Kumpulan kalimat dari deck kumulatif",
     url: "/dashboard/estafet",
     icon: BookText,
   },
@@ -189,11 +189,13 @@ export function AppSidebar({
 
   async function handleProfileClick() {
     closeMobileSidebar()
+    if (pathname !== "/dashboard/profile") window.dispatchEvent(new Event("journey:navigation-loading"))
     router.push("/dashboard/profile")
   }
 
   async function handleSettingsClick() {
     closeMobileSidebar()
+    if (pathname !== "/dashboard/settings") window.dispatchEvent(new Event("journey:navigation-loading"))
     router.push("/dashboard/settings")
   }
 

@@ -10,7 +10,7 @@ const navigationItems = [
   { label: "Beranda", shortLabel: "Beranda", href: "/dashboard", icon: LayoutDashboard },
   { label: "Modul", shortLabel: "Modul", href: "/dashboard/modul", icon: BookOpen },
   { label: "Daftar Kata", shortLabel: "Daftar Kata", href: "/dashboard/flashcard", icon: Languages },
-  { label: "Estafet", shortLabel: "Estafet", href: "/dashboard/estafet", icon: BookText },
+  { label: "Membaca", shortLabel: "Membaca", href: "/dashboard/estafet", icon: BookText },
   { label: "Belajar Lewat Video", shortLabel: "Video", href: "/dashboard/video", icon: Video },
   { label: "Latihan Mendengar", shortLabel: "Dengar", href: "/dashboard/latihan-mendengar", icon: Headphones },
   { label: "Statistik", shortLabel: "Statistik", href: "/dashboard/statistik", icon: BarChart3 },

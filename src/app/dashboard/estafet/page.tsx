@@ -10,7 +10,7 @@ export default async function EstafetPage() {
     .order("sort_order", { ascending: true })
 
   if (error) {
-    return <div className="px-[10%] py-4 text-sm text-destructive sm:py-6">Gagal memuat daftar Estafet: {error.message}</div>
+    return <div className="px-[10%] py-4 text-sm text-destructive sm:py-6">Gagal memuat daftar Membaca: {error.message}</div>
   }
 
   const sets: CumulativeFlashcardSet[] = (data ?? []).map((set) => ({
@@ -29,11 +29,11 @@ export default async function EstafetPage() {
       <header className="mb-4 flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <BookText className="h-6 w-6 text-primary" aria-hidden="true" />
-          <h1 className="text-2xl font-bold tracking-tight">Estafet</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Membaca</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Pilih set kalimat untuk membaca, memahami, dan berlatih.</p>
+        <p className="text-sm text-muted-foreground">Kumpulan kalimat yang disusun dari kosakata deck kumulatif.</p>
       </header>
-      {sets.length ? <CumulativeFlashcardSetList sets={sets} /> : <p className="py-12 text-center text-sm text-muted-foreground">Belum ada set Estafet.</p>}
+      {sets.length ? <CumulativeFlashcardSetList sets={sets} /> : <p className="py-12 text-center text-sm text-muted-foreground">Belum ada kumpulan kalimat untuk dibaca.</p>}
     </main>
   )
 }

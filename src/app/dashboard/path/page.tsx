@@ -51,7 +51,7 @@ export default async function PathPage() {
           <Map className="h-6 w-6 text-primary" />
           <h1 className="text-2xl font-bold tracking-tight">Peta Belajar</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Persentase menghitung modul, deck, dan bacaan yang lulus kuis, serta set Estafet yang selesai dibaca.</p>
+        <p className="text-sm text-muted-foreground">Persentase menghitung modul, deck, cerita, dan set Membaca yang selesai.</p>
       </div>
 
       <div className="relative mt-4">
@@ -120,11 +120,11 @@ export default async function PathPage() {
                           </ActivityLink>
                           <ActivityLink href="/dashboard/cerita" disabled={isLocked}>
                             <BookOpen className="w-3.5 h-3.5" />
-                            <span>{step.readingCount} Membaca</span>
+                            <span>{step.readingCount} Cerita</span>
                           </ActivityLink>
                           <ActivityLink href="/dashboard/estafet" disabled={isLocked}>
                             <BookText className="w-3.5 h-3.5" />
-                            <span>{step.estafetCount} Estafet</span>
+                            <span>{step.estafetCount} Membaca</span>
                           </ActivityLink>
                         </div>
                       </div>

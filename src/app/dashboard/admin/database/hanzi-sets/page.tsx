@@ -209,7 +209,7 @@ export default function HanziSetsPage() {
             <Flag className="h-6 w-6 text-primary" />
             <h1 className="text-2xl font-bold tracking-tight">Hanzi Sets</h1>
           </div>
-          <p className="text-sm text-muted-foreground">Kelola deck estafet dan kalimat relay</p>
+          <p className="text-sm text-muted-foreground">Kelola deck kumulatif dan kumpulan kalimat membaca</p>
         </div>
       </div>
 

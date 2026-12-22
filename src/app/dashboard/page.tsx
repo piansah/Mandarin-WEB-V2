@@ -841,9 +841,9 @@ export default function DashboardPage() {
               <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">
                 <CardContent className="flex h-full flex-col p-3 sm:p-5">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500"><BookText className="h-5 w-5" /></div>
-                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextEstafet?.title ?? "Estafet"}</h2>
+                  <h2 className="line-clamp-2 text-sm font-bold leading-tight sm:min-h-11 sm:text-lg">{nextEstafet?.title ?? "Membaca"}</h2>
                   <p className="mt-1 mb-3 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-sm">Baca kalimat berurutan untuk melatih pemahaman</p>
-                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Estafet</Button>
+                  <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => router.push(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Membaca</Button>
                 </CardContent>
               </Card>
               <Card className="h-full min-h-48 min-w-0 border-border/60 bg-card">

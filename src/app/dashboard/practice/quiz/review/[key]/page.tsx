@@ -187,9 +187,9 @@ function getKalimatQuizSpeech(question: QuizQuestion): string {
 function getGrade(pct: number, title: string) {
   if (pct >= 90) return { grade: `Luar Biasa! ${title.split("—")[0].trim()} dikuasai!`, msg: "Penguasaan kalimat sangat baik. Siap lanjut ke level berikutnya!" }
   if (pct >= 80) return { grade: "Bagus! Pemahaman kalimat kuat.", msg: "Hampir sempurna! Review kalimat yang salah lalu lanjut." }
-  if (pct >= 70) return { grade: "Cukup Baik — Perlu Sedikit Review", msg: "Review Estafet untuk set ini dulu, lalu coba lagi." }
-  if (pct >= 60) return { grade: "Perlu Review Lebih Banyak", msg: "Kembali ke Estafet, baca ulang kalimatnya, lalu coba lagi." }
-  return { grade: "Review Lebih Banyak Dulu", msg: "Kembali ke Estafet, lalu coba lagi. Pelan-pelan pasti bisa!" }
+  if (pct >= 70) return { grade: "Cukup Baik — Perlu Sedikit Review", msg: "Review set Membaca ini dulu, lalu coba lagi." }
+  if (pct >= 60) return { grade: "Perlu Review Lebih Banyak", msg: "Kembali ke Membaca, baca ulang kalimatnya, lalu coba lagi." }
+  return { grade: "Review Lebih Banyak Dulu", msg: "Kembali ke Membaca, lalu coba lagi. Pelan-pelan pasti bisa!" }
 }
 
 export default function CumulativeQuizPracticePage() {
@@ -579,8 +579,8 @@ export default function CumulativeQuizPracticePage() {
         <Dialog open={repeatConfirmAction === "retry"} onOpenChange={open => { if (!open) setRepeatConfirmAction(null) }}>
           <DialogContent className="sm:max-w-[420px]">
             <DialogHeader>
-              <DialogTitle>Ulangi Quiz Estafet?</DialogTitle>
-              <DialogDescription>Quiz Estafet akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai.</DialogDescription>
+              <DialogTitle>Ulangi Quiz Membaca?</DialogTitle>
+              <DialogDescription>Quiz Membaca akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai.</DialogDescription>
             </DialogHeader>
             <DialogFooter className="gap-2 sm:gap-0 mt-4">
               <Button variant="outline" onClick={() => setRepeatConfirmAction(null)}>Batal</Button>
@@ -724,7 +724,7 @@ export default function CumulativeQuizPracticePage() {
             <DialogHeader>
               <DialogTitle>Selesaikan Quiz?</DialogTitle>
               <DialogDescription>
-                Semua {total} soal sudah terjawab. Apakah kamu yakin ingin menyelesaikan quiz estafet ini dan melihat hasil skormu?
+                Semua {total} soal sudah terjawab. Apakah kamu yakin ingin menyelesaikan quiz Membaca ini dan melihat hasil skormu?
               </DialogDescription>
             </DialogHeader>
             <DialogFooter className="gap-2 sm:gap-0 mt-4">
@@ -741,10 +741,10 @@ export default function CumulativeQuizPracticePage() {
         <Dialog open={repeatConfirmAction !== null} onOpenChange={open => { if (!open) setRepeatConfirmAction(null) }}>
           <DialogContent className="sm:max-w-[420px]">
             <DialogHeader>
-              <DialogTitle>{repeatConfirmAction === "retry" ? "Ulangi Quiz Estafet?" : "Reset Jawaban?"}</DialogTitle>
+              <DialogTitle>{repeatConfirmAction === "retry" ? "Ulangi Quiz Membaca?" : "Reset Jawaban?"}</DialogTitle>
               <DialogDescription>
                 {repeatConfirmAction === "retry"
-                  ? "Quiz Estafet akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai."
+                  ? "Quiz Membaca akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai."
                   : "Semua jawaban pada percobaan ini akan dikosongkan."}
               </DialogDescription>
             </DialogHeader>
