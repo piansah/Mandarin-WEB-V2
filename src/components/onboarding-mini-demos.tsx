@@ -17,7 +17,7 @@
  * - Modul Belajar-> jalur/roadmap modul yang terbuka bertahap (fitur ini "segera hadir")
  * - Quiz         -> soal hanzi -> arti dengan 4 opsi, opsi benar ter-highlight
  * - Estafet      -> kartu kalimat, ketuk untuk ungkap pinyin lalu arti secara bertahap
- * - Membaca      -> contoh cerita Mandarin dengan pinyin dan terjemahan
+ * - Cerita       -> contoh cerita Mandarin dengan pinyin dan terjemahan
  * - Preparing    -> layar transisi "menyiapkan pelajaran" antara intro & placement
  */
 

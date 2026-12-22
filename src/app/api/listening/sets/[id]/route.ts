@@ -5,7 +5,6 @@ import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import type { Json } from "@/lib/database.types"
 
 type Choice = { key: string; hanzi?: string; pinyin?: string; translation_id?: string }
-type DisplayMode = "hanzi" | "translation_id" | "bilingual"
 type VoiceCode = ListeningVoiceCode
 type Speaker = { id: string; label: string; pinyin: string; voice_code: VoiceCode; avatar: string }
 type DialogueLine = {
@@ -16,6 +15,8 @@ type DialogueLine = {
   is_question_line?: boolean
   pause_after_ms?: number
 }
+type NarratorPrompt = { hanzi: string; pinyin: string; translation_id: string; voice_code: VoiceCode }
+type ParsedQuestionJson = { speakers: Speaker[]; dialogue: DialogueLine[]; prompt: NarratorPrompt }
 
 const VOICE_CODES = new Set<VoiceCode>(["A", "B", "C", "D", "E", "F"])
 
@@ -35,11 +36,7 @@ function readChoices(value: Json | undefined): Choice[] {
   return choices.length === 4 && new Set(keys).size === 4 && ["A", "B", "C", "D"].every(key => keys.includes(key)) ? choices : []
 }
 
-function readDisplayMode(value: unknown): DisplayMode {
-  return value === "hanzi" || value === "translation_id" ? value : "bilingual"
-}
-
-function readQuestionJson(value: Json): { speakers: Speaker[]; dialogue: DialogueLine[] } | null {
+function readQuestionJson(value: Json): ParsedQuestionJson | null {
   if (!isRecord(value) || !Array.isArray(value.dialogue) || value.dialogue.length === 0) return null
   const sourceSpeakers = Array.isArray(value.speakers) ? value.speakers : []
   const speakers: Speaker[] = []
@@ -108,7 +105,30 @@ function readQuestionJson(value: Json): { speakers: Speaker[]; dialogue: Dialogu
     }]
   })
   if (dialogue.length !== value.dialogue.length) return null
-  return { speakers, dialogue }
+  const promptLine = [...dialogue].reverse().find(line => line.is_question_line)
+  const promptSource = isRecord(value.prompt) ? value.prompt : null
+  const promptHanzi = typeof promptSource?.hanzi === "string" && promptSource.hanzi.trim()
+    ? promptSource.hanzi.trim()
+    : promptLine?.hanzi.trim()
+  if (!promptHanzi) return null
+  const prompt: NarratorPrompt = {
+    hanzi: promptHanzi,
+    pinyin: typeof promptSource?.pinyin === "string" ? promptSource.pinyin : promptLine?.pinyin ?? "",
+    translation_id: typeof (promptSource?.translation_id ?? promptSource?.text_id ?? promptSource?.translation) === "string"
+      ? String(promptSource?.translation_id ?? promptSource?.text_id ?? promptSource?.translation)
+      : promptLine?.translation_id ?? "",
+    voice_code: voiceCode(promptSource?.voice_code ?? promptSource?.voice, "E"),
+  }
+  const chatDialogue = dialogue.flatMap(line => line.is_question_line ? [] : [{
+    speaker_id: line.speaker_id,
+    hanzi: line.hanzi,
+    pinyin: line.pinyin,
+    translation_id: line.translation_id,
+    ...(line.pause_after_ms !== undefined ? { pause_after_ms: line.pause_after_ms } : {}),
+  }])
+  if (chatDialogue.length === 0) return null
+  const participantIds = new Set(chatDialogue.map(line => line.speaker_id))
+  return { speakers: speakers.filter(speaker => participantIds.has(speaker.id)), dialogue: chatDialogue, prompt }
 }
 
 function hasValidAnswers(value: Json): value is Json & Record<string, unknown> {
@@ -157,7 +177,6 @@ export async function GET(_request: Request, context: RouteContext<"/api/listeni
       question_index: question.question_index,
       question_json: questionJson,
       choices: readChoices(answers.choices as Json | undefined),
-      display_mode: readDisplayMode(answers.display_mode),
     }]
   }).slice(0, 10)
 

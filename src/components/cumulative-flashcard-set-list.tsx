@@ -180,13 +180,13 @@ export function CumulativeFlashcardSetList({
                     if (deckScore !== undefined && deckScore < 80) {
                       toast.error(
                         <>
-                          Selesaikan <strong>Deck {requiredDeckId}</strong> dengan nilai <strong>minimal 80%</strong> untuk membuka estafet ini. Nilai Anda: {deckScore}%
+                          Selesaikan <strong>Deck {requiredDeckId}</strong> dengan nilai <strong>minimal 80%</strong> untuk membuka set Membaca ini. Nilai Anda: {deckScore}%
                         </>
                       )
                     } else {
                       toast.error(
                         <>
-                          Selesaikan <strong>Deck {requiredDeckId}</strong> dengan nilai <strong>minimal 80%</strong> untuk membuka estafet ini.
+                          Selesaikan <strong>Deck {requiredDeckId}</strong> dengan nilai <strong>minimal 80%</strong> untuk membuka set Membaca ini.
                         </>
                       )
                     }

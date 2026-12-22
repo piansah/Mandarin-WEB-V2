@@ -42,28 +42,31 @@ async function isKnownText(text: string) {
     else if (data?.length) return true
   }
 
-  // Listening dialog lines live inside question_json.dialogue rather than a
-  // standalone content table. Only cache lines belonging to published content.
+  // Listening dialogue and narrator prompts live inside question_json rather
+  // than a standalone content table. Cache only text stored with a question.
   const listeningAdmin = createListeningAdminClient()
   if (!listeningAdmin) return false
 
-  const { data: matchingQuestions, error: questionError } = await listeningAdmin
-    .from("listening_questions")
-    .select("set_id")
-    .eq("is_published", true)
-    .contains("question_json", { dialogue: [{ hanzi: text }] })
-    .limit(20)
-  if (questionError) {
-    console.warn("TTS listening text lookup failed:", questionError.message)
+  const [dialogueResult, promptResult] = await Promise.all([
+    listeningAdmin.from("listening_questions")
+      .select("set_id")
+      .contains("question_json", { dialogue: [{ hanzi: text }] })
+      .limit(20),
+    listeningAdmin.from("listening_questions")
+      .select("set_id")
+      .contains("question_json", { prompt: { hanzi: text } })
+      .limit(20),
+  ])
+  if (dialogueResult.error && promptResult.error) {
+    console.warn("TTS listening text lookup failed:", dialogueResult.error.message, promptResult.error.message)
     return false
   }
 
-  const setIds = [...new Set((matchingQuestions ?? []).map(question => question.set_id))]
+  const setIds = [...new Set([...(dialogueResult.data ?? []), ...(promptResult.data ?? [])].map(question => question.set_id))]
   if (setIds.length === 0) return false
   const { data: publishedSets, error: setError } = await listeningAdmin
     .from("listening_sets")
     .select("id")
-    .eq("is_published", true)
     .in("id", setIds)
     .limit(1)
   if (setError) console.warn("TTS listening set lookup failed:", setError.message)

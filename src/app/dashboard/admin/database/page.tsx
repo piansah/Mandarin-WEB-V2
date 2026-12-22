@@ -194,21 +194,21 @@ export default function AdminDatabasePage() {
     },
     {
       id: "estafet",
-      title: "Estafet",
-      description: "Kelola hanzi relay/stafet",
+      title: "Membaca",
+      description: "Kelola kumpulan kalimat latihan membaca",
       icon: Flag,
       color: "bg-orange-500",
       sections: [
         {
           title: "Hanzi Sets",
-          description: "Kelola deck estafet",
+          description: "Kelola deck kumulatif",
           icon: Table,
           table: "hanzi_sets",
           count: 0,
         },
         {
           title: "Hanzi Items",
-          description: "Kelola daftar kalimat estafet",
+          description: "Kelola kumpulan kalimat membaca",
           icon: List,
           table: "hanzi_items",
           count: 0,

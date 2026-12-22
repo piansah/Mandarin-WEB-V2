@@ -55,13 +55,13 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   {
     emoji: "🔗",
     pill: "Latihan kalimat",
-    title: "Estafet",
-    desc: "Latihan memahami kalimat utuh secara berantai — bukan cuma kata lepas, biar makin percaya diri berkomunikasi.",
+    title: "Membaca",
+    desc: "Baca kumpulan kalimat yang disusun dari kosakata deck kumulatif.",
   },
   {
     emoji: "📖",
     pill: "Latihan membaca",
-    title: "Membaca",
+    title: "Cerita",
     desc: "Baca cerita Mandarin, pelajari pinyin dan arti, lalu pahami kosakata dalam konteks kalimat.",
   },
 ]

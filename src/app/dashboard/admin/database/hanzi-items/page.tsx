@@ -167,7 +167,7 @@ export default function HanziItemsPage() {
     <div className="flex flex-col p-6 gap-6">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2"><Flag className="h-6 w-6 text-primary" /><h1 className="text-2xl font-bold tracking-tight">Hanzi Items</h1></div>
-        <p className="text-sm text-muted-foreground">Kelola daftar kalimat estafet dan relay</p>
+        <p className="text-sm text-muted-foreground">Kelola kumpulan kalimat untuk latihan membaca</p>
       </div>
 
       <div className="flex items-center justify-between gap-4 flex-wrap">
