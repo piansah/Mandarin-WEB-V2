@@ -62,6 +62,7 @@ export const BADGES = {
   words_100: { name: "100 Kata", description: "Menghafal 100 kata", icon: "📚" },
   words_500: { name: "500 Kata", description: "Menghafal 500 kata", icon: "📖" },
   words_1000: { name: "1000 Kata", description: "Menghafal 1000 kata", icon: "📕" },
+  words_5000: { name: "5000 Kata", description: "Menghafal 5000 kata", icon: "💎" },
   quiz_10: { name: "10 Quiz", description: "Menyelesaikan 10 quiz", icon: "🏆" },
   quiz_50: { name: "50 Quiz", description: "Menyelesaikan 50 quiz", icon: "🥇" },
   tier_menengah: { name: "Tier Menengah", description: "Membuka tier menengah", icon: "🌟" },
@@ -209,6 +210,7 @@ function calculateBadges(
   if (wordsMastered >= 100) badges.push("words_100")
   if (wordsMastered >= 500) badges.push("words_500")
   if (wordsMastered >= 1000) badges.push("words_1000")
+  if (wordsMastered >= 5000) badges.push("words_5000")
   if (quizCompleted >= 10) badges.push("quiz_10")
   if (quizCompleted >= 50) badges.push("quiz_50")
   if (unlockedTiers.includes("menengah")) badges.push("tier_menengah")
