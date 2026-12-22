@@ -806,11 +806,10 @@ export default function DashboardPage() {
         {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
         <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/60 bg-card sm:min-h-60 lg:order-none lg:min-h-64">
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-3/5">
-              <Image src="/image-e.jpg" alt="Ilustrasi flashcard Mandarin" fill sizes="(min-width: 1024px) 40vw, 60vw" className="object-cover object-right [mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.04)_10%,rgba(0,0,0,0.18)_25%,rgba(0,0,0,0.45)_45%,rgba(0,0,0,0.75)_65%,black_85%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.04)_10%,rgba(0,0,0,0.18)_25%,rgba(0,0,0,0.45)_45%,rgba(0,0,0,0.75)_65%,black_85%)]" />
-              <div className="absolute inset-y-0 -left-px w-1/3 bg-gradient-to-r from-card via-card/70 to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[46%] sm:block">
+              <Image src="/image-e.jpg" alt="Ilustrasi flashcard Mandarin" fill sizes="(min-width: 1024px) 40vw, 46vw" className="object-cover object-right" />
             </div>
-            <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:gap-3 sm:p-7 lg:min-h-64 lg:max-w-[70%]">
+            <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:max-w-[52%] sm:gap-3 sm:p-7 lg:min-h-64">
               <div>
                 <h2 className="text-lg font-bold leading-tight tracking-tight sm:text-2xl lg:text-3xl">Tingkatkan dirimu setiap hari<span className="mt-1 block text-primary">Terus maju!</span></h2>
                 <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-muted-foreground sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats.displayName}.</p>
