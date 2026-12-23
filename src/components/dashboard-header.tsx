@@ -368,26 +368,25 @@ export function DashboardHeader() {
           </Button>
         )}
 
+        {/* Theme Toggle - Sembunyikan jika mobile search aktif */}
+        {!mobileSearchActive && (
+          <DashboardThemeToggle />
+        )}
+
         {!mobileSearchActive && developerMode.isAdmin && (
           <Button
             type="button"
             variant={developerMode.enabled ? "default" : "outline"}
-            size="sm"
+            size="icon"
             disabled={developerMode.busy || developerMode.loading}
             aria-pressed={developerMode.enabled}
             aria-label={developerMode.enabled ? "Matikan mode developer" : "Aktifkan mode developer"}
             onClick={() => void developerMode.toggle()}
-            className="h-9 shrink-0 gap-1.5 px-2.5 text-xs sm:px-3"
+            className="hidden h-9 w-9 shrink-0 md:inline-flex"
             title={developerMode.enabled ? "Matikan mode developer" : "Aktifkan mode developer"}
           >
             <Code2 className="h-4 w-4" />
-            <span className="hidden sm:inline">{developerMode.enabled ? "DEV AKTIF" : "Developer"}</span>
           </Button>
-        )}
-
-        {/* Theme Toggle - Sembunyikan jika mobile search aktif */}
-        {!mobileSearchActive && (
-          <DashboardThemeToggle />
         )}
       </div>
     </header>
