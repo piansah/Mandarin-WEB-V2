@@ -14,6 +14,7 @@ import { saveUserScore } from "@/lib/user-scores"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { bgmController } from "@/lib/audio-fx"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 import type { GameWord, FlashcardSet, GameStage as Stage } from "@/types/game"
 
@@ -21,6 +22,7 @@ export type { GameWord } // re-export for board component
 
 export default function MatchGamePage() {
   const supa = useSupabase()
+  const developerMode = useDeveloperMode()
 
   // --- Data ---
   const [allSets, setAllSets] = React.useState<FlashcardSet[]>([])
@@ -272,7 +274,7 @@ export default function MatchGamePage() {
                 const prevLevel = hskLevels[i - 1]
                 const prevLevelSets = prevLevel ? allSets.filter(s => s.hsk_level === prevLevel) : []
                 const prevStageCount = prevLevelSets.length
-                const isLocked = i > 0 && (clearedStages[prevLevel]?.size ?? 0) < prevStageCount
+                const isLocked = !developerMode.enabled && i > 0 && (clearedStages[prevLevel]?.size ?? 0) < prevStageCount
 
                 return (
                   <button
@@ -338,7 +340,7 @@ export default function MatchGamePage() {
             <div className="flex flex-col gap-3 w-full">
               {stages.map(stage => {
                 const isCleared = clearedStages[selectedHsk]?.has(stage.index) ?? false
-                const isLocked = stage.index > 1 && !(clearedStages[selectedHsk]?.has(stage.index - 1) ?? false)
+                const isLocked = !developerMode.enabled && stage.index > 1 && !(clearedStages[selectedHsk]?.has(stage.index - 1) ?? false)
                 return (
                   <button
                     key={stage.index}

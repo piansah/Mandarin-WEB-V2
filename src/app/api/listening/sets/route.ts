@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { createListeningAdminClient } from "@/lib/listening-practice-server"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
+import { isDeveloperModeEnabled } from "@/lib/developer-mode-server"
 
 export async function GET() {
   const supabase = await createClient()
@@ -25,7 +26,8 @@ export async function GET() {
   }
 
   const listeningSets = setsResult.data ?? []
-  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, listeningSets)
+  const developerBypass = await isDeveloperModeEnabled()
+  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, listeningSets, "listening", [], developerBypass)
   if (!unlockResult.data) {
     return Response.json({ error: unlockResult.error ?? "Progres sesi belum dapat dibaca." }, { status: 503 })
   }

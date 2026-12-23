@@ -14,6 +14,7 @@ import { saveUserScore } from "@/lib/user-scores"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { bgmController } from "@/lib/audio-fx"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 import type { GameWord, FlashcardSet, GameStage as Stage } from "@/types/game"
 
@@ -21,6 +22,7 @@ export type { GameWord } // re-export for board component
 
 export default function SnakeGamePage() {
   const supa = useSupabase()
+  const developerMode = useDeveloperMode()
 
   // --- Data ---
   const [allSets, setAllSets] = React.useState<FlashcardSet[]>([])
@@ -270,7 +272,7 @@ export default function SnakeGamePage() {
                 const prevLevelSets = prevLevel ? allSets.filter(s => s.hsk_level === prevLevel) : []
                 const prevStageCount = prevLevel ? Math.ceil(prevLevelSets.length / 2) : 0
                 const isPrevLevelCleared = prevLevel ? (clearedStages[prevLevel]?.size ?? 0) >= prevStageCount : true
-                const isLocked = !isPrevLevelCleared
+                const isLocked = !developerMode.enabled && !isPrevLevelCleared
 
                 return (
                   <button
@@ -328,7 +330,7 @@ export default function SnakeGamePage() {
               {stages.map(stage => {
                 const isCleared = clearedStages[selectedHsk]?.has(stage.index) ?? false
                 // Stage is locked if it's not the first stage and the previous stage is not cleared
-                const isLocked = stage.index > 1 && !clearedStages[selectedHsk]?.has(stage.index - 1)
+                const isLocked = !developerMode.enabled && stage.index > 1 && !clearedStages[selectedHsk]?.has(stage.index - 1)
 
                 return (
                   <button

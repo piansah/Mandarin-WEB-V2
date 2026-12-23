@@ -11,6 +11,7 @@ import { getUserScoresByType } from "@/lib/user-scores"
 import { useSupabase } from "@/hooks/use-supabase"
 import { useUnlockedHSK, clampToUnlockedLevel, lockedLevelMessage } from "@/lib/tier-unlock"
 import { toast } from "sonner"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 export type FlashcardSet = {
   id: number
@@ -23,6 +24,7 @@ export type FlashcardSet = {
 
 export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: FlashcardSet[]; vocabCountByLevel?: Record<number, number> }) {
   const unlockedHSK = useUnlockedHSK()
+  const developerMode = useDeveloperMode()
   const levels = [...new Set(sets.map(set => set.hsk_level ?? 1))].sort((a, b) => a - b)
   const [selectedLevel, setSelectedLevel] = React.useState(1)
   const effectiveLevel = unlockedHSK ? clampToUnlockedLevel(selectedLevel, unlockedHSK) : selectedLevel
@@ -63,7 +65,7 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
             const prevDeck = index > 0 ? decks[index - 1] : null
             const prevDone = !prevDeck ? true : (quizScores[String(prevDeck.id)] ?? 0) >= 80
             // Before mount, treat as unlocked to match server-rendered HTML and avoid hydration mismatch
-            const isLocked = mounted && !prevDone
+            const isLocked = !developerMode.enabled && mounted && !prevDone
 
             const cardInner = (
               <Card

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { createListeningAdminClient, isRecord } from "@/lib/listening-practice-server"
 import { getListeningCharacterByVoice, type ListeningVoiceCode } from "@/lib/listening-characters"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
+import { isDeveloperModeEnabled } from "@/lib/developer-mode-server"
 import type { Json } from "@/lib/database.types"
 
 type Choice = { key: string; hanzi?: string; pinyin?: string; translation_id?: string }
@@ -152,7 +153,8 @@ export async function GET(_request: Request, context: RouteContext<"/api/listeni
   const set = (sets ?? []).find(item => item.id === id)
   if (!set) return Response.json({ error: "Paket latihan tidak ditemukan." }, { status: 404 })
 
-  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [])
+  const developerBypass = await isDeveloperModeEnabled()
+  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)
   if (!unlockResult.data) return Response.json({ error: unlockResult.error }, { status: 503 })
   const unlockStatus = unlockResult.data.get(id)
   if (!unlockStatus?.is_unlocked) {
@@ -209,7 +211,8 @@ export async function POST(request: Request, context: RouteContext<"/api/listeni
   const set = (sets ?? []).find(item => item.id === setId)
   if (!set) return Response.json({ error: "Paket latihan tidak ditemukan." }, { status: 404 })
 
-  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [])
+  const developerBypass = await isDeveloperModeEnabled()
+  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)
   if (!unlockResult.data) return Response.json({ error: unlockResult.error }, { status: 503 })
   const unlockStatus = unlockResult.data.get(setId)
   if (!unlockStatus?.is_unlocked) {

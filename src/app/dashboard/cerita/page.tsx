@@ -16,6 +16,7 @@ import { HskLevelFilter } from "@/components/hsk-level-filter"
 import { getCeritaProgress } from "@/lib/cerita-progress"
 import { getUserScoresByType } from "@/lib/user-scores"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 type CeritaSet = {
   id: number
@@ -35,6 +36,7 @@ type CeritaSet = {
 
 export default function CeritaListPage() {
   const supa = useSupabase()
+  const developerMode = useDeveloperMode()
   const [sets, setSets] = React.useState<CeritaSet[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
@@ -86,7 +88,7 @@ export default function CeritaListPage() {
         hsk_level: set.hsk_level,
         sort_order: set.sort_order ?? 0,
         session_key: set.key,
-      })), "reading", rows.filter(set => (localProgress[set.key] ?? 0) >= 95).map(set => set.key))
+      })), "reading", rows.filter(set => (localProgress[set.key] ?? 0) >= 95).map(set => set.key), developerMode.enabled)
       if (!active) return
       if (!unlockResult.data) {
         setError(unlockResult.error ?? "Progres deck atau sesi sebelumnya belum dapat dibaca.")
@@ -113,7 +115,7 @@ export default function CeritaListPage() {
       setLoading(false)
     })
     return () => { active = false }
-  }, [supa])
+  }, [supa, developerMode.enabled])
 
   const levels = React.useMemo(() => [...new Set(sets.map((set) => set.hsk_level))].sort((a, b) => a - b), [sets])
   const effectiveLevel = levels.includes(selectedLevel) ? selectedLevel : levels.includes(1) ? 1 : levels[0]
@@ -165,7 +167,7 @@ export default function CeritaListPage() {
               const pct = progress[set.key]
               const isDone = (pct !== undefined && pct >= 95) || completedStoryKeys.has(set.key)
               const inProgress = !isDone && pct !== undefined && pct > 0 && pct < 95
-              const isLocked = !set.is_unlocked
+              const isLocked = !set.is_unlocked && !developerMode.enabled
               const lockReason = set.locked_by_previous_session
                 ? `Selesaikan cerita sebelumnya${set.previous_session_title ? ` (${set.previous_session_title})` : ""} terlebih dahulu.`
                 : `Selesaikan quiz Flashcard Deck ${set.unlock_after_deck} untuk membuka cerita ini.`

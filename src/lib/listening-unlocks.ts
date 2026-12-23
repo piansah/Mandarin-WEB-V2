@@ -57,7 +57,28 @@ export async function getListeningUnlockStatuses(
   sets: ListeningSetOrder[],
   kind: LearningSessionKind = "listening",
   locallyCompletedSessionKeys: string[] = [],
+  developerBypass = false,
 ): Promise<{ data: Map<string, ListeningUnlockStatus> | null; error: string | null }> {
+  if (developerBypass) {
+    const statuses = new Map<string, ListeningUnlockStatus>()
+    const levelIndexByHsk = new Map<number, number>()
+    orderListeningSets(sets).forEach((set) => {
+      const levelIndex = set.hsk_level === null ? 0 : (levelIndexByHsk.get(set.hsk_level) ?? 0) + 1
+      if (set.hsk_level !== null) levelIndexByHsk.set(set.hsk_level, levelIndex)
+      const maxDeckGatedLevels = set.hsk_level === null ? 0 : DECK_GATED_LEVELS_PER_HSK[set.hsk_level] ?? 0
+      const unlockAfterDeck = set.hsk_level !== null && levelIndex <= maxDeckGatedLevels
+        ? (DECKS_BEFORE_HSK[set.hsk_level] ?? 0) + levelIndex * 5
+        : 0
+      statuses.set(set.id, {
+        unlock_after_deck: unlockAfterDeck,
+        is_unlocked: true,
+        locked_by_previous_session: false,
+        previous_session_title: null,
+      })
+    })
+    return { data: statuses, error: null }
+  }
+
   const completionScoreTypes = kind === "listening" ? ["listening_session"] : ["cerita", "cerita_quiz"]
   const [decksResult, quizScoresResult, completedSessionsResult] = await Promise.all([
     supabase

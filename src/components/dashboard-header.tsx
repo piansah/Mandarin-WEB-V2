@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Bell, Video, Lock, Headphones } from "lucide-react"
+import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Bell, Video, Lock, Headphones, Code2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -13,6 +13,7 @@ import { fetchUnlockedTiers, unlockedHSKFromTiers } from "@/lib/tier-unlock"
 import { getUserScoresByType } from "@/lib/user-scores"
 import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
 import { fetchModulOverview } from "@/lib/modul"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 type SearchResult = {
   type: 'page' | 'flashcard' | 'module' | 'quiz' | 'story' | 'games' | 'video'
@@ -44,6 +45,7 @@ export function DashboardHeader() {
   const { pinned, togglePinned, isMobile, setOpenMobile } = useSidebar()
   const router = useRouter()
   const supabase = useSupabase()
+  const developerMode = useDeveloperMode()
   const [searchQuery, setSearchQuery] = React.useState("")
   const [searchResults, setSearchResults] = React.useState<SearchResult[]>([])
   const [isSearching, setIsSearching] = React.useState(false)
@@ -137,7 +139,7 @@ export function DashboardHeader() {
           const sameLevelDecks = flashcardSets.filter(deck => (deck.hsk_level ?? 1) === level)
           const deckIndex = sameLevelDecks.findIndex(deck => deck.id === set.id)
           const previousDeck = deckIndex > 0 ? sameLevelDecks[deckIndex - 1] : null
-          const isLocked = !unlockedHSK.has(level) || (previousDeck !== null && (quizScores[String(previousDeck.id)] ?? 0) < 80)
+          const isLocked = !developerMode.enabled && (!unlockedHSK.has(level) || (previousDeck !== null && (quizScores[String(previousDeck.id)] ?? 0) < 80))
 
           results.push({
             type: 'flashcard',
@@ -153,7 +155,7 @@ export function DashboardHeader() {
         // Estafet cards are searchable by title and obey tier plus quiz locks.
         estafetResponse.data?.forEach(set => {
           const isUnlockedByQuiz = set.unlock_after === 0 || (quizScores[String(set.unlock_after)] ?? 0) >= 80
-          const isLocked = !unlockedHSK.has(set.hsk_level) || !isUnlockedByQuiz
+          const isLocked = !developerMode.enabled && (!unlockedHSK.has(set.hsk_level) || !isUnlockedByQuiz)
           results.push({
             type: 'page',
             title: set.title,
@@ -177,7 +179,7 @@ export function DashboardHeader() {
               url: `/dashboard/modul/${module.slug}`,
               icon: <BookOpen className="h-4 w-4" />,
               category: 'Modul',
-              locked: module.status === "locked",
+              locked: !developerMode.enabled && module.status === "locked",
             })
           })
 
@@ -239,7 +241,7 @@ export function DashboardHeader() {
         setIsSearching(false)
       }
     }, 300)
-  }, [supabase])
+  }, [supabase, developerMode.enabled])
 
   const handleResultClick = (result: SearchResult) => {
     setSearchOpen(false)
@@ -363,6 +365,23 @@ export function DashboardHeader() {
         {mobileSearchActive && (
           <Button type="button" variant="outline" size="icon" data-bottom-accent="on" aria-label="Tutup pencarian" className="md:hidden h-9 w-9 shrink-0 rounded-md" onClick={() => { setMobileSearchActive(false); setSearchOpen(false); }}>
             <ArrowRight className="h-4 w-4" />
+          </Button>
+        )}
+
+        {!mobileSearchActive && developerMode.isAdmin && (
+          <Button
+            type="button"
+            variant={developerMode.enabled ? "default" : "outline"}
+            size="sm"
+            disabled={developerMode.busy || developerMode.loading}
+            aria-pressed={developerMode.enabled}
+            aria-label={developerMode.enabled ? "Matikan mode developer" : "Aktifkan mode developer"}
+            onClick={() => void developerMode.toggle()}
+            className="h-9 shrink-0 gap-1.5 px-2.5 text-xs sm:px-3"
+            title={developerMode.enabled ? "Matikan mode developer" : "Aktifkan mode developer"}
+          >
+            <Code2 className="h-4 w-4" />
+            <span className="hidden sm:inline">{developerMode.enabled ? "DEV AKTIF" : "Developer"}</span>
           </Button>
         )}
 

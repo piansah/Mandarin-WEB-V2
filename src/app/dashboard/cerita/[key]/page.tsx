@@ -37,6 +37,7 @@ import { shuffle } from "@/lib/array-utils"
 import { PracticeHeader } from "@/components/practice-header"
 import { initGlobalSearchCache, segmentText, type SegmentedWord } from "@/lib/hanzi-segmentation"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 import styles from "./page.module.css"
 
 type QuizQuestion = {
@@ -113,6 +114,7 @@ export default function CeritaReadPage() {
   const params = useParams<{ key: string }>()
   const key = params.key
   const supa = useSupabase()
+  const developerMode = useDeveloperMode()
 
   const [data, setData] = React.useState<CeritaDetail | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -383,7 +385,7 @@ export default function CeritaReadPage() {
         hsk_level: set.hsk_level,
         sort_order: set.sort_order ?? 0,
         session_key: set.key,
-      })), "reading", Object.entries(localProgress).filter(([, progress]) => progress >= 95).map(([storyKey]) => storyKey))
+      })), "reading", Object.entries(localProgress).filter(([, progress]) => progress >= 95).map(([storyKey]) => storyKey), developerMode.enabled)
       if (cancelled) return
       if (!unlockResult.data) {
         setError(unlockResult.error ?? "Progres deck atau sesi sebelumnya belum dapat dibaca.")
@@ -391,7 +393,7 @@ export default function CeritaReadPage() {
         return
       }
       const unlockStatus = unlockResult.data.get(String(currentSet.id))
-      if (!unlockStatus?.is_unlocked) {
+      if (!unlockStatus?.is_unlocked && !developerMode.enabled) {
         setLockedAfterDeck(unlockStatus?.unlock_after_deck ?? 5)
         setLockedAfterSessionTitle(unlockStatus?.previous_session_title ?? null)
         setLoading(false)
@@ -444,7 +446,7 @@ export default function CeritaReadPage() {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, developerMode.enabled])
 
   /* ── Muat progress membaca TTS yang tersimpan ── */
   React.useEffect(() => {

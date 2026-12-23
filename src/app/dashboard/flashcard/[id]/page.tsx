@@ -38,6 +38,7 @@ import { orderNumeralsBeforeTen } from "@/lib/flashcard-order"
 import { listFavorites, toggleFavorite } from "@/lib/personal-decks"
 import { toast } from "sonner"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 type EstafetPracticeSet = {
   key: string
@@ -56,6 +57,7 @@ export default function FlashcardDeckPage() {
   const params = useParams()
   const router = useRouter()
   const searchParams = useSearchParams()
+  const developerMode = useDeveloperMode()
   const deckId = Number(params.id)
   const { pinned, isMobile } = useSidebar()
 
@@ -121,8 +123,8 @@ export default function FlashcardDeckPage() {
   const [estafetScores, setEstafetScores] = React.useState<Record<string, number | null>>({})
 
   const quizDone = quizScore !== null
-  const quizUnlocked = flashcardDone
-  const postQuizUnlocked = quizDone
+  const quizUnlocked = developerMode.enabled || flashcardDone
+  const postQuizUnlocked = developerMode.enabled || quizDone
 
   const refreshScores = React.useCallback(async () => {
     if (!deckId) return
