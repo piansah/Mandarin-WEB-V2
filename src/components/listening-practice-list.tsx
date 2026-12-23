@@ -65,7 +65,6 @@ export function ListeningPracticeList() {
           <h1 className="text-2xl font-bold tracking-tight">Mendengarkan</h1>
         </div>
         <p className="text-sm text-muted-foreground">Dengarkan percakapan Mandarin, lalu pilih jawaban yang paling tepat.</p>
-        <p className="mt-2 text-xs text-muted-foreground">Setiap sesi berisi 10 soal. Teks, pinyin, dan arti tersedia sebagai bantuan belajar.</p>
       </header>
 
       {loading ? (
