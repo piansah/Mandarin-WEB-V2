@@ -24,7 +24,7 @@ import {
   type BadgeKey,
   type UserProfile,
 } from "@/lib/user-profile"
-import { TIER_IMAGE, TIER_LABEL } from "@/lib/tier-unlock"
+import { TIER_HSK, TIER_IMAGE, TIER_LABEL } from "@/lib/tier-unlock"
 import { Trophy, Star, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, BarChart3, ArrowRight } from "lucide-react"
 
 async function compressAvatarImage(file: File): Promise<File> {
@@ -375,15 +375,20 @@ export default function ProfilePage() {
         <CardContent>
           <div className="flex flex-wrap items-center gap-3">
             {profile.unlockedTiers.map((tier) => (
-              <span key={tier} aria-label={TIER_LABEL[tier]} title={TIER_LABEL[tier]} className="block h-12 w-36 sm:h-14 sm:w-44">
-                <Image
-                  src={TIER_IMAGE[tier]}
-                  alt={TIER_LABEL[tier]}
-                  width={320}
-                  height={100}
-                  className="h-full w-full object-contain"
-                />
-              </span>
+              <div key={tier} className="flex flex-col items-center gap-1">
+                <span aria-label={TIER_LABEL[tier]} title={TIER_LABEL[tier]} className="block h-12 w-36 sm:h-14 sm:w-44">
+                  <Image
+                    src={TIER_IMAGE[tier]}
+                    alt={TIER_LABEL[tier]}
+                    width={320}
+                    height={100}
+                    className="h-full w-full object-contain"
+                  />
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  HSK {TIER_HSK[tier].join(" & ")}
+                </span>
+              </div>
             ))}
           </div>
         </CardContent>

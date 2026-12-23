@@ -43,12 +43,12 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Long+Cang&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400&family=Poppins:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
+        <Script id="initial-theme" src="/initial-theme.js" strategy="beforeInteractive" />
       </head>
       <body
         className="antialiased min-h-screen bg-background font-sans overflow-x-hidden"
         suppressHydrationWarning
       >
-        <Script id="initial-theme" src="/initial-theme.js" strategy="beforeInteractive" />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
