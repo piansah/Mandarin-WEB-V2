@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import Image from "next/image"
 import { PageLoader } from "@/components/page-loader"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,19 @@ import { User, Mic, LogOut, Save, Check, Type, Smartphone, Download, Share, Bug,
 import { usePwaInstall } from "@/hooks/use-pwa-install"
 import { getAvailableVoices, getSelectedVoice, setSelectedVoice, getRotateVoices, setRotateVoices, previewEdgeVoice } from "@/lib/tts"
 import type { TtsVoice } from "@/lib/tts"
+import { LISTENING_CHARACTERS_BY_VOICE } from "@/lib/listening-characters"
+
+const TTS_PREVIEW_SENTENCES: Record<string, string> = {
+  "zh-CN-XiaoxiaoNeural": "我今天要去学校，放学后和朋友一起吃饭。",
+  "zh-CN-YunxiNeural": "我周末想去图书馆看书。",
+  "zh-CN-YunyangNeural": "医院今天很忙，我要晚一点回家。",
+  "zh-CN-XiaoyiNeural": "你晚上有空吗？我们一起去买东西吧。",
+  "zh-CN-YunjianNeural": "今天的天气很好，我们出去散步吧。",
+  "zh-CN-XiaoxuanNeural": "我妹妹喜欢画画，也喜欢听音乐。",
+  "zh-CN-liaoning-XiaobeiNeural": "你先坐一会儿，我马上给你倒杯茶。",
+  "zh-CN-shaanxi-XiaoniNeural": "这家店的面很好吃，下次我们再来吧。",
+}
+
 export default function SettingsPage() {
   const router = useRouter()
   const [settings, setSettings] = React.useState<UserSettings | null>(null)
@@ -297,6 +311,12 @@ export default function SettingsPage() {
                 {rotateVoices ? "Pilihan suara (rotasi aktif - pilihan di-nonaktifkan):" : "Pilih suara:"}
               </div>
               {ttsVoices.map((voice) => {
+                const character = Object.values(LISTENING_CHARACTERS_BY_VOICE).find(item => item.voice_id === voice.id)
+                const voiceLabel = character ? `${character.label} · ${character.pinyin}` : voice.name
+                const previewSentence = TTS_PREVIEW_SENTENCES[voice.id] ?? "今天天气很好，我们一起去公园吧。"
+                const voiceDetails = character
+                  ? `${voice.id} · ${voice.gender === "male" ? "Pria" : voice.gender === "female" ? "Wanita" : "Suara Mandarin"}`
+                  : voice.gender
                 const dialect = voice.id === "zh-CN-liaoning-XiaobeiNeural"
                   ? "Dialek Liaoning"
                   : voice.id === "zh-CN-shaanxi-XiaoniNeural"
@@ -315,30 +335,39 @@ export default function SettingsPage() {
                     onClick={() => !rotateVoices && handleTtsVoiceChange(voice)}
                   >
                     <div className="flex items-center gap-4">
-                      <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-primary/10">
-                        <Mic className="h-5 w-5 text-primary" />
-                      </div>
+                      {character ? (
+                        <Image
+                          src={character.avatar}
+                          alt={`Foto ${character.label} (${character.pinyin})`}
+                          width={44}
+                          height={44}
+                          className="h-11 w-11 flex-shrink-0 rounded-full border border-primary object-cover"
+                        />
+                      ) : (
+                        <div className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-full bg-primary/10">
+                          <Mic className="h-5 w-5 text-primary" />
+                        </div>
+                      )}
                       <div>
                         <div className="flex flex-wrap items-center gap-2 font-medium">
-                          {voice.name}
+                          {voiceLabel}
                           {dialect && <Badge variant="outline" className="text-[10px]">{dialect}</Badge>}
                         </div>
-                        <div className="text-sm text-muted-foreground capitalize">{voice.gender}</div>
+                        <div className="text-sm text-muted-foreground capitalize">{voiceDetails}</div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
-                        aria-label={`Dengarkan contoh suara ${voice.name}: 你好 (nǐ hǎo)`}
-                        title="Putar contoh 你好 (nǐ hǎo)"
-                        onClick={event => { event.stopPropagation(); void previewEdgeVoice(voice.id) }}
+                        size="icon"
+                        aria-label={`Putar contoh suara ${voiceLabel}: ${previewSentence}`}
+                        title={`Putar contoh: ${previewSentence}`}
+                        onClick={event => { event.stopPropagation(); void previewEdgeVoice(voice.id, previewSentence) }}
                       >
                         <Play className="h-4 w-4" />
-                        <span>你好</span>
                       </Button>
-                      {selectedTtsVoice?.id === voice.id && (
+                      {!rotateVoices && selectedTtsVoice?.id === voice.id && (
                         <Check className="h-5 w-5 text-primary" />
                       )}
                     </div>

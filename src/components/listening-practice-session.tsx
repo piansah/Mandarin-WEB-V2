@@ -4,7 +4,7 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Headphones, Languages, LoaderCircle, Play, RotateCcw, Square } from "lucide-react"
+import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Headphones, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -26,6 +26,8 @@ type NarratorPrompt = { hanzi: string; pinyin: string; translation_id: string; v
 type QuestionJson = { speakers: Speaker[]; dialogue: DialogueLine[]; prompt: NarratorPrompt }
 type DialoguePlaybackTiming = { speakerId: string; start: number; end: number }
 type CachedDialogueAudio = { url: string; timings: DialoguePlaybackTiming[] }
+type DialogueAudioLine = { speakerId: string; text: string; voice: string; pauseAfterMs: number }
+type DialogueClipPreparation = { lines: DialogueAudioLine[]; clips: Promise<AudioBuffer>[] }
 type Choice = { key: string; hanzi?: string; pinyin?: string; translation_id?: string }
 type ListeningQuestion = {
   id: string
@@ -34,7 +36,7 @@ type ListeningQuestion = {
   choices: Choice[]
 }
 type ListeningSet = { id: string; title: string; description: string | null; topic: string | null; hsk_level: number | null }
-type SessionData = { set: ListeningSet; questions: ListeningQuestion[] }
+type SessionData = { set: ListeningSet; questions: ListeningQuestion[]; answer_session_token: string }
 type CheckedAnswer = { correct: boolean; correctKey: string | null; explanation: string | null }
 type SavedAnswer = { choiceKey: string; checked: CheckedAnswer | null }
 type SavedListeningProgress = { version: 1; index: number; answers: Record<string, SavedAnswer>; finished: boolean }
@@ -98,10 +100,36 @@ function applyListeningPlaybackRate(audio: HTMLAudioElement, rate: number) {
   audio.preservesPitch = true
 }
 
+function getDialogueAudioLines(question: ListeningQuestion): DialogueAudioLine[] {
+  const speakerVoices = new Map(question.question_json.speakers.map(speaker => [speaker.id, VOICES[speaker.voice_code] ?? VOICES.A]))
+  const lines = question.question_json.dialogue
+    .map(line => ({ speakerId: line.speaker_id, text: line.hanzi.trim(), voice: speakerVoices.get(line.speaker_id) ?? VOICES.A, pauseAfterMs: line.pause_after_ms ?? 80 }))
+    .filter(line => line.text.length > 0)
+  const prompt = question.question_json.prompt
+  if (prompt.hanzi.trim()) {
+    if (lines.length > 0) lines[lines.length - 1].pauseAfterMs = Math.max(lines[lines.length - 1].pauseAfterMs, 350)
+    lines.push({ speakerId: NARRATOR_SPEAKER_ID, text: prompt.hanzi.trim(), voice: VOICES[prompt.voice_code] ?? VOICES.E, pauseAfterMs: 0 })
+  }
+  return lines
+}
+
+function waitForAudioPause(durationMs: number, signal: AbortSignal): Promise<void> {
+  return new Promise(resolve => {
+    const finish = () => {
+      window.clearTimeout(timeout)
+      signal.removeEventListener("abort", finish)
+      resolve()
+    }
+    const timeout = window.setTimeout(finish, durationMs)
+    signal.addEventListener("abort", finish, { once: true })
+    if (signal.aborted) finish()
+  })
+}
+
 function isSessionData(value: unknown): value is SessionData {
   if (!value || typeof value !== "object") return false
   const data = value as Partial<SessionData>
-  return Boolean(data.set?.id && Array.isArray(data.questions) && data.questions.length === 10)
+  return Boolean(data.set?.id && Array.isArray(data.questions) && data.questions.length === 10 && typeof data.answer_session_token === "string")
 }
 
 function readSavedProgress(raw: string | null, questions: ListeningQuestion[]): SavedListeningProgress | null {
@@ -158,6 +186,7 @@ export function ListeningPracticeSession() {
   const [transcriptVisible, setTranscriptVisible] = React.useState(false)
   const [rate, setRate] = React.useState(1)
   const [isSpeaking, setIsSpeaking] = React.useState(false)
+  const [activeTtsTarget, setActiveTtsTarget] = React.useState<string | null>(null)
   const [activeSpeakerId, setActiveSpeakerId] = React.useState<string | null>(null)
   const [isPreparingAudio, setIsPreparingAudio] = React.useState(false)
   const [audioError, setAudioError] = React.useState<string | null>(null)
@@ -166,11 +195,16 @@ export function ListeningPracticeSession() {
   const [finished, setFinished] = React.useState(false)
   const playbackRun = React.useRef(0)
   const playbackAbortRef = React.useRef<AbortController | null>(null)
+  const dialogueWarmupAbortRef = React.useRef<AbortController | null>(null)
   const answerSpeechTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const audioContextRef = React.useRef<AudioContext | null>(null)
   const audioRef = React.useRef<HTMLAudioElement | null>(null)
+  const audioSourceRef = React.useRef<AudioBufferSourceNode | null>(null)
   const dialogueAudioCacheRef = React.useRef(new Map<string, CachedDialogueAudio>())
+  const dialoguePreparationRef = React.useRef(new Map<string, Promise<CachedDialogueAudio>>())
+  const dialogueClipPreparationRef = React.useRef(new Map<string, DialogueClipPreparation>())
   const rateRef = React.useRef(rate)
+  const ttsRunRef = React.useRef(0)
 
   React.useEffect(() => {
     let active = true
@@ -219,8 +253,15 @@ export function ListeningPracticeSession() {
       playbackAbortRef.current?.abort()
       audioRef.current?.pause()
       audioRef.current = null
+      if (audioSourceRef.current) {
+        try {
+          audioSourceRef.current.stop()
+        } catch {}
+        audioSourceRef.current = null
+      }
       for (const cachedAudio of dialogueAudioCacheRef.current.values()) URL.revokeObjectURL(cachedAudio.url)
       dialogueAudioCacheRef.current.clear()
+      dialogueClipPreparationRef.current.clear()
       if (answerSpeechTimeoutRef.current) clearTimeout(answerSpeechTimeoutRef.current)
       void audioContextRef.current?.close().catch(() => undefined)
       cancelTTS()
@@ -247,13 +288,24 @@ export function ListeningPracticeSession() {
   const showPinyin = showPinyinAndMeaningStep === 0
   const showMeaning = showPinyinAndMeaningStep === 0 || showPinyinAndMeaningStep === 1 || showPinyinAndMeaningStep === 3
 
-  function stopDialoguePlayback() {
+  function stopDialoguePlayback(keepWarmup = false) {
     playbackRun.current += 1
     playbackAbortRef.current?.abort()
     playbackAbortRef.current = null
+    if (!keepWarmup) {
+      dialogueWarmupAbortRef.current?.abort()
+      dialogueWarmupAbortRef.current = null
+    }
+    cancelTTS()
     audioRef.current?.pause()
     if (audioRef.current) audioRef.current.currentTime = 0
     audioRef.current = null
+    if (audioSourceRef.current) {
+      try {
+        audioSourceRef.current.stop()
+      } catch {}
+      audioSourceRef.current = null
+    }
     setIsSpeaking(false)
     setIsPreparingAudio(false)
     setActiveSpeakerId(null)
@@ -275,10 +327,131 @@ export function ListeningPracticeSession() {
     }, delayMs)
   }
 
+  function cacheDialogueAudio(questionId: string, cachedAudio: CachedDialogueAudio) {
+    const existing = dialogueAudioCacheRef.current.get(questionId)
+    if (existing && existing.url !== cachedAudio.url) URL.revokeObjectURL(existing.url)
+    dialogueAudioCacheRef.current.delete(questionId)
+    dialogueAudioCacheRef.current.set(questionId, cachedAudio)
+
+    while (dialogueAudioCacheRef.current.size > 2) {
+      const oldestKey = dialogueAudioCacheRef.current.keys().next().value
+      const oldestAudio = oldestKey ? dialogueAudioCacheRef.current.get(oldestKey) : undefined
+      if (!oldestKey || !oldestAudio) break
+      URL.revokeObjectURL(oldestAudio.url)
+      dialogueAudioCacheRef.current.delete(oldestKey)
+      dialogueClipPreparationRef.current.delete(oldestKey)
+    }
+    dialogueClipPreparationRef.current.delete(questionId)
+  }
+
+  async function prepareDialogueAudio(questionToPrepare: ListeningQuestion, context: AudioContext, signal: AbortSignal): Promise<CachedDialogueAudio> {
+    const lines = getDialogueAudioLines(questionToPrepare)
+    if (lines.length === 0) throw new Error("Percakapan ini belum memiliki teks untuk diputar.")
+
+    // Preload each turn with its assigned speaker voice and assemble one cached
+    // audio file so playback can start immediately after the user taps play.
+    const prepareLine = async (line: DialogueAudioLine, lineIndex: number) => {
+      const response = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: line.text,
+          voice: line.voice,
+          clientId: `listening-${setId}-${questionToPrepare.id}-warm-${lineIndex}-${Date.now()}`,
+          requestId: 1,
+          progressive: false,
+          allowAlternateVoice: false,
+        }),
+        signal,
+      })
+      if (!response.ok || response.status === 204) {
+        const result = await response.json().catch(() => null)
+        throw new Error(result?.error ?? "Audio percakapan gagal disiapkan.")
+      }
+      const encoded = await response.arrayBuffer()
+      return context.decodeAudioData(encoded)
+    }
+    // The TTS service synthesizes one voice at a time. Keep the first line at
+    // the head of that queue so the user hears speech as soon as it is ready.
+    const clipPromises: Promise<AudioBuffer>[] = []
+    for (const [lineIndex, line] of lines.entries()) {
+      const previousClip = clipPromises[lineIndex - 1]
+      clipPromises.push(previousClip
+        ? previousClip.then(() => prepareLine(line, lineIndex))
+        : prepareLine(line, lineIndex))
+    }
+    dialogueClipPreparationRef.current.set(questionToPrepare.id, { lines, clips: clipPromises })
+    const clips = await Promise.all(clipPromises)
+
+    if (signal.aborted) throw new DOMException("Audio preload dibatalkan.", "AbortError")
+    const channelCount = Math.max(1, ...clips.map(clip => clip.numberOfChannels))
+    const gapSamplesByLine = lines.map(line => Math.round(context.sampleRate * line.pauseAfterMs / 1000))
+    const frameCount = clips.reduce((totalFrames, clip, lineIndex) => totalFrames + clip.length + (lineIndex < clips.length - 1 ? gapSamplesByLine[lineIndex] : 0), 0)
+    const buffer = context.createBuffer(channelCount, frameCount, context.sampleRate)
+    let offset = 0
+    const lineTimings: DialoguePlaybackTiming[] = []
+    for (const [lineIndex, clip] of clips.entries()) {
+      const start = offset / context.sampleRate
+      for (let channel = 0; channel < channelCount; channel += 1) {
+        const input = clip.getChannelData(Math.min(channel, clip.numberOfChannels - 1))
+        buffer.getChannelData(channel).set(input, offset)
+      }
+      offset += clip.length
+      lineTimings.push({ speakerId: lines[lineIndex].speakerId, start, end: offset / context.sampleRate })
+      if (lineIndex < clips.length - 1) offset += gapSamplesByLine[lineIndex]
+    }
+    return { url: URL.createObjectURL(audioBufferToWav(buffer)), timings: lineTimings }
+  }
+
+  function getPreparedDialogueAudio(questionToPrepare: ListeningQuestion, context: AudioContext, signal: AbortSignal) {
+    const cached = dialogueAudioCacheRef.current.get(questionToPrepare.id)
+    if (cached) return Promise.resolve(cached)
+
+    const existingPreparation = dialoguePreparationRef.current.get(questionToPrepare.id)
+    if (existingPreparation) return existingPreparation
+
+    const preparation = prepareDialogueAudio(questionToPrepare, context, signal)
+    dialoguePreparationRef.current.set(questionToPrepare.id, preparation)
+    void preparation.then(cachedAudio => {
+      cacheDialogueAudio(questionToPrepare.id, cachedAudio)
+    }).catch(() => {}).finally(() => {
+      if (dialoguePreparationRef.current.get(questionToPrepare.id) === preparation) {
+        dialoguePreparationRef.current.delete(questionToPrepare.id)
+      }
+    })
+    return preparation
+  }
+
+  React.useEffect(() => {
+    if (!question) return
+    const AudioContextClass = window.AudioContext
+    if (!AudioContextClass) return
+
+    const controller = new AbortController()
+    dialogueWarmupAbortRef.current = controller
+    let context = audioContextRef.current
+    if (!context || context.state === "closed") {
+      context = new AudioContextClass()
+      audioContextRef.current = context
+    }
+    void getPreparedDialogueAudio(question, context, controller.signal).catch(() => {
+      // Background warmup is best-effort; playDialogue can retry and surface errors.
+    })
+    return () => {
+      controller.abort()
+      if (dialogueWarmupAbortRef.current === controller) dialogueWarmupAbortRef.current = null
+      dialoguePreparationRef.current.delete(question.id)
+    }
+  }, [data, index, setId])
+
   function selectPlaybackRate(nextRate: number) {
     rateRef.current = nextRate
     const audio = audioRef.current
     if (audio) applyListeningPlaybackRate(audio, nextRate)
+    const source = audioSourceRef.current
+    if (source && audioContextRef.current) {
+      source.playbackRate.setValueAtTime(nextRate, audioContextRef.current.currentTime)
+    }
     setRate(nextRate)
   }
 
@@ -307,72 +480,48 @@ export function ListeningPracticeSession() {
       }
       await context.resume()
 
-      let cachedAudio = dialogueAudioCacheRef.current.get(question.id)
+      const cachedAudio = dialogueAudioCacheRef.current.get(question.id)
       if (!cachedAudio) {
-        const speakerVoices = new Map(question.question_json.speakers.map(speaker => [speaker.id, VOICES[speaker.voice_code] ?? VOICES.A]))
-        const lines = question.question_json.dialogue
-          .map(line => ({ speakerId: line.speaker_id, text: line.hanzi.trim(), voice: speakerVoices.get(line.speaker_id) ?? VOICES.A, pauseAfterMs: line.pause_after_ms ?? 80 }))
-          .filter(line => line.text.length > 0)
-        const prompt = question.question_json.prompt
-        if (prompt.hanzi.trim()) {
-          if (lines.length > 0) lines[lines.length - 1].pauseAfterMs = Math.max(lines[lines.length - 1].pauseAfterMs, 350)
-          lines.push({ speakerId: NARRATOR_SPEAKER_ID, text: prompt.hanzi.trim(), voice: VOICES[prompt.voice_code] ?? VOICES.E, pauseAfterMs: 0 })
+        // The warmup fetches all speaker turns in parallel. Start playback as
+        // soon as turn one is ready instead of waiting for the stitched file.
+        let preparation = dialogueClipPreparationRef.current.get(question.id)
+        if (!preparation) {
+          dialogueWarmupAbortRef.current = controller
+          void getPreparedDialogueAudio(question, context, controller.signal).catch(() => {})
+          preparation = dialogueClipPreparationRef.current.get(question.id)
         }
-        if (lines.length === 0) throw new Error("Percakapan ini belum memiliki teks untuk diputar.")
+        if (!preparation) throw new Error("Audio percakapan belum dapat disiapkan.")
 
-        // Generate each turn with its assigned voice, then stitch the decoded
-        // clips into one audio file so playback keeps the original voice timing.
-        const clips = await Promise.all(lines.map(async (line, lineIndex) => {
-          const response = await fetch("/api/tts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              text: line.text,
-              voice: line.voice,
-              clientId: `listening-${setId}-${question.id}-${run}-${lineIndex}-${Date.now()}`,
-              requestId: 1,
-              progressive: false,
-              allowAlternateVoice: false,
-            }),
-            signal: controller.signal,
+        for (const [lineIndex, line] of preparation.lines.entries()) {
+          if (controller.signal.aborted || playbackRun.current !== run) return
+          const clip = await preparation.clips[lineIndex]
+          if (controller.signal.aborted || playbackRun.current !== run) return
+          setActiveSpeakerId(line.speakerId)
+          if (lineIndex === 0) setIsPreparingAudio(false)
+
+          const source = context.createBufferSource()
+          source.buffer = clip
+          source.playbackRate.value = rateRef.current
+          source.connect(context.destination)
+          audioSourceRef.current = source
+          await new Promise<void>(resolve => {
+            source.onended = () => {
+              source.disconnect()
+              if (audioSourceRef.current === source) audioSourceRef.current = null
+              resolve()
+            }
+            source.start()
           })
-          if (!response.ok || response.status === 204) {
-            const result = await response.json().catch(() => null)
-            throw new Error(result?.error ?? "Audio percakapan gagal disiapkan.")
-          }
-          const encoded = await response.arrayBuffer()
-          return context!.decodeAudioData(encoded)
-        }))
-        if (controller.signal.aborted || playbackRun.current !== run) return
 
-        const channelCount = Math.max(1, ...clips.map(clip => clip.numberOfChannels))
-        const gapSamplesByLine = lines.map(line => Math.round(context.sampleRate * line.pauseAfterMs / 1000))
-        const frameCount = clips.reduce((totalFrames, clip, lineIndex) => totalFrames + clip.length + (lineIndex < clips.length - 1 ? gapSamplesByLine[lineIndex] : 0), 0)
-        const buffer = context.createBuffer(channelCount, frameCount, context.sampleRate)
-        let offset = 0
-        const lineTimings: DialoguePlaybackTiming[] = []
-        for (const [lineIndex, clip] of clips.entries()) {
-          const start = offset / context.sampleRate
-          for (let channel = 0; channel < channelCount; channel += 1) {
-            const input = clip.getChannelData(Math.min(channel, clip.numberOfChannels - 1))
-            buffer.getChannelData(channel).set(input, offset)
-          }
-          offset += clip.length
-          lineTimings.push({ speakerId: lines[lineIndex].speakerId, start, end: offset / context.sampleRate })
-          if (lineIndex < clips.length - 1) offset += gapSamplesByLine[lineIndex]
-        }
-        const url = URL.createObjectURL(audioBufferToWav(buffer))
-        cachedAudio = { url, timings: lineTimings }
-        dialogueAudioCacheRef.current.set(question.id, cachedAudio)
-        if (dialogueAudioCacheRef.current.size > 2) {
-          const oldestKey = dialogueAudioCacheRef.current.keys().next().value
-          const oldestAudio = oldestKey ? dialogueAudioCacheRef.current.get(oldestKey) : undefined
-          if (oldestKey && oldestAudio) {
-            URL.revokeObjectURL(oldestAudio.url)
-            dialogueAudioCacheRef.current.delete(oldestKey)
+          if (controller.signal.aborted || playbackRun.current !== run) return
+          if (lineIndex < preparation.lines.length - 1 && line.pauseAfterMs > 0) {
+            await waitForAudioPause(line.pauseAfterMs, controller.signal)
           }
         }
+        setActiveSpeakerId(null)
+        return
       }
+
       if (controller.signal.aborted || playbackRun.current !== run) return
 
       const readyAudio = cachedAudio
@@ -422,7 +571,8 @@ export function ListeningPracticeSession() {
   }
 
   async function checkAnswer() {
-    if (!question || !choice || checked || checking) return
+    const answerSessionToken = data?.answer_session_token
+    if (!question || !choice || !answerSessionToken || checked || checking) return
     stopDialoguePlayback()
     cancelPendingAnswerSpeech()
     cancelTTS()
@@ -432,7 +582,7 @@ export function ListeningPracticeSession() {
       const response = await fetch(`/api/listening/sets/${encodeURIComponent(setId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question_id: question.id, choice_key: choice }),
+        body: JSON.stringify({ question_id: question.id, choice_key: choice, answer_session_token: answerSessionToken }),
       })
       const result = await response.json().catch(() => null)
       if (!response.ok) throw new Error(result?.error ?? "Jawaban belum dapat diperiksa.")
@@ -458,12 +608,14 @@ export function ListeningPracticeSession() {
       setCorrectCount(nextCorrectCount)
       if (index === total - 1) {
         setSavingScore(true)
-        const saved = await saveUserScore("listening_session", `set:${setId}`, Math.round(nextCorrectCount / total * 100), {
+        void saveUserScore("listening_session", `set:${setId}`, Math.round(nextCorrectCount / total * 100), {
           correct_count: nextCorrectCount,
           question_count: total,
-        })
-        setSavingScore(false)
-        if (saved.error) setScoreError("Skor sesi belum tersimpan. Progres jawaban tetap terlihat.")
+        }).then(saved => {
+          if (saved.error) setScoreError("Skor sesi belum tersimpan. Progres jawaban tetap terlihat.")
+        }).catch(() => {
+          setScoreError("Skor sesi belum tersimpan. Progres jawaban tetap terlihat.")
+        }).finally(() => setSavingScore(false))
       }
     } catch (error) {
       setScoreError(error instanceof Error ? error.message : "Jawaban belum dapat diperiksa.")
@@ -476,6 +628,19 @@ export function ListeningPracticeSession() {
     if (!question || checked) return
     setChoice(nextChoice)
     setAnswersByQuestion(current => ({ ...current, [question.id]: { choiceKey: nextChoice, checked: null } }))
+  }
+
+  function speakListeningText(text: string, voice: string, target: string) {
+    if (!text.trim()) return
+    stopDialoguePlayback(true)
+    cancelPendingAnswerSpeech()
+    const run = ++ttsRunRef.current
+    setActiveTtsTarget(target)
+    void speakParagraph(text, rateRef.current, undefined, undefined, voice).catch(error => {
+      console.warn("Listening TTS failed:", error)
+    }).finally(() => {
+      if (ttsRunRef.current === run) setActiveTtsTarget(null)
+    })
   }
 
   function nextQuestion() {
@@ -653,17 +818,31 @@ export function ListeningPracticeSession() {
               <section className="rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-4" aria-label="Pertanyaan">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-muted-foreground">Dengarkan percakapan, lalu jawab pertanyaan.</p>
-                  <Button
-                    type="button"
-                    variant={answerHintStep > 0 ? "default" : "outline"}
-                    size="icon"
-                    aria-label={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
-                    aria-pressed={answerHintStep > 0}
-                    title={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
-                    onClick={() => setAnswerHintStep(step => (step + 1) % 3)}
-                  >
-                    <Languages className="size-4" />
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant={answerHintStep > 0 ? "default" : "outline"}
+                      size="icon"
+                      data-bottom-accent="off"
+                      aria-label={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
+                      aria-pressed={answerHintStep > 0}
+                      title={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
+                      onClick={() => setAnswerHintStep(step => (step + 1) % 3)}
+                    >
+                      <Languages className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={activeTtsTarget === `prompt:${question.id}` ? "default" : "outline"}
+                      size="icon"
+                      aria-label="Putar audio pertanyaan"
+                      aria-pressed={activeTtsTarget === `prompt:${question.id}`}
+                      title="Putar audio pertanyaan"
+                      onClick={() => speakListeningText(question.question_json.prompt.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `prompt:${question.id}`)}
+                    >
+                      <Volume2 className="size-4" />
+                    </Button>
+                  </div>
                 </div>
                 <p className="mt-2 text-lg font-semibold leading-relaxed">{question.question_json.prompt.hanzi}</p>
                 {answerHintStep >= 1 && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
@@ -674,10 +853,15 @@ export function ListeningPracticeSession() {
                 {question.choices.map(item => {
                   const selected = choice === item.key
                   const isCorrectChoice = Boolean(checked && item.key === checked.correctKey)
-                  const isWrongSelection = checked && !checked.correct && item.key === choice
+                  const isWrongSelection = Boolean(checked && !checked.correct && selected)
                   return (
-                    <button key={item.key} type="button" aria-pressed={selected} onClick={() => selectChoice(item.key)}
-                      className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "border-destructive bg-destructive/5" : ""}`}>
+                    <button key={item.key} type="button" aria-pressed={selected} onClick={() => {
+                      selectChoice(item.key)
+                      if (item.hanzi) speakListeningText(item.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `choice:${question.id}:${item.key}`)
+                    }}
+                      title={item.hanzi ? `Pilih jawaban ${item.key} dan putar audio` : `Pilih jawaban ${item.key}`}
+                      aria-invalid={isWrongSelection}
+                      className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice && !isWrongSelection ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "!border-destructive !bg-destructive/10 ring-2 ring-destructive/20" : ""}`}>
                       <span className="flex items-start gap-3">
                         <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{item.key}</span>
                         <span className="min-w-0 flex-1">
@@ -687,7 +871,7 @@ export function ListeningPracticeSession() {
                           {!item.hanzi && item.translation_id && <span className="block text-sm">{item.translation_id}</span>}
                           {!item.hanzi && !item.translation_id && <span className="block text-sm">—</span>}
                         </span>
-                        {isCorrectChoice && <Check className="mt-1 size-4 shrink-0 text-emerald-600" />}
+                        {isWrongSelection ? <X className="mt-1 size-4 shrink-0 text-destructive" /> : isCorrectChoice && <Check className="mt-1 size-4 shrink-0 text-emerald-600" />}
                       </span>
                     </button>
                   )
@@ -698,7 +882,7 @@ export function ListeningPracticeSession() {
                 <p className="font-semibold">{checked.correct ? "Benar!" : "Belum tepat."}</p>
                 {checked.explanation && <p className="mt-1 text-muted-foreground">{checked.explanation}</p>}
               </div>}
-              {scoreError && !checked && <p role="alert" className="text-sm text-destructive">{scoreError}</p>}
+              {scoreError && <p role="alert" className="text-sm text-destructive">{scoreError}</p>}
 
               <div className="flex items-center justify-between gap-3">
                 <Button type="button" variant="outline" disabled={index === 0 || checking} onClick={previousQuestion}>

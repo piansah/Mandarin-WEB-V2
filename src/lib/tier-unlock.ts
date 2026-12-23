@@ -21,11 +21,11 @@ export const TIER_ORDER = ["pemula", "menengah", "lanjut", "master", "fasih"] as
 export type Tier = (typeof TIER_ORDER)[number]
 
 export const TIER_LABEL: Record<Tier, string> = {
-  pemula: "Tingkat Pemula",
-  menengah: "Tingkat Menengah",
-  lanjut: "Tingkat Lanjut",
-  master: "Tingkat Master",
-  fasih: "Tingkat Fasih",
+  pemula: "Murid Baru",
+  menengah: "Penjejak Awan",
+  lanjut: "Cendekia Giok",
+  master: "Master Hanzi",
+  fasih: "Maestro Mandarin",
 }
 
 export const TIER_HSK: Record<Tier, number[]> = {

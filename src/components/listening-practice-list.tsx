@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
+import { TonePinyin } from "@/components/tone-pinyin"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 type ListeningSet = {
@@ -16,6 +17,7 @@ type ListeningSet = {
   level: string | null
   hsk_level: number | null
   question_count: number
+  characters: { label: string; pinyin: string }[]
   unlock_after_deck: number
   is_unlocked: boolean
   locked_by_previous_session: boolean
@@ -103,6 +105,20 @@ export function ListeningPracticeList() {
                       <div className="min-h-20">
                         <h2 className="line-clamp-2 text-lg font-semibold">{set.title}</h2>
                         {set.description && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{set.description}</p>}
+                        {set.characters.length > 0 && (
+                          <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-xs text-foreground">
+                            {set.characters.map((character, index) => (
+                              <React.Fragment key={`${character.label}-${character.pinyin}`}>
+                                {index > 0 && <span className="text-muted-foreground">,</span>}
+                                <span className="inline-flex items-baseline gap-1 font-semibold">
+                                  <span>{character.label}</span>
+                                  <span aria-hidden="true" className="text-muted-foreground">·</span>
+                                  <TonePinyin text={character.pinyin} className="font-semibold" />
+                                </span>
+                              </React.Fragment>
+                            ))}
+                          </p>
+                        )}
                       </div>
                       <div className="mt-auto flex items-center gap-2">
                         {!set.is_unlocked && !developerMode.enabled ? (

@@ -17,15 +17,18 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   fetchUserProfile,
   updateAvatar,
   uploadAvatarPhoto,
   AVATAR_OPTIONS,
   BADGES,
+  type BadgeKey,
   type UserProfile,
 } from "@/lib/user-profile"
-import { Trophy, Star, Flame, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, ChevronDown, Check, LockKeyhole, BarChart3, ArrowRight } from "lucide-react"
+import { TIER_LABEL } from "@/lib/tier-unlock"
+import { Trophy, Star, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, ChevronDown, Check, LockKeyhole, BarChart3, ArrowRight } from "lucide-react"
 
 async function compressAvatarImage(file: File): Promise<File> {
   let width = 0
@@ -96,6 +99,7 @@ export default function ProfilePage() {
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
   const [isMobileViewport, setIsMobileViewport] = React.useState(false)
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null)
+  const [selectedBadge, setSelectedBadge] = React.useState<BadgeKey | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const router = useRouter()
 
@@ -495,48 +499,80 @@ export default function ProfilePage() {
           <div className="flex flex-wrap gap-2">
             {profile.unlockedTiers.map((tier) => (
               <Badge key={tier} variant="secondary" className="text-sm px-3 py-1">
-                {tier.charAt(0).toUpperCase() + tier.slice(1)}
+                {TIER_LABEL[tier]}
               </Badge>
             ))}
           </div>
         </CardContent>
       </Card>
 
-      {/* Badges */}
+      {/* Koleksi badge: ikon saja, detail muncul saat dipilih. */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2">
             <Award className="h-5 w-5" />
             Badge Pencapaian
           </CardTitle>
-          <CardDescription>Badge yang kamu dapatkan dari berbagai pencapaian</CardDescription>
         </CardHeader>
-        <CardContent>
-          {profile.badges.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {profile.badges.map((badgeKey) => {
-                const badge = BADGES[badgeKey]
-                return (
-                  <div
-                    key={badgeKey}
-                    className="flex flex-col items-center gap-2 p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="text-4xl">{badge.icon}</div>
-                    <div className="text-center">
-                      <div className="font-medium text-sm">{badge.name}</div>
-                      <div className="text-xs text-muted-foreground">{badge.description}</div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              Belum ada badge. Selesaikan quiz dan pertahankan streak untuk mendapatkan badge!
-            </div>
-          )}
+        <CardContent className="p-2 sm:p-5">
+          <section aria-label="Badge yang dimiliki" className="grid grid-cols-3 items-start justify-items-center gap-1 sm:flex sm:flex-wrap sm:items-start sm:justify-start sm:gap-2">
+            {profile.badges.map((badgeKey) => {
+              const badge = BADGES[badgeKey]
+              return (
+                <button
+                  key={badgeKey}
+                  type="button"
+                  data-bottom-accent="off"
+                  aria-label={`Lihat badge ${badge.name}`}
+                  onClick={() => setSelectedBadge(badgeKey)}
+                  className="flex w-full flex-col items-center gap-1 rounded-xl px-1 pb-1 text-center transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto"
+                >
+                  <span className="relative block h-28 w-28 max-[380px]:h-[104px] max-[380px]:w-[104px] max-[360px]:h-24 max-[360px]:w-24 sm:h-40 sm:w-40">
+                    <Image
+                      src={badge.image}
+                      alt=""
+                      fill
+                      sizes="(max-width: 360px) 96px, (max-width: 380px) 104px, (max-width: 640px) 112px, 160px"
+                      className="object-contain drop-shadow-sm"
+                    />
+                  </span>
+                  <span className="max-w-full text-xs font-semibold leading-tight text-foreground sm:max-w-32 sm:text-sm">
+                    {badge.name}
+                  </span>
+                </button>
+              )
+            })}
+          </section>
         </CardContent>
       </Card>
+
+      <Dialog open={selectedBadge !== null} onOpenChange={(open) => { if (!open) setSelectedBadge(null) }}>
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-[320px] border border-white/10 bg-card/60 p-5 shadow-xl backdrop-blur-lg sm:max-w-xs"
+          overlayClassName="bg-black/40 backdrop-blur-md"
+        >
+          {selectedBadge && (() => {
+            const badge = BADGES[selectedBadge]
+            return (
+              <>
+                <DialogHeader className="items-center text-center">
+                  <div className="relative mb-2 h-56 w-56">
+                    <Image src={badge.image} alt={badge.name} fill sizes="224px" className="object-contain drop-shadow-md" />
+                    <span
+                      aria-hidden="true"
+                      className="badge-coin-shine"
+                      style={{ maskImage: `url("${badge.image}")`, WebkitMaskImage: `url("${badge.image}")` }}
+                    />
+                  </div>
+                  <DialogTitle>{badge.name}</DialogTitle>
+                  <DialogDescription>{badge.description}</DialogDescription>
+                </DialogHeader>
+              </>
+            )
+          })()}
+        </DialogContent>
+      </Dialog>
 
       <div className="flex justify-end border-t border-border/50 pt-4 md:hidden">
         <Button

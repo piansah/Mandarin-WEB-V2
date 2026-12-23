@@ -56,23 +56,48 @@ export const TITLES = {
 } as const
 
 export const BADGES = {
-  first_quiz: { name: "Quiz Pertama", description: "Menyelesaikan quiz pertama", icon: "🎯" },
-  streak_7: { name: "Streak 7 Hari", description: "Streak belajar 7 hari berturut-turut", icon: "🔥" },
-  streak_30: { name: "Streak 30 Hari", description: "Streak belajar 30 hari berturut-turut", icon: "⚡" },
-  words_100: { name: "100 Kata", description: "Menghafal 100 kata", icon: "📚" },
-  words_500: { name: "500 Kata", description: "Menghafal 500 kata", icon: "📖" },
-  words_1000: { name: "1000 Kata", description: "Menghafal 1000 kata", icon: "📕" },
-  words_5000: { name: "5000 Kata", description: "Menghafal 5000 kata", icon: "💎" },
-  quiz_10: { name: "10 Quiz", description: "Menyelesaikan 10 quiz", icon: "🏆" },
-  quiz_50: { name: "50 Quiz", description: "Menyelesaikan 50 quiz", icon: "🥇" },
-  tier_menengah: { name: "Tier Menengah", description: "Membuka tier menengah", icon: "🌟" },
-  tier_lanjut: { name: "Tier Lanjut", description: "Membuka tier lanjut", icon: "💫" },
-  tier_master: { name: "Tier Master", description: "Membuka tier master", icon: "✨" },
-  tier_fasih: { name: "Tier Fasih", description: "Membuka tier fasih", icon: "🌟" },
+  streak_7: { name: "Streak 7 Hari", description: "Belajar 7 hari berturut-turut", image: "/badge/streak/7_hari.png" },
+  streak_14: { name: "Streak 14 Hari", description: "Belajar 14 hari berturut-turut", image: "/badge/streak/14_hari.png" },
+  streak_1_month: { name: "Streak 1 Bulan", description: "Belajar 30 hari berturut-turut", image: "/badge/streak/1_bulan.png" },
+  quiz_deck_10: { name: "10 Quiz Deck", description: "Menyelesaikan quiz pada 10 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_10.png" },
+  quiz_deck_50: { name: "50 Quiz Deck", description: "Menyelesaikan quiz pada 50 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_50.png" },
+  quiz_deck_100: { name: "100 Quiz Deck", description: "Menyelesaikan quiz pada 100 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_100.png" },
+  quiz_deck_200: { name: "200 Quiz Deck", description: "Menyelesaikan quiz pada 200 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_200.png" },
+  quiz_deck_250: { name: "250 Quiz Deck", description: "Menyelesaikan quiz pada 250 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_250.png" },
+  quiz_deck_perfect_1: { name: "1 Quiz Sempurna", description: "Meraih nilai 100% pada 1 deck", image: "/badge/quiz%20deck/1_quiz_sempurna.png" },
+  quiz_deck_perfect_5: { name: "5 Quiz Sempurna", description: "Meraih nilai 100% pada 5 deck berbeda", image: "/badge/quiz%20deck/5_quiz_sempurna.png" },
+  quiz_deck_perfect_10: { name: "10 Quiz Sempurna", description: "Meraih nilai 100% pada 10 deck berbeda", image: "/badge/quiz%20deck/10_quiz_sempurna.png" },
+  quiz_deck_perfect_25: { name: "25 Quiz Sempurna", description: "Meraih nilai 100% pada 25 deck berbeda", image: "/badge/quiz%20deck/25_quiz_sempurna.png" },
+  quiz_deck_perfect_50: { name: "50 Quiz Sempurna", description: "Meraih nilai 100% pada 50 deck berbeda", image: "/badge/quiz%20deck/50_quiz_sempurna.png" },
+  module_pemula: { name: "Modul Pemula", description: "Menyelesaikan seluruh modul dan quiz HSK 1", image: "/badge/modul/modul_pemula.png" },
+  module_menengah: { name: "Modul Menengah", description: "Menyelesaikan seluruh modul dan quiz HSK 2", image: "/badge/modul/modul_menengah.png" },
+  module_lanjut: { name: "Modul Lanjut", description: "Menyelesaikan seluruh modul dan quiz HSK 3", image: "/badge/modul/modul_lanjut.png" },
+  module_fasih: { name: "Modul Fasih", description: "Menyelesaikan seluruh modul dan quiz HSK 4", image: "/badge/modul/modul_fasih.png" },
+  module_master: { name: "Modul Master", description: "Menyelesaikan seluruh modul dan quiz HSK 5", image: "/badge/modul/modul_master.png" },
+  module_maestro: { name: "Modul Maestro", description: "Menyelesaikan seluruh modul dan quiz HSK 6", image: "/badge/modul/modul_maestro.png" },
+  vocabulary_100: { name: "100 Kosakata", description: "Menguasai 100 kosakata", image: "/badge/kata/vocabulary_100.png" },
+  vocabulary_500: { name: "500 Kosakata", description: "Menguasai 500 kosakata", image: "/badge/kata/vocabulary_500.png" },
+  vocabulary_1000: { name: "1.000 Kosakata", description: "Menguasai 1.000 kosakata", image: "/badge/kata/vocabulary_1000.png" },
+  vocabulary_2000: { name: "2.000 Kosakata", description: "Menguasai 2.000 kosakata", image: "/badge/kata/vocabulary_2000.png" },
+  vocabulary_5000: { name: "5.000 Kosakata", description: "Menguasai 5.000 kosakata", image: "/badge/kata/vocabulary_5000.png" },
+  tier_murid_baru: { name: "Murid Baru", description: "Membuka tier Murid Baru", image: "/badge/tier/murid_baru.png" },
+  tier_penjejak_awan: { name: "Penjejak Awan", description: "Membuka tier Penjejak Awan", image: "/badge/tier/penjejak_awan.png" },
+  tier_cendekia_giok: { name: "Cendekia Giok", description: "Membuka tier Cendekia Giok", image: "/badge/tier/cendekia_giok.png" },
+  tier_master_hanzi: { name: "Master Hanzi", description: "Membuka tier Master Hanzi", image: "/badge/tier/master_hanzi.png" },
+  tier_maestro_mandarin: { name: "Maestro Mandarin", description: "Membuka tier Maestro Mandarin", image: "/badge/tier/maestro_mandarin.png" },
 } as const
 
 export type BadgeKey = keyof typeof BADGES
 export type TitleTier = keyof typeof TITLES
+
+export const BADGE_GROUPS: { title: string; badges: BadgeKey[] }[] = [
+  { title: "Streak", badges: ["streak_7", "streak_14", "streak_1_month"] },
+  { title: "Quiz Deck", badges: ["quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"] },
+  { title: "Quiz Sempurna", badges: ["quiz_deck_perfect_1", "quiz_deck_perfect_5", "quiz_deck_perfect_10", "quiz_deck_perfect_25", "quiz_deck_perfect_50"] },
+  { title: "Penyelesaian Modul", badges: ["module_pemula", "module_menengah", "module_lanjut", "module_fasih", "module_master", "module_maestro"] },
+  { title: "Kosakata Dikuasai", badges: ["vocabulary_100", "vocabulary_500", "vocabulary_1000", "vocabulary_2000", "vocabulary_5000"] },
+  { title: "Tier", badges: ["tier_murid_baru", "tier_penjejak_awan", "tier_cendekia_giok", "tier_master_hanzi", "tier_maestro_mandarin"] },
+]
 
 export interface UserProfile {
   userId: string
@@ -195,29 +220,155 @@ function getHighestUnlockedTier(tiers: Tier[]): Tier {
   return "pemula"
 }
 
-function calculateBadges(
-  streak: number,
-  bestStreak: number,
-  wordsMastered: number,
-  quizCompleted: number,
+const QUIZ_DECK_MILESTONES = [10, 50, 100, 200, 250] as const
+const PERFECT_QUIZ_MILESTONES = [1, 5, 10, 25, 50] as const
+const VOCABULARY_MILESTONES = [100, 500, 1000, 2000, 5000] as const
+const STREAK_MILESTONES = [7, 14, 30] as const
+const MODULE_BADGE_BY_HSK = [
+  "module_pemula",
+  "module_menengah",
+  "module_lanjut",
+  "module_fasih",
+  "module_master",
+  "module_maestro",
+] as const satisfies readonly BadgeKey[]
+
+function addReachedMilestones(
+  badges: BadgeKey[],
+  count: number,
+  milestones: readonly number[],
+  keys: readonly BadgeKey[],
+) {
+  milestones.forEach((milestone, index) => {
+    const key = keys[index]
+    if (count >= milestone && key) badges.push(key)
+  })
+}
+
+function calculateBadges(input: {
+  bestStreak: number
+  completedDeckCount: number
+  perfectDeckCount: number
+  wordsMastered: number
+  completedModuleBadges: BadgeKey[]
   unlockedTiers: Tier[]
-): BadgeKey[] {
+}): BadgeKey[] {
   const badges: BadgeKey[] = []
-  
-  if (quizCompleted > 0) badges.push("first_quiz")
-  if (streak >= 7 || bestStreak >= 7) badges.push("streak_7")
-  if (streak >= 30 || bestStreak >= 30) badges.push("streak_30")
-  if (wordsMastered >= 100) badges.push("words_100")
-  if (wordsMastered >= 500) badges.push("words_500")
-  if (wordsMastered >= 1000) badges.push("words_1000")
-  if (wordsMastered >= 5000) badges.push("words_5000")
-  if (quizCompleted >= 10) badges.push("quiz_10")
-  if (quizCompleted >= 50) badges.push("quiz_50")
-  if (unlockedTiers.includes("menengah")) badges.push("tier_menengah")
-  if (unlockedTiers.includes("lanjut")) badges.push("tier_lanjut")
-  if (unlockedTiers.includes("master")) badges.push("tier_master")
-  if (unlockedTiers.includes("fasih")) badges.push("tier_fasih")
-  
+  addReachedMilestones(badges, input.bestStreak, STREAK_MILESTONES,
+    ["streak_7", "streak_14", "streak_1_month"])
+  addReachedMilestones(badges, input.completedDeckCount, QUIZ_DECK_MILESTONES,
+    ["quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"])
+  addReachedMilestones(badges, input.perfectDeckCount, PERFECT_QUIZ_MILESTONES,
+    ["quiz_deck_perfect_1", "quiz_deck_perfect_5", "quiz_deck_perfect_10", "quiz_deck_perfect_25", "quiz_deck_perfect_50"])
+  badges.push(...input.completedModuleBadges)
+  addReachedMilestones(badges, input.wordsMastered, VOCABULARY_MILESTONES,
+    ["vocabulary_100", "vocabulary_500", "vocabulary_1000", "vocabulary_2000", "vocabulary_5000"])
+
+  const tierBadgeByTier: Record<Tier, BadgeKey> = {
+    pemula: "tier_murid_baru",
+    menengah: "tier_penjejak_awan",
+    lanjut: "tier_cendekia_giok",
+    master: "tier_master_hanzi",
+    fasih: "tier_maestro_mandarin",
+  }
+  input.unlockedTiers.forEach((tier) => badges.push(tierBadgeByTier[tier]))
+  return badges
+}
+
+async function fetchMasteredVocabularyCount(
+  supa: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<number> {
+  const masteredCardIds = new Set<string>()
+  const pageSize = 1000
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supa
+      .from("user_card_progress")
+      .select("card_id, srs_level, last_quality")
+      .eq("user_id", userId)
+      .order("card_id", { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error) return 0
+
+    for (const card of data ?? []) {
+      const mastered = card.last_quality !== null && card.last_quality !== undefined
+        ? card.last_quality === 4 || card.last_quality === 5
+        : card.srs_level >= 1
+      if (mastered) masteredCardIds.add(String(card.card_id))
+    }
+    if (!data || data.length < pageSize) break
+  }
+
+  return masteredCardIds.size
+}
+
+async function fetchQuizDeckScores(
+  supa: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<{ key: string; score: number }[]> {
+  const rows: { key: string; score: number }[] = []
+  const pageSize = 1000
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supa
+      .from("user_scores")
+      .select("key, score")
+      .eq("user_id", userId)
+      .eq("type", "quiz")
+      .order("key", { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error) return []
+
+    rows.push(...(data ?? []))
+    if (!data || data.length < pageSize) break
+  }
+
+  return rows
+}
+
+async function fetchCompletedModuleBadges(
+  supa: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<BadgeKey[]> {
+  const [levelsRes, modulesRes, progressRes, quizScoresRes] = await Promise.all([
+    supa.from("modul_levels").select("id, code"),
+    supa.from("modul_modules").select("id, level_id, has_quiz").eq("is_published", true),
+    supa.from("modul_user_module_progress").select("module_id, status").eq("user_id", userId),
+    supa.from("user_scores").select("key, score").eq("user_id", userId).eq("type", "modul_quiz"),
+  ])
+
+  if (levelsRes.error || modulesRes.error || progressRes.error || quizScoresRes.error) return []
+
+  const hskByLevelId = new Map<string, number>()
+  for (const level of levelsRes.data ?? []) {
+    const match = level.code.match(/hsk\s*[-_]?\s*(\d+)/i)
+    if (match) hskByLevelId.set(level.id, Number(match[1]))
+  }
+  const completedModuleIds = new Set(
+    (progressRes.data ?? []).filter((row) => row.status === "completed").map((row) => row.module_id),
+  )
+  const quizScoreByModuleId = new Map<string, number>()
+  for (const row of quizScoresRes.data ?? []) {
+    const match = row.key.match(/^module:(.+)$/)
+    if (match) quizScoreByModuleId.set(match[1], row.score)
+  }
+  const badges: BadgeKey[] = []
+  for (let hsk = 1; hsk <= 6; hsk++) {
+    const modules = (modulesRes.data ?? []).filter((module) => hskByLevelId.get(module.level_id) === hsk)
+    if (modules.length === 0) continue
+
+    const allModulesComplete = modules.every((module) => {
+      if (!completedModuleIds.has(module.id)) return false
+      if (!module.has_quiz) return true
+
+      const bestScore = quizScoreByModuleId.get(module.id)
+      // fetchModuleQuiz saat ini memakai nilai lulus 70%.
+      return bestScore !== undefined && bestScore >= 70
+    })
+    if (allModulesComplete) badges.push(MODULE_BADGE_BY_HSK[hsk - 1])
+  }
+
   return badges
 }
 
@@ -228,17 +379,18 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
   } = await supa.auth.getUser()
   if (!user) return null
 
-  const [profileRes, statsRpcRes, streakRes, progressRes, hskProgress, quizCountRes, unlockedTiers, deckRes, quizScoresRes] =
+  const [profileRes, statsRpcRes, streakRes, wordsMastered, hskProgress, quizCountRes, unlockedTiers, deckRes, quizScores, completedModuleBadges] =
     await Promise.all([
       supa.from("user_profile").select("display_name, selected_avatar, custom_avatar_url").eq("user_id", user.id).maybeSingle(),
       supa.rpc("get_user_stats"),
       supa.from("daily_streaks").select("date").eq("user_id", user.id).gte("date", shiftDateString(localDateString(), -400)),
-      supa.from("user_card_progress").select("card_id, srs_level, last_quality", { count: "exact" }).eq("user_id", user.id),
+      fetchMasteredVocabularyCount(supa, user.id),
       fetchHskVocabularyProgress(supa, user.id),
       supa.from("user_scores").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("type", "quiz"),
       fetchUnlockedTiers(),
       supa.from("flashcard_sets").select("id, hsk_level").eq("is_default", true).not("hsk_level", "is", null),
-      supa.from("user_scores").select("key, score").eq("user_id", user.id).eq("type", "quiz"),
+      fetchQuizDeckScores(supa, user.id),
+      fetchCompletedModuleBadges(supa, user.id),
     ])
 
   // Handle different response formats from Supabase RPC
@@ -277,18 +429,21 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
     return best
   })()
 
-  // Hafal = hanya Ingat (4) atau Mudah (5). Jika kartu lama belum ada last_quality, fallback srs_level >= 1
-  const wordsMastered = (progressRes.data ?? []).filter((c) =>
-    c.last_quality !== null && c.last_quality !== undefined
-      ? c.last_quality === 4 || c.last_quality === 5
-      : c.srs_level >= 1
-  ).length
   // Count only HSK cards with a saved rating, matching the four rating totals.
   const wordsLearned = hskProgress.learned
   const quizCompleted = quizCountRes.count ?? 0
+  const defaultDeckIds = new Set((deckRes.data ?? []).map((deck) => deck.id))
+  const completedDeckIds = new Set<number>()
+  const perfectDeckIds = new Set<number>()
+  for (const row of quizScores) {
+    const deckId = Number(row.key)
+    if (!Number.isSafeInteger(deckId) || !defaultDeckIds.has(deckId)) continue
+    if (row.score >= 80) completedDeckIds.add(deckId)
+    if (row.score >= 100) perfectDeckIds.add(deckId)
+  }
   const unlockedAvatarIds = getUnlockedAvatarIds(
     deckRes.data ?? [],
-    quizScoresRes.data ?? [],
+    quizScores,
     unlockedTiers,
   )
 
@@ -302,7 +457,14 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
     level,
     title: getTitleForLevel(level, unlockedTiers),
     unlockedTiers,
-    badges: calculateBadges(streak, bestStreak, wordsMastered, quizCompleted, unlockedTiers),
+    badges: calculateBadges({
+      bestStreak,
+      completedDeckCount: completedDeckIds.size,
+      perfectDeckCount: perfectDeckIds.size,
+      wordsMastered,
+      completedModuleBadges,
+      unlockedTiers,
+    }),
     streak,
     bestStreak,
     wordsMastered,
