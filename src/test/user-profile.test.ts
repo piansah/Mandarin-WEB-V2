@@ -12,11 +12,11 @@ const TIER_ORDER = ["pemula", "menengah", "lanjut", "master", "fasih"] as const
 type Tier = typeof TIER_ORDER[number]
 
 const TITLES = {
-  pemula:   [{ level: 1, name: "Pemula Mandarin" }, { level: 3, name: "Penjelajah Hanzi" }, { level: 5, name: "Pecinta Kata" }, { level: 8, name: "Siswa Setia" }, { level: 10, name: "Siap Lanjut" }],
-  menengah: [{ level: 11, name: "Murid Menengah" }, { level: 13, name: "Penguasa Kosakata" }, { level: 15, name: "Ahli Kalimat" }, { level: 18, name: "Pendekar HSK" }, { level: 20, name: "Siap Maju" }],
-  lanjut:   [{ level: 21, name: "Siswa Lanjut" }, { level: 23, name: "Penyimak Dewa" }, { level: 25, name: "Master Pinyin" }, { level: 28, name: "Juara Kuis" }, { level: 30, name: "Siap Naik" }],
-  master:   [{ level: 31, name: "Master Mandarin" }, { level: 33, name: "Raja Hanzi" }, { level: 35, name: "Dewa Kuis" }, { level: 38, name: "Legenda Streak" }, { level: 40, name: "Siap Tingkat Akhir" }],
-  fasih:    [{ level: 41, name: "Siswa Fasih" }, { level: 45, name: "Penutur Asli" }, { level: 50, name: "Dewa Mandarin" }, { level: 60, name: "Legenda Abadi" }, { level: 100, name: "Mahaguru" }],
+  pemula:   [{ level: 1, name: "Murid Luar" }, { level: 3, name: "Peniti Goresan" }, { level: 5, name: "Penghimpun Aksara" }, { level: 8, name: "Pembaca Lentera" }, { level: 10, name: "Peziarah Kuil" }],
+  menengah: [{ level: 11, name: "Murid Dalam" }, { level: 13, name: "Perajut Kalimat" }, { level: 15, name: "Penjelajah Naskah" }, { level: 18, name: "Pendekar Pinyin" }, { level: 20, name: "Penjaga Gerbang" }],
+  lanjut:   [{ level: 21, name: "Cendekia Giok" }, { level: 23, name: "Penyimak Awan" }, { level: 25, name: "Pengukir Hanzi" }, { level: 28, name: "Pendekar Kitab" }, { level: 30, name: "Tetua Muda" }],
+  master:   [{ level: 31, name: "Master Kuil" }, { level: 33, name: "Penguasa Aksara" }, { level: 35, name: "Pendeta Bahasa" }, { level: 38, name: "Naga Giok" }, { level: 40, name: "Tetua Agung" }],
+  fasih:    [{ level: 41, name: "Resi Mandarin" }, { level: 45, name: "Penutur Langit" }, { level: 50, name: "Kaisar Hanzi" }, { level: 60, name: "Legenda Abadi" }, { level: 100, name: "Mahaguru Kuil Giok" }],
 }
 
 function calculateLevel(xp: number): number {
@@ -40,7 +40,7 @@ function getTitleForLevel(level: number, unlockedTiers: Tier[]): string {
   for (let i = tierTitles.length - 1; i >= 0; i--) {
     if (level >= tierTitles[i].level) return tierTitles[i].name
   }
-  return tierTitles[0]?.name || "Pemula Mandarin"
+  return tierTitles[0]?.name || "Murid Luar"
 }
 
 type BadgeKey = "first_quiz" | "streak_7" | "streak_30" | "words_100" | "words_500" | "words_1000" | "quiz_10" | "quiz_50" | "tier_menengah" | "tier_lanjut" | "tier_master" | "tier_fasih"
@@ -98,16 +98,16 @@ describe("calculateLevel", () => {
 })
 
 describe("getTitleForLevel", () => {
-  it("Level 1 dengan tier pemula = Pemula Mandarin", () => {
-    expect(getTitleForLevel(1, ["pemula"])).toBe("Pemula Mandarin")
+  it("Level 1 dengan tier pemula = Murid Luar", () => {
+    expect(getTitleForLevel(1, ["pemula"])).toBe("Murid Luar")
   })
 
-  it("Level 5 dengan tier pemula = Pecinta Kata", () => {
-    expect(getTitleForLevel(5, ["pemula"])).toBe("Pecinta Kata")
+  it("Level 5 dengan tier pemula = Penghimpun Aksara", () => {
+    expect(getTitleForLevel(5, ["pemula"])).toBe("Penghimpun Aksara")
   })
 
-  it("Level 11 dengan tier menengah = Murid Menengah", () => {
-    expect(getTitleForLevel(11, ["pemula", "menengah"])).toBe("Murid Menengah")
+  it("Level 11 dengan tier menengah = Murid Dalam", () => {
+    expect(getTitleForLevel(11, ["pemula", "menengah"])).toBe("Murid Dalam")
   })
 
   it("getHighestUnlockedTier memilih tier tertinggi", () => {
@@ -117,7 +117,7 @@ describe("getTitleForLevel", () => {
   })
 
   it("tanpa tier = pemula default", () => {
-    expect(getTitleForLevel(1, [])).toBe("Pemula Mandarin")
+    expect(getTitleForLevel(1, [])).toBe("Murid Luar")
   })
 })
 

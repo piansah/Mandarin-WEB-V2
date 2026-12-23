@@ -5,6 +5,7 @@ import { SwipeFlashcard, FlashcardPrefs, SessionHeaderStats } from "./types"
 import { shuffleArray, loadPrefs, savePrefs, normalizeChinese, getSimilarity } from "./utils"
 import { prefetchTts, speakMandarin } from "@/lib/tts"
 import { SrsState, getCardSrsState, countSaved, todayStr, isCardDue, recordSrsReview, recordSrsReviewBatch, countSwipeMastered, computeSessionAccuracy, computeSessionStats } from "@/lib/srs"
+import { notifySrsStatsChanged } from "@/lib/srs-stats-cache"
 
 type SpeechRecognitionLike = {
   lang: string
@@ -724,6 +725,7 @@ export function useFlashcardSession({
         const cardIds = cardData.map(c => c.id)
         const { error } = await supa.from("user_card_progress").delete().in("card_id", cardIds).eq("user_id", user.id)
         if (error) throw error
+        notifySrsStatsChanged(user.id)
       }
 
       skipPersistRef.current = true

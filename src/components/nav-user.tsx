@@ -59,7 +59,7 @@ export function NavUser({
               <Avatar className="h-10 w-10">
                 <AvatarImage src={displayAvatar} alt={user.name} />
                 <AvatarFallback className="text-lg">
-                  {profile?.avatar ?? initials}
+                  {initials}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1">

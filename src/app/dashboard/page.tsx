@@ -56,6 +56,12 @@ import { fetchLearningPath, type PathStep } from "@/lib/path"
 import { getCeritaProgress } from "@/lib/cerita-progress"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
+import {
+  getSrsStatsDirtyVersion,
+  readSrsStatsCache,
+  SRS_STATS_CHANGED_EVENT,
+  writeSrsStatsCache,
+} from "@/lib/srs-stats-cache"
 
 type LevelBreakdown = {
   mudah: number
@@ -237,6 +243,7 @@ export default function DashboardPage() {
   const [learningPath, setLearningPath] = React.useState<PathStep[]>([])
   const [loading, setLoading] = React.useState(true)
   const [srsStats, setSrsStats] = React.useState<SrsStats | null>(null)
+  const srsStatsLoadIdRef = React.useRef(0)
   const [nextDeck, setNextDeck] = React.useState<{ id: number; title: string; hsk_level: number } | null>(null)
   const [activeDeckHero, setActiveDeckHero] = React.useState<ActiveDeckHero | null>(null)
   const [nextContentLoading, setNextContentLoading] = React.useState(true)
@@ -266,17 +273,26 @@ export default function DashboardPage() {
     })
   }, [supa])
 
-  const loadSrsStats = React.useCallback(async () => {
+  const loadSrsStats = React.useCallback(async (forceRefresh = false) => {
+    const loadId = ++srsStatsLoadIdRef.current
     try {
       const { data: { session } } = await supa.auth.getSession()
       const user = session?.user
       if (!user) return
 
+      const cached = readSrsStatsCache<SrsStats>(user.id)
+      const dirtyVersion = getSrsStatsDirtyVersion(user.id)
+      if (cached) setSrsStats(cached.value)
+      const cacheIsFresh = cached
+        && cached.dirtyVersion === dirtyVersion
+        && Date.now() - cached.updatedAt < 3 * 60 * 1000
+      if (cacheIsFresh && !forceRefresh) return
+
       const now = new Date()
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 
       // Fetch sets (for hsk_level and card counts)
-      const [{ data: sets }, { data: progress }] = await Promise.all([
+      const [setsResult, progressResult] = await Promise.all([
         supa
           .from("flashcard_sets")
           .select("id, hsk_level, flashcard_cards(count)")
@@ -286,6 +302,10 @@ export default function DashboardPage() {
           .select("card_id, srs_level, next_review, last_reviewed, last_quality")
           .eq("user_id", user.id),
       ])
+      if (setsResult.error) throw setsResult.error
+      if (progressResult.error) throw progressResult.error
+      const sets = setsResult.data
+      const progress = progressResult.data
 
       // Total cards per level & setLevelMap
       const setLevelMap = new Map<number, number>()
@@ -300,8 +320,6 @@ export default function DashboardPage() {
           grandTotalCards += cnt
         })
       }
-
-      if (!progress) return
 
       const progressByCard = new Map()
       progress.forEach((row) => {
@@ -327,7 +345,8 @@ export default function DashboardPage() {
           supa.from("flashcard_cards").select("id, set_id").in("id", cardIds),
         ))
 
-        studiedCardBatches.forEach(({ data: studiedCards }) => {
+        studiedCardBatches.forEach(({ data: studiedCards, error }) => {
+          if (error) throw error
           studiedCards?.forEach((c) => {
             const lvl = setLevelMap.get(c.set_id)
             if (lvl !== undefined) cardLevelMap.set(c.id, lvl)
@@ -369,12 +388,15 @@ export default function DashboardPage() {
         }
       }
 
-      setSrsStats({
+      const freshStats: SrsStats = {
         total, mature: totalHafal, due: dueCount,
         hafalToday, lupaToday, pctToday: pct, totalToday,
         mudah, ingat, sulit, lupa, notStarted, totalCards,
         hskLevels, byLevel,
-      })
+      }
+      if (loadId !== srsStatsLoadIdRef.current) return
+      writeSrsStatsCache(user.id, freshStats, dirtyVersion)
+      setSrsStats(freshStats)
     } catch (e) {
       console.error(e)
     }
@@ -800,7 +822,18 @@ export default function DashboardPage() {
         setNextEstafet(targetEstafet ?? latestUnfinishedSet ?? latestUnlockedSet)
       }
     } catch (e) {
-      console.error(e)
+      const errorSummary = e instanceof Error
+        ? { name: e.name, message: e.message }
+        : e && typeof e === "object"
+          ? {
+              name: "SupabaseError",
+              message: "message" in e ? String(e.message) : "",
+              code: "code" in e ? String(e.code) : undefined,
+              details: "details" in e ? String(e.details) : undefined,
+              hint: "hint" in e ? String(e.hint) : undefined,
+            }
+          : { message: String(e) }
+      console.warn("Konten sesi dashboard gagal dimuat; halaman tetap dapat digunakan.", errorSummary)
       setNextContentError(true)
     } finally {
       setNextContentLoading(false)
@@ -837,6 +870,70 @@ export default function DashboardPage() {
       active = false
     }
   }, [supa, loadSrsStats, loadNextContent])
+
+  React.useEffect(() => {
+    let active = true
+    let channel: ReturnType<typeof supa.channel> | null = null
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null
+
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer)
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null
+        if (active) void loadSrsStats(true)
+      }, 250)
+    }
+
+    const refreshFromApp = (event: Event) => {
+      const userId = (event as CustomEvent<{ userId?: string }>).detail?.userId
+      if (active && userId) scheduleRefresh()
+    }
+    const refreshFromAnotherTab = (event: StorageEvent) => {
+      if (active && event.key?.startsWith("mandarin:srs-stats-dirty:v1:")) {
+        scheduleRefresh()
+      }
+    }
+
+    window.addEventListener(SRS_STATS_CHANGED_EVENT, refreshFromApp)
+    window.addEventListener("storage", refreshFromAnotherTab)
+
+    void supa.auth.getSession().then(({ data: { session } }) => {
+      if (!active || !session?.user) return
+      channel = supa
+        .channel(`dashboard-srs-stats:${session.user.id}`)
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "user_card_progress",
+          filter: `user_id=eq.${session.user.id}`,
+        }, () => {
+          if (active) scheduleRefresh()
+        })
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "flashcard_cards",
+        }, () => {
+          if (active) scheduleRefresh()
+        })
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "flashcard_sets",
+        }, () => {
+          if (active) scheduleRefresh()
+        })
+        .subscribe()
+    }).catch((error) => console.error("Gagal menyiapkan pembaruan statistik kosakata:", error))
+
+    return () => {
+      active = false
+      if (refreshTimer) clearTimeout(refreshTimer)
+      window.removeEventListener(SRS_STATS_CHANGED_EVENT, refreshFromApp)
+      window.removeEventListener("storage", refreshFromAnotherTab)
+      if (channel) void supa.removeChannel(channel)
+    }
+  }, [supa, loadSrsStats])
 
   const hour = new Date().getHours()
   let GreetingIcon = Sun

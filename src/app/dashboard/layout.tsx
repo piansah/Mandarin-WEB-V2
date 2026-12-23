@@ -4,6 +4,7 @@
 
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
+import type { AuthUser } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import { DashboardLayoutClient } from "@/components/dashboard-layout-client"
 
@@ -13,7 +14,11 @@ export default async function DashboardLayout({
   children: React.ReactNode
 }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  // Proxy validates/refreshes the auth token. The layout only needs the
+  // cookie-backed user snapshot for sidebar display, avoiding a second /user
+  // request before every dashboard page renders.
+  const { data: { session } } = await supabase.auth.getSession()
+  const user: AuthUser | null = session?.user ?? null
   if (!user) redirect("/login")
 
   const { data: profile } = await supabase

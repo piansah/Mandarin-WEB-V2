@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { fetchWordExamplesForWords, getWordExampleKey } from "@/lib/word-example-fallback"
+import { notifySrsStatsChanged } from "@/lib/srs-stats-cache"
 
 export type DueFlashcard = {
   id: string
@@ -372,6 +373,7 @@ export async function recordSrsReviewBatch(
     console.error("Gagal menyimpan progress SRS:", error)
     throw error
   }
+  notifySrsStatsChanged(userId)
 
   const { error: streakErr } = await supa.from("daily_streaks").upsert(
     { user_id: userId, date: todayStr() },
@@ -408,4 +410,5 @@ export async function recordSrsReview(
     console.error("Gagal menyimpan progress SRS untuk kartu:", review.cardId, error)
     throw error
   }
+  notifySrsStatsChanged(userId)
 }

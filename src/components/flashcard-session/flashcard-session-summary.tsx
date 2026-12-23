@@ -148,7 +148,7 @@ export function FlashcardSessionSummary({
               <Button className="h-14 flex-1 rounded-2xl text-base font-semibold" onClick={onContinue}>Lanjutkan sesi berikutnya</Button>
             </>
           ) : saved ? (
-            <Button className="h-14 w-full sm:w-auto sm:min-w-[180px] rounded-2xl text-base font-semibold" onClick={() => router.replace("/dashboard")}>Selesai</Button>
+            <Button className="h-14 w-full sm:w-auto sm:min-w-[180px] rounded-full text-base font-semibold" onClick={() => router.replace("/dashboard")}>Selesai</Button>
           ) : (
             <Button variant="outline" className="h-14 w-full sm:w-auto sm:min-w-[180px] rounded-2xl text-base font-semibold" disabled>Sedang menyimpan…</Button>
           )}
