@@ -373,17 +373,12 @@ export function DashboardHeader() {
         {!mobileSearchActive && (
           <div className="flex items-center gap-2 shrink-0">
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Notifikasi"
-                  title="Notifikasi"
-                  className="relative h-9 w-9 shrink-0 rounded-full"
-                >
-                  <Bell className="h-4 w-4" />
-                </Button>
+              <DropdownMenuTrigger
+                aria-label="Notifikasi"
+                title="Notifikasi"
+                className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                <Bell className="h-4 w-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80 p-0">
                 <div className="flex items-center justify-between border-b px-3.5 py-2.5">
