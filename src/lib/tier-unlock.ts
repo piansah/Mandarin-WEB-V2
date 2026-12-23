@@ -15,6 +15,7 @@
 
 import * as React from "react"
 import { createClient } from "@/lib/supabase/browser"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 export const TIER_ORDER = ["pemula", "menengah", "lanjut", "master", "fasih"] as const
 export type Tier = (typeof TIER_ORDER)[number]
@@ -156,6 +157,7 @@ export async function unlockFirstNTiers(unlockCount: number): Promise<Tier[]> {
  * sudah terbuka (minimal [1, 2] karena "pemula" selalu terbuka).
  */
 export function useUnlockedHSK(): number[] | null {
+  const developerMode = useDeveloperMode()
   const [unlockedHSK, setUnlockedHSK] = React.useState<number[] | null>(null)
 
   React.useEffect(() => {
@@ -168,5 +170,5 @@ export function useUnlockedHSK(): number[] | null {
     }
   }, [])
 
-  return unlockedHSK
+  return developerMode.enabled ? [1, 2, 3, 4, 5, 6] : unlockedHSK
 }

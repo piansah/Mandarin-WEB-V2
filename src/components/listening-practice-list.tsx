@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 type ListeningSet = {
   id: string
@@ -22,6 +23,7 @@ type ListeningSet = {
 }
 
 export function ListeningPracticeList() {
+  const developerMode = useDeveloperMode()
   const [sets, setSets] = React.useState<ListeningSet[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
@@ -40,7 +42,7 @@ export function ListeningPracticeList() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [developerMode.enabled])
 
   React.useEffect(() => { void loadSets() }, [loadSets])
 
@@ -103,7 +105,7 @@ export function ListeningPracticeList() {
                         {set.description && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{set.description}</p>}
                       </div>
                       <div className="mt-auto flex items-center gap-2">
-                        {!set.is_unlocked ? (
+                        {!set.is_unlocked && !developerMode.enabled ? (
                           <Button
                             type="button"
                             data-bottom-accent="off"

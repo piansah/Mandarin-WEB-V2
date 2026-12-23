@@ -55,6 +55,7 @@ import { getHanziReadProgressBySet } from "@/lib/user-scores"
 import { fetchLearningPath, type PathStep } from "@/lib/path"
 import { getCeritaProgress } from "@/lib/cerita-progress"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 type LevelBreakdown = {
   mudah: number
@@ -227,6 +228,7 @@ function DashboardImageCard({
 
 export default function DashboardPage() {
   const supa = useSupabase()
+  const developerMode = useDeveloperMode()
   const router = useRouter()
   const navigateFromDashboard = (path: string) => {
     router.push(path)
@@ -469,7 +471,7 @@ export default function DashboardPage() {
           hsk_level: set.hsk_level,
           sort_order: set.sort_order ?? 0,
           session_key: set.key,
-        })), "reading", locallyCompletedStoryKeys)
+        })), "reading", locallyCompletedStoryKeys, developerMode.enabled)
         if (storyUnlockResult.data) {
           const completedStoryKeys = new Set([
             ...(storyReadScoresResult.data ?? []).filter((score) => score.score >= 95).map((score) => score.key),
@@ -771,7 +773,7 @@ export default function DashboardPage() {
           // `unlock_after` stores the required flashcard deck ID, not a count.
           // Keep this consistent with the Estafet list: that deck's quiz must
           // have a passing score before the set is available.
-          const isUnlockedByQuiz = set.unlock_after === 0
+          const isUnlockedByQuiz = developerMode.enabled || set.unlock_after === 0
             || (quizScoreByDeck.get(set.unlock_after) ?? 0) >= 80
           if (!isUnlockedByQuiz) {
             continue
@@ -785,9 +787,9 @@ export default function DashboardPage() {
           // Estafet tetap berurutan: level berikutnya baru masuk sesi setelah
           // semua kalimat di level sebelumnya selesai dibaca.
           const prevSet = i > 0 ? estafetSets[i - 1] : null
-          const prevDone = prevSet
+          const prevDone = developerMode.enabled || (prevSet
             ? readCounts[prevSet.key] >= itemCounts[prevSet.key] && itemCounts[prevSet.key] > 0
-            : true
+            : true)
 
           if (prevDone && readCounts[set.key] < itemCounts[set.key] && itemCounts[set.key] > 0) {
             targetEstafet = set
@@ -803,7 +805,7 @@ export default function DashboardPage() {
     } finally {
       setNextContentLoading(false)
     }
-  }, [supa])
+  }, [supa, developerMode.enabled])
 
   React.useEffect(() => {
     let active = true

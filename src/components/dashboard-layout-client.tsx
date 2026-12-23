@@ -10,6 +10,7 @@ import { DashboardHeader } from "@/components/dashboard-header"
 import { PWAInstall } from "@/components/pwa-install"
 import { ActiveStudyTimeTracker } from "@/components/active-study-time-tracker"
 import { StreakCelebration } from "@/components/streak-celebration"
+import { DeveloperModeProvider } from "@/components/developer-mode-provider"
 // Registrasi window.openBugReportModal — HARUS di-import dari sini (Client
 // Component), bukan dari dashboard/layout.tsx (Server Component), supaya
 // beneran jalan di browser. Lihat komentar di lib/global-bug-report.ts.
@@ -68,22 +69,24 @@ export function DashboardLayoutClient({
   }
 
   return (
-    <SidebarProvider defaultOpen={true} defaultPinned={defaultPinned}>
-      <ActiveStudyTimeTracker pathname={pathname} />
-      <StreakCelebration />
-      <SidebarHoverTrigger />
-      <AppSidebar user={sidebarUser} />
-      <SidebarInset className="flex h-svh flex-col overflow-hidden">
-        {!hideDashboardHeader && <DashboardHeader />}
+    <DeveloperModeProvider>
+      <SidebarProvider defaultOpen={true} defaultPinned={defaultPinned}>
+        <ActiveStudyTimeTracker pathname={pathname} />
+        <StreakCelebration />
+        <SidebarHoverTrigger />
+        <AppSidebar user={sidebarUser} />
+        <SidebarInset className="flex h-svh flex-col overflow-hidden">
+          {!hideDashboardHeader && <DashboardHeader />}
 
-        <div className={`flex-1 min-h-0 overflow-auto ${dashboardDesktopGutter} ${hideMobileBottomNav
-          ? ""
-          : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0"}`}>
-          {children}
-        </div>
-      </SidebarInset>
-      <MobileBottomNav />
-      <PWAInstall />
-    </SidebarProvider>
+          <div className={`flex-1 min-h-0 overflow-auto ${dashboardDesktopGutter} ${hideMobileBottomNav
+            ? ""
+            : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0"}`}>
+            {children}
+          </div>
+        </SidebarInset>
+        <MobileBottomNav />
+        <PWAInstall />
+      </SidebarProvider>
+    </DeveloperModeProvider>
   )
 }

@@ -10,6 +10,7 @@ import { HskLevelFilter } from "@/components/hsk-level-filter";
 import { useUnlockedHSK, clampToUnlockedLevel, lockedLevelMessage } from "@/lib/tier-unlock";
 import { getHanziReadProgressBySet, getUserScoresByType } from "@/lib/user-scores";
 import { toast } from "sonner";
+import { useDeveloperMode } from "@/components/developer-mode-provider";
 
 export type CumulativeFlashcardSet = {
   key: string;
@@ -27,6 +28,7 @@ export function CumulativeFlashcardSetList({
   sets: CumulativeFlashcardSet[];
 }) {
   const unlockedHSK = useUnlockedHSK();
+  const developerMode = useDeveloperMode();
   const levels = [...new Set(sets.map((set) => set.hsk_level))].sort(
     (a, b) => a - b,
   );
@@ -114,7 +116,7 @@ export function CumulativeFlashcardSetList({
               ? true
               : (quizScores[String(set.unlock_after)] ?? 0) >= 80;
 
-            const isLocked = !isUnlockedByQuiz;
+            const isLocked = !developerMode.enabled && !isUnlockedByQuiz;
 
             const cardInner = (
               <Card className={`flex h-full flex-col border-border/50 bg-card/50 backdrop-blur-sm transition-all ${isLocked ? "opacity-55" : "hover:border-primary/40 hover:shadow-md hover:shadow-primary/5"}`}>

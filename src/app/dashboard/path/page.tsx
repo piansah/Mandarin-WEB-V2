@@ -11,6 +11,7 @@ import Link from "next/link"
 import { fetchLearningPath } from "@/lib/path"
 import { createClient } from "@/lib/supabase/server"
 import { cn } from "@/lib/utils"
+import { isDeveloperModeEnabled } from "@/lib/developer-mode-server"
 
 export const metadata = {
   title: "Peta Belajar - Mandarin Web",
@@ -40,7 +41,13 @@ function ActivityLink({ href, disabled, children }: { href: string; disabled: bo
 
 export default async function PathPage() {
   const supa = await createClient()
-  const pathSteps = await fetchLearningPath(supa)
+  const [pathSteps, developerModeEnabled] = await Promise.all([
+    fetchLearningPath(supa),
+    isDeveloperModeEnabled(),
+  ])
+  const visiblePathSteps = developerModeEnabled
+    ? pathSteps.map((step) => step.status === "locked" ? { ...step, status: "active" as const } : step)
+    : pathSteps
 
   return (
     <div className="flex flex-col p-6 gap-8 text-foreground max-w-4xl mx-auto w-full">
@@ -59,7 +66,7 @@ export default async function PathPage() {
         <div className="absolute left-8 top-4 bottom-8 w-1 bg-muted z-0 hidden md:block rounded-full" />
 
         <div className="flex flex-col gap-8 md:gap-12">
-          {pathSteps.map((step, index) => {
+          {visiblePathSteps.map((step, index) => {
             const isCompleted = step.status === "completed"
             const isActive = step.status === "active"
             const isLocked = step.status === "locked"

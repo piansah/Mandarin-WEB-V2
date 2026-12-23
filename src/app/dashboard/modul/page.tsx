@@ -13,12 +13,14 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { BookOpen, Video, Search, PlayCircle, Lock, CheckCircle2, Map, ChevronUp } from "lucide-react"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 import { fetchModulOverview, type ModulOverview, type ModulModuleSummary } from "@/lib/modul"
 
 type FilterKey = "active" | "all" | "completed" | "not_started"
 
 export default function ModulPage() {
+  const developerMode = useDeveloperMode()
   const [overview, setOverview] = React.useState<ModulOverview | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
@@ -29,10 +31,17 @@ export default function ModulPage() {
 
   React.useEffect(() => {
     fetchModulOverview()
-      .then((data) => setOverview(data))
+      .then((data) => {
+        if (!developerMode.enabled) {
+          setOverview(data)
+          return
+        }
+        const modules = data.modules.map((module) => module.status === "locked" ? { ...module, status: "active" as const } : module)
+        setOverview({ ...data, modules, nextStep: modules.find((module) => module.status !== "completed") ?? null })
+      })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false))
-  }, [])
+  }, [developerMode.enabled])
 
   if (loading) return <PageLoader />
 
@@ -360,6 +369,7 @@ export default function ModulPage() {
 }
 
 function ModuleCard({ module: mod }: { module: ModulModuleSummary }) {
+  const developerMode = useDeveloperMode()
   const statusIcon =
     mod.status === "completed" ? (
       <CheckCircle2 className="w-6 h-6 text-primary" />
@@ -399,7 +409,7 @@ function ModuleCard({ module: mod }: { module: ModulModuleSummary }) {
     </CardContent>
   )
 
-  if (mod.status === "locked") {
+  if (mod.status === "locked" && !developerMode.enabled) {
     return (
       <Card className="relative overflow-hidden opacity-60 cursor-not-allowed shadow-sm">
         {cardBody}
