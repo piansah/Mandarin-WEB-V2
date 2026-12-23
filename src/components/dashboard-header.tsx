@@ -6,6 +6,7 @@ import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { DashboardThemeToggle } from "@/components/dashboard-theme-toggle"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useSupabase } from "@/hooks/use-supabase"
@@ -368,9 +369,33 @@ export function DashboardHeader() {
           </Button>
         )}
 
-        {/* Theme Toggle - Sembunyikan jika mobile search aktif */}
+        {/* Notifikasi & Theme Toggle - Sembunyikan jika mobile search aktif */}
         {!mobileSearchActive && (
-          <DashboardThemeToggle />
+          <div className="flex items-center gap-2 shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Notifikasi"
+                  title="Notifikasi"
+                  className="relative h-9 w-9 shrink-0 rounded-full"
+                >
+                  <Bell className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80 p-0">
+                <div className="flex items-center justify-between border-b px-3.5 py-2.5">
+                  <span className="text-sm font-semibold">Notifikasi</span>
+                </div>
+                <div className="px-3.5 py-6 text-center text-xs text-muted-foreground">
+                  Belum ada notifikasi baru.
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DashboardThemeToggle />
+          </div>
         )}
 
         {!mobileSearchActive && developerMode.isAdmin && (
