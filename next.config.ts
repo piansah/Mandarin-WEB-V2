@@ -6,6 +6,20 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["node-edge-tts"],
   images: {
+    localPatterns: [
+      {
+        pathname: "/char/**",
+        search: "?v=20261223-2",
+      },
+      {
+        pathname: "/badge/**",
+        search: "",
+      },
+      {
+        pathname: "/backround%20profile.jpeg",
+        search: "",
+      },
+    ],
     remotePatterns: [
       {
         protocol: "https",

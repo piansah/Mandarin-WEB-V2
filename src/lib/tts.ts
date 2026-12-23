@@ -948,10 +948,10 @@ export function getAvailableVoices(): TtsVoice[] {
   return edgeNeuralVoices
 }
 
-export async function previewEdgeVoice(voiceId: string): Promise<void> {
+export async function previewEdgeVoice(voiceId: string, text: string): Promise<void> {
   if (!edgeNeuralVoices.some(voice => voice.id === voiceId)) return
   try {
-    await speakWithEdgeTTS("你好", voiceId, 1, undefined, undefined, false)
+    await speakWithEdgeTTS(text, voiceId, 1, undefined, undefined, false)
   } catch (error) {
     console.warn("Edge TTS voice preview failed:", error)
   }

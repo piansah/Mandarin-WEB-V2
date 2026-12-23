@@ -1,7 +1,49 @@
 import { createClient } from "@/lib/supabase/server"
-import { createListeningAdminClient } from "@/lib/listening-practice-server"
+import { createListeningAdminClient, isRecord } from "@/lib/listening-practice-server"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { isDeveloperModeEnabled } from "@/lib/developer-mode-server"
+import { getListeningCharacterByVoice, type ListeningVoiceCode } from "@/lib/listening-characters"
+
+const VOICE_CODE_BY_ID: Record<string, ListeningVoiceCode> = {
+  "zh-CN-YunxiNeural": "A",
+  "zh-CN-XiaoxiaoNeural": "B",
+  "zh-CN-YunyangNeural": "C",
+  "zh-CN-XiaoyiNeural": "D",
+  "zh-CN-YunjianNeural": "E",
+  "zh-CN-XiaoxuanNeural": "F",
+}
+
+function collectSetCharacters(questionRows: { set_id: string; question_json: unknown }[]) {
+  const charactersBySet = new Map<string, Map<string, { label: string; pinyin: string }>>()
+  const addCharacter = (setId: string, candidate: unknown) => {
+    if (!isRecord(candidate)) return
+    const voice = candidate.voice_code ?? candidate.voice
+    const voiceCode = typeof voice === "string" && ["A", "B", "C", "D", "E", "F"].includes(voice)
+      ? voice as ListeningVoiceCode
+      : typeof voice === "string" ? VOICE_CODE_BY_ID[voice] : undefined
+    if (!voiceCode) return
+
+    const character = getListeningCharacterByVoice(voiceCode)
+    const characters = charactersBySet.get(setId) ?? new Map<string, { label: string; pinyin: string }>()
+    characters.set(character.voice_code, { label: character.label, pinyin: character.pinyin })
+    charactersBySet.set(setId, characters)
+  }
+
+  for (const row of questionRows) {
+    if (!isRecord(row.question_json)) continue
+    const speakers = row.question_json.speakers
+    if (Array.isArray(speakers)) speakers.forEach(speaker => addCharacter(row.set_id, speaker))
+    if (Array.isArray(row.question_json.dialogue)) {
+      row.question_json.dialogue.forEach(line => {
+        if (!isRecord(line)) return
+        addCharacter(row.set_id, line)
+        if (isRecord(line.speaker)) addCharacter(row.set_id, line.speaker)
+      })
+    }
+  }
+
+  return charactersBySet
+}
 
 export async function GET() {
   const supabase = await createClient()
@@ -15,7 +57,7 @@ export async function GET() {
     .select("id, title, description, level, hsk_level, sort_order")
     .order("sort_order", { ascending: true })
     .order("title", { ascending: true })
-  const questionsQuery = admin.from("listening_questions").select("set_id")
+  const questionsQuery = admin.from("listening_questions").select("set_id, question_json")
   const [setsResult, questionsResult] = await Promise.all([
     setsQuery,
     questionsQuery,
@@ -37,11 +79,13 @@ export async function GET() {
   for (const row of questionsResult.data ?? []) {
     totalCounts.set(row.set_id, (totalCounts.get(row.set_id) ?? 0) + 1)
   }
+  const charactersBySet = collectSetCharacters(questionsResult.data ?? [])
 
   return Response.json({
     data: listeningSets.map(set => ({
       ...set,
       question_count: totalCounts.get(set.id) ?? 0,
+      characters: [...(charactersBySet.get(set.id)?.values() ?? [])],
       unlock_after_deck: unlockStatuses.get(set.id)?.unlock_after_deck ?? 5,
       is_unlocked: unlockStatuses.get(set.id)?.is_unlocked ?? false,
       locked_by_previous_session: unlockStatuses.get(set.id)?.locked_by_previous_session ?? false,

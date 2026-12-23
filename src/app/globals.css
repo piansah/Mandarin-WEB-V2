@@ -418,3 +418,50 @@
   }
   .quiz-choice-selected { animation: none; }
 }
+
+/* A small metallic glint passes over badge artwork. The mask follows the PNG silhouette. */
+.badge-coin-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+}
+
+.badge-coin-shine::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  left: -40%;
+  width: 38%;
+  height: 160%;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgb(255 255 255 / 14%) 28%,
+    rgb(255 255 255 / 88%) 50%,
+    rgb(255 255 255 / 14%) 72%,
+    transparent 100%
+  );
+  filter: blur(0.5px);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transform: translateX(-100%) rotate(20deg);
+  animation: badge-coin-glint 4.2s ease-in-out infinite;
+}
+
+@keyframes badge-coin-glint {
+  0%, 60% { opacity: 0; transform: translateX(-100%) rotate(20deg); }
+  64% { opacity: 0.9; }
+  84%, 100% { opacity: 0; transform: translateX(420%) rotate(20deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-coin-shine::after { animation: none; }
+}
