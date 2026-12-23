@@ -52,6 +52,7 @@ export function DashboardLayoutClient({
     pathname.startsWith("/dashboard/modul/") ||
     pathname.startsWith("/dashboard/practice/") ||
     pathname.startsWith("/dashboard/cerita/") ||
+    pathname.startsWith("/dashboard/latihan-mendengar/") ||
     (pathname.startsWith("/dashboard/flashcard/") && pathname !== "/dashboard/flashcard/cumulative") ||
     pathname.startsWith("/dashboard/personal-cards/latihan/sesi") ||
     pathname.startsWith("/dashboard/quiz/") ||

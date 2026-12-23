@@ -4,11 +4,14 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Headphones, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X } from "lucide-react"
+import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { PracticeHeader } from "@/components/practice-header"
 import { TonePinyin } from "@/components/tone-pinyin"
+import { getListeningCharacterProfile, getMentionedListeningCharacters } from "@/lib/listening-characters"
 import { playErrorSound, playQuizCorrectSound } from "@/lib/audio-fx"
 import { cancelTTS, speakParagraph } from "@/lib/tts"
 import { saveUserScore } from "@/lib/user-scores"
@@ -203,6 +206,30 @@ function readSavedProgress(raw: string | null, questions: ListeningQuestion[]): 
   }
 }
 
+function renderProfileText(text: string): React.ReactNode {
+  const pattern = /([\u4e00-\u9fff]+)\s*[–-]\s*([A-Za-zÀ-ÖØ-öø-ÿāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]+(?:\s+[A-Za-zÀ-ÖØ-öø-ÿāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]+)*)/g
+  const parts: React.ReactNode[] = []
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index))
+    }
+    const hanzi = match[1]
+    const pinyin = match[2]
+    parts.push(
+      <React.Fragment key={`${match.index}-${hanzi}`}>
+        {hanzi} – <TonePinyin text={pinyin} className="font-medium" />
+      </React.Fragment>
+    )
+    lastIndex = pattern.lastIndex
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex))
+  }
+  return parts.length > 0 ? parts : text
+}
+
 export function ListeningPracticeSession() {
   const params = useParams<{ id: string }>()
   const setId = params.id
@@ -223,6 +250,7 @@ export function ListeningPracticeSession() {
   const [isSpeaking, setIsSpeaking] = React.useState(false)
   const [activeTtsTarget, setActiveTtsTarget] = React.useState<string | null>(null)
   const [activeSpeakerId, setActiveSpeakerId] = React.useState<string | null>(null)
+  const [selectedSpeaker, setSelectedSpeaker] = React.useState<Speaker | null>(null)
   const [isPreparingAudio, setIsPreparingAudio] = React.useState(false)
   const [audioError, setAudioError] = React.useState<string | null>(null)
   const [savingScore, setSavingScore] = React.useState(false)
@@ -440,7 +468,7 @@ export function ListeningPracticeSession() {
     dialoguePreparationRef.current.set(questionToPrepare.id, preparation)
     void preparation.then(cachedAudio => {
       cacheDialogueAudio(questionToPrepare.id, cachedAudio)
-    }).catch(() => {}).finally(() => {
+    }).catch(() => { }).finally(() => {
       if (dialoguePreparationRef.current.get(questionToPrepare.id) === preparation) {
         dialoguePreparationRef.current.delete(questionToPrepare.id)
       }
@@ -510,7 +538,7 @@ export function ListeningPracticeSession() {
         let preparation = dialogueClipPreparationRef.current.get(question.id)
         if (!preparation) {
           dialogueWarmupAbortRef.current = controller
-          void getPreparedDialogueAudio(question, context, controller.signal).catch(() => {})
+          void getPreparedDialogueAudio(question, context, controller.signal).catch(() => { })
           preparation = dialogueClipPreparationRef.current.get(question.id)
         }
         if (!preparation) throw new Error("Audio percakapan belum dapat disiapkan.")
@@ -759,246 +787,353 @@ export function ListeningPracticeSession() {
   const dialogueSpeakers = question.question_json.speakers.filter(speaker => question.question_json.dialogue.some(line => line.speaker_id === speaker.id))
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-3 sm:p-6">
-      <header className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{data.set.title}</p>
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            {data.set.hsk_level !== null && <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">HSK {data.set.hsk_level}</Badge>}
-            <span>Soal {index + 1} dari {total} · {correctCount} benar</span>
-          </p>
-        </div>
-        <Headphones className="size-5 text-primary" aria-hidden="true" />
-      </header>
-      <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={index + 1} aria-valuemin={1} aria-valuemax={total}>
-        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(index + 1) / total * 100}%` }} />
-      </div>
+    <div className="flex min-h-full w-full flex-col">
+      <PracticeHeader
+        title={data.set.title}
+        subtitle={`Soal ${index + 1} dari ${total}`}
+        progress={(index + 1) / total * 100}
+        rightContent={`${correctCount}/${index + 1}`}
+        showStats={false}
+      />
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-4">
-          <Card>
-            <CardContent className="flex min-h-[300px] flex-col gap-5 p-4 sm:p-6">
-              <div>
-                <Badge variant="secondary">MENYIMAK</Badge>
-                <p className="mt-2 text-sm text-muted-foreground">Dengarkan audio, lalu pilih jawaban.</p>
-              </div>
-              <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-2xl border bg-muted/20 p-5">
-                <div className="flex items-center gap-2">
-                  <Button type="button" size="icon" aria-label={isSpeaking ? "Hentikan audio" : "Putar percakapan dan pertanyaan"} onClick={() => void playDialogue()} className="size-16 !rounded-full">
-                    {isPreparingAudio ? <LoaderCircle className="size-6 animate-spin" /> : isSpeaking ? <Square className="size-5 fill-current" /> : <Play className="size-6" />}
-                  </Button>
+      <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-3 sm:p-6">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <Card>
+              <CardContent className="flex min-h-[300px] flex-col gap-5 p-4 sm:p-6">
+                <div>
+                  <Badge variant="secondary">MENYIMAK</Badge>
+                  <p className="mt-2 text-sm text-muted-foreground">Dengarkan audio, lalu pilih jawaban.</p>
                 </div>
-                <div className="flex items-center justify-center gap-2" role="group" aria-label="Kecepatan audio">
-                  {SPEEDS.map(speed => (
-                    <Button
-                      key={speed.rate}
-                      type="button"
-                      size="sm"
-                      variant={rate === speed.rate ? "default" : "outline"}
-                      aria-label={`${speed.label}, ${speed.display}`}
-                      aria-pressed={rate === speed.rate}
-                      onClick={() => selectPlaybackRate(speed.rate)}
-                    >
-                      {speed.display}
+                <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-2xl border bg-muted/20 p-5">
+                  <div className="flex items-center gap-2">
+                    <Button type="button" size="icon" aria-label={isSpeaking ? "Hentikan audio" : "Putar percakapan dan pertanyaan"} onClick={() => void playDialogue()} className="size-16 !rounded-full">
+                      {isPreparingAudio ? <LoaderCircle className="size-6 animate-spin" /> : isSpeaking ? <Square className="size-5 fill-current" /> : <Play className="size-6" />}
                     </Button>
-                  ))}
+                  </div>
+                  <div className="flex items-center justify-center gap-2" role="group" aria-label="Kecepatan audio">
+                    {SPEEDS.map(speed => (
+                      <Button
+                        key={speed.rate}
+                        type="button"
+                        size="sm"
+                        variant={rate === speed.rate ? "default" : "outline"}
+                        aria-label={`${speed.label}, ${speed.display}`}
+                        aria-pressed={rate === speed.rate}
+                        onClick={() => selectPlaybackRate(speed.rate)}
+                      >
+                        {speed.display}
+                      </Button>
+                    ))}
+                  </div>
+                  {dialogueSpeakers.length > 0 && (
+                    <div role="group" aria-label="Suara percakapan dan narator" className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-center">
+                      {dialogueSpeakers.map(speaker => {
+                        const active = activeSpeakerId === speaker.id
+                        return (
+                          <div
+                            key={speaker.id}
+                            onClick={() => setSelectedSpeaker(speaker)}
+                            aria-label={`Lihat profil ${speaker.label}${active ? ", sedang berbicara" : ""}`}
+                            aria-current={active ? "true" : undefined}
+                            className={`flex min-w-0 cursor-pointer items-center gap-1 rounded-full border py-1 pl-1 pr-1.5 text-left transition-colors ${active ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border bg-card/70 hover:border-primary/50 hover:bg-card"}`}
+                          >
+                            <Image src={speaker.avatar} alt="" aria-hidden="true" width={36} height={36} className={`size-8 shrink-0 rounded-full border object-cover sm:size-9 ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`} />
+                            <span className={`inline-flex min-w-0 items-baseline gap-1 whitespace-nowrap rounded-xl border px-1.5 py-1 text-sm font-normal ${active ? "rounded-bl-sm border-primary/50 bg-primary/15 text-primary" : "border-border bg-background text-foreground"}`}>
+                              <span>{speaker.label}</span>
+                              {speaker.pinyin && <><span aria-hidden="true">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
+                            </span>
+                          </div>
+                        )
+                      })}
+                      <div
+                        aria-label={`Narator${activeSpeakerId === NARRATOR_SPEAKER_ID ? ", sedang berbicara" : ""}`}
+                        aria-current={activeSpeakerId === NARRATOR_SPEAKER_ID ? "true" : undefined}
+                        className={`col-span-2 justify-self-center rounded-full border px-3 py-2 text-xs font-semibold transition-colors sm:col-auto ${activeSpeakerId === NARRATOR_SPEAKER_ID ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/20" : "border-border bg-card/70 text-muted-foreground"}`}
+                      >
+                        Narator
+                      </div>
+                    </div>
+                  )}
+                  <div className="space-y-1 text-center text-xs text-muted-foreground">
+                    <p>{isPreparingAudio ? "Menyiapkan suara tiap pembicara…" : "Kecepatan audio dapat dipilih kapan saja."}</p>
+                    {audioError && <p role="alert" className="text-destructive">{audioError}</p>}
+                  </div>
                 </div>
-                {dialogueSpeakers.length > 0 && (
-                  <div role="group" aria-label="Suara percakapan dan narator" className="flex flex-wrap items-center justify-center gap-2">
-                    {dialogueSpeakers.map(speaker => {
-                      const active = activeSpeakerId === speaker.id
-                      return (
-                        <div
-                          key={speaker.id}
-                          aria-label={`${speaker.label}${active ? ", sedang berbicara" : ""}`}
-                          aria-current={active ? "true" : undefined}
-                          className={`flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 transition-colors ${active ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border bg-card/70"}`}
-                        >
-                          <Image src={speaker.avatar} alt="" aria-hidden="true" width={36} height={36} className={`size-9 shrink-0 rounded-full border object-cover ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`} />
-                          <span className={`inline-flex items-baseline gap-1 whitespace-nowrap rounded-xl border px-2 py-1 text-xs font-semibold ${active ? "rounded-bl-sm border-primary/50 bg-primary/15 text-primary" : "border-border bg-background text-foreground"}`}>
-                            <span>{speaker.label}</span>
-                            {speaker.pinyin && <><span aria-hidden="true">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
-                          </span>
-                        </div>
-                      )
-                    })}
-                    <div
-                      aria-label={`Narator${activeSpeakerId === NARRATOR_SPEAKER_ID ? ", sedang berbicara" : ""}`}
-                      aria-current={activeSpeakerId === NARRATOR_SPEAKER_ID ? "true" : undefined}
-                      className={`rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${activeSpeakerId === NARRATOR_SPEAKER_ID ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/20" : "border-border bg-card/70 text-muted-foreground"}`}
-                    >
-                      Narator
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
+                <section className="rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-4" aria-label="Pertanyaan">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">Dengarkan percakapan, lalu jawab pertanyaan.</p>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant={answerHintStep > 0 ? "default" : "outline"}
+                        size="icon"
+                        data-bottom-accent="off"
+                        aria-label={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
+                        aria-pressed={answerHintStep > 0}
+                        title={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
+                        onClick={() => setAnswerHintStep(step => (step + 1) % 3)}
+                      >
+                        <Languages className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={activeTtsTarget === `prompt:${question.id}` ? "default" : "outline"}
+                        size="icon"
+                        aria-label="Putar audio pertanyaan"
+                        aria-pressed={activeTtsTarget === `prompt:${question.id}`}
+                        title="Putar audio pertanyaan"
+                        onClick={() => speakListeningText(question.question_json.prompt.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `prompt:${question.id}`)}
+                      >
+                        <Volume2 className="size-4" />
+                      </Button>
                     </div>
                   </div>
-                )}
-                <div className="space-y-1 text-center text-xs text-muted-foreground">
-                  <p>{isPreparingAudio ? "Menyiapkan suara tiap pembicara…" : "Kecepatan audio dapat dipilih kapan saja."}</p>
-                  {audioError && <p role="alert" className="text-destructive">{audioError}</p>}
+                  <p className="mt-2 text-lg font-normal leading-relaxed">{question.question_json.prompt.hanzi}</p>
+                  {answerHintStep >= 1 && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
+                  {answerHintStep >= 2 && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
+                </section>
+                <fieldset disabled={Boolean(checked)} className="grid gap-2 sm:grid-cols-2">
+                  <legend className="mb-2 text-sm font-semibold">Pilih jawaban</legend>
+                  {question.choices.map(item => {
+                    const selected = choice === item.key
+                    const isCorrectChoice = Boolean(checked && item.key === checked.correctKey)
+                    const isWrongSelection = Boolean(checked && !checked.correct && selected)
+                    return (
+                      <button key={item.key} type="button" data-bottom-accent="off" aria-pressed={selected} onClick={() => {
+                        selectChoice(item.key)
+                        if (item.hanzi) speakListeningText(item.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `choice:${question.id}:${item.key}`)
+                      }}
+                        title={item.hanzi ? `Pilih jawaban ${item.key} dan putar audio` : `Pilih jawaban ${item.key}`}
+                        aria-invalid={isWrongSelection}
+                        className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice && !isWrongSelection ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "!border-destructive !bg-destructive/10 ring-2 ring-destructive/20" : ""}`}>
+                        <span className="flex items-start gap-3">
+                          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{item.key}</span>
+                          <span className="min-w-0 flex-1">
+                            {item.hanzi && <span className="block text-base font-normal leading-relaxed">{item.hanzi}</span>}
+                            {answerHintStep >= 1 && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
+                            {answerHintStep >= 2 && item.translation_id && <span className="mt-0.5 block text-sm text-muted-foreground">{item.translation_id}</span>}
+                            {!item.hanzi && item.translation_id && <span className="block text-sm">{item.translation_id}</span>}
+                            {!item.hanzi && !item.translation_id && <span className="block text-sm">—</span>}
+                          </span>
+                          {isWrongSelection ? <X className="mt-1 size-4 shrink-0 text-destructive" /> : isCorrectChoice && <Check className="mt-1 size-4 shrink-0 text-emerald-600" />}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </fieldset>
+
+                {checked && <div className={`rounded-xl border px-3 py-3 text-sm ${checked.correct ? "border-emerald-500/40 bg-emerald-500/10" : "border-destructive/40 bg-destructive/5"}`}>
+                  <p className="font-semibold">{checked.correct ? "Benar!" : "Belum tepat."}</p>
+                  {checked.explanation && <p className="mt-1 text-muted-foreground">{checked.explanation}</p>}
+                </div>}
+                {scoreError && <p role="alert" className="text-sm text-destructive">{scoreError}</p>}
+
+                <div className="flex items-center justify-between gap-3">
+                  <Button type="button" variant="outline" disabled={index === 0 || checking} onClick={previousQuestion}>
+                    <ArrowLeft className="size-4" /> Sebelumnya
+                  </Button>
+                  {checked ? (
+                    <Button type="button" disabled={savingScore} onClick={nextQuestion}>{index === total - 1 ? "Lihat hasil" : "Soal berikutnya"} <ArrowLeft className="size-4 rotate-180" /></Button>
+                  ) : (
+                    <Button type="button" size="default" className="min-w-24 gap-2 px-4" disabled={!choice || checking} onClick={() => void checkAnswer()}>
+                      {checking && <LoaderCircle className="size-4 animate-spin" />}
+                      <span>{checking ? "Memeriksa…" : "Periksa"}</span>
+                    </Button>
+                  )}
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </div>
 
           <Card>
             <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
-              <section className="rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-4" aria-label="Pertanyaan">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted-foreground">Dengarkan percakapan, lalu jawab pertanyaan.</p>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant={answerHintStep > 0 ? "default" : "outline"}
-                      size="icon"
-                      data-bottom-accent="off"
-                      aria-label={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
-                      aria-pressed={answerHintStep > 0}
-                      title={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
-                      onClick={() => setAnswerHintStep(step => (step + 1) % 3)}
-                    >
+              <div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold">Percakapan</h2>
+                  <p className="text-xs text-muted-foreground">Buka setelah mencoba memahami audio.</p>
+                </div>
+                {transcriptVisible && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => setShowPinyinAndMeaningStep(step => (step + 1) % 4)}>
                       <Languages className="size-4" />
+                      {showPinyinAndMeaningStep === 0 ? "Sembunyikan pinyin" : showPinyinAndMeaningStep === 1 ? "Sembunyikan arti" : showPinyinAndMeaningStep === 2 ? "Tampilkan arti" : "Tampilkan pinyin"}
                     </Button>
-                    <Button
-                      type="button"
-                      variant={activeTtsTarget === `prompt:${question.id}` ? "default" : "outline"}
-                      size="icon"
-                      aria-label="Putar audio pertanyaan"
-                      aria-pressed={activeTtsTarget === `prompt:${question.id}`}
-                      title="Putar audio pertanyaan"
-                      onClick={() => speakListeningText(question.question_json.prompt.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `prompt:${question.id}`)}
-                    >
-                      <Volume2 className="size-4" />
+                    <Button type="button" variant="ghost" size="icon" aria-label="Sembunyikan percakapan" onClick={() => setTranscriptVisible(false)}>
+                      <EyeOff className="size-4" />
                     </Button>
                   </div>
+                )}
+              </div>
+
+              <div className={`relative overflow-hidden rounded-xl ${transcriptVisible ? "min-h-0 sm:min-h-[280px]" : "h-36 sm:h-auto sm:min-h-[280px]"}`}>
+                <div
+                  aria-label="Transkrip percakapan"
+                  aria-hidden={!transcriptVisible}
+                  className={`flex flex-col gap-3 rounded-xl bg-muted/35 p-3 transition-[filter,opacity] sm:min-h-[280px] sm:p-4 ${transcriptVisible ? "min-h-0" : "h-36 min-h-36 sm:h-auto"} ${transcriptVisible ? "" : "pointer-events-none select-none blur-md opacity-60"}`}
+                >
+                  {question.question_json.dialogue.map((line, lineIndex) => {
+                    const speaker = speakers.get(line.speaker_id)
+                    const right = Boolean(speaker && speaker.speakerIndex % 2 === 1)
+                    return (
+                      <div key={`${line.speaker_id}-${lineIndex}`} className={`flex items-start gap-2 ${right ? "flex-row-reverse justify-start" : "justify-start"}`}>
+                        {speaker?.avatar && (
+                          <Image
+                            src={speaker.avatar}
+                            alt=""
+                            aria-hidden="true"
+                            width={48}
+                            height={48}
+                            className="size-12 shrink-0 rounded-full border border-primary object-cover ring-1 ring-background"
+                          />
+                        )}
+                        <div className={`max-w-[calc(92%_-_3.5rem)] rounded-2xl border px-3 py-2.5 sm:max-w-[calc(82%_-_3.5rem)] ${right ? "rounded-tr-sm bg-primary/10" : "rounded-tl-sm bg-card"}`}>
+                          <div className="mb-1 flex items-start justify-between gap-2">
+                            <span className="inline-flex min-w-0 items-baseline gap-1 whitespace-nowrap">
+                              <span className="text-xs font-normal text-primary">{speaker?.label ?? "Pembicara"}</span>
+                              {showPinyin && speaker?.pinyin && <><span className="text-xs text-muted-foreground">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
+                            </span>
+                          </div>
+                          <p className="text-lg leading-relaxed sm:text-xl">{line.hanzi}</p>
+                          {showPinyin && line.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={line.pinyin} /></p>}
+                          {showMeaning && line.translation_id && <p className="mt-1 text-sm text-muted-foreground">{line.translation_id}</p>}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
-                <p className="mt-2 text-lg font-semibold leading-relaxed">{question.question_json.prompt.hanzi}</p>
-                {answerHintStep >= 1 && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
-                {answerHintStep >= 2 && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
-              </section>
-              <fieldset disabled={Boolean(checked)} className="grid gap-2 sm:grid-cols-2">
-                <legend className="mb-2 text-sm font-semibold">Pilih jawaban</legend>
-                {question.choices.map(item => {
-                  const selected = choice === item.key
-                  const isCorrectChoice = Boolean(checked && item.key === checked.correctKey)
-                  const isWrongSelection = Boolean(checked && !checked.correct && selected)
-                  return (
-                    <button key={item.key} type="button" data-bottom-accent="off" aria-pressed={selected} onClick={() => {
-                      selectChoice(item.key)
-                      if (item.hanzi) speakListeningText(item.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `choice:${question.id}:${item.key}`)
-                    }}
-                      title={item.hanzi ? `Pilih jawaban ${item.key} dan putar audio` : `Pilih jawaban ${item.key}`}
-                      aria-invalid={isWrongSelection}
-                      className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice && !isWrongSelection ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "!border-destructive !bg-destructive/10 ring-2 ring-destructive/20" : ""}`}>
-                      <span className="flex items-start gap-3">
-                        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{item.key}</span>
-                        <span className="min-w-0 flex-1">
-                          {item.hanzi && <span className="block text-base leading-relaxed">{item.hanzi}</span>}
-                          {answerHintStep >= 1 && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
-                          {answerHintStep >= 2 && item.translation_id && <span className="mt-0.5 block text-sm text-muted-foreground">{item.translation_id}</span>}
-                          {!item.hanzi && item.translation_id && <span className="block text-sm">{item.translation_id}</span>}
-                          {!item.hanzi && !item.translation_id && <span className="block text-sm">—</span>}
-                        </span>
-                        {isWrongSelection ? <X className="mt-1 size-4 shrink-0 text-destructive" /> : isCorrectChoice && <Check className="mt-1 size-4 shrink-0 text-emerald-600" />}
-                      </span>
-                    </button>
-                  )
-                })}
-              </fieldset>
-
-              {checked && <div className={`rounded-xl border px-3 py-3 text-sm ${checked.correct ? "border-emerald-500/40 bg-emerald-500/10" : "border-destructive/40 bg-destructive/5"}`}>
-                <p className="font-semibold">{checked.correct ? "Benar!" : "Belum tepat."}</p>
-                {checked.explanation && <p className="mt-1 text-muted-foreground">{checked.explanation}</p>}
-              </div>}
-              {scoreError && <p role="alert" className="text-sm text-destructive">{scoreError}</p>}
-
-              <div className="flex items-center justify-between gap-3">
-                <Button type="button" variant="outline" disabled={index === 0 || checking} onClick={previousQuestion}>
-                  <ArrowLeft className="size-4" /> Sebelumnya
-                </Button>
-                {checked ? (
-                  <Button type="button" disabled={savingScore} onClick={nextQuestion}>{index === total - 1 ? "Lihat hasil" : "Soal berikutnya"} <ArrowLeft className="size-4 rotate-180" /></Button>
-                ) : (
-                  <Button type="button" size="default" className="min-w-24 gap-2 px-4" disabled={!choice || checking} onClick={() => void checkAnswer()}>
-                    {checking && <LoaderCircle className="size-4 animate-spin" />}
-                    <span>{checking ? "Memeriksa…" : "Periksa"}</span>
-                  </Button>
+                {!transcriptVisible && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl border bg-background/55 p-5 text-center backdrop-blur-sm">
+                    <EyeOff className="size-6 text-muted-foreground" aria-hidden="true" />
+                    <div>
+                      <p className="text-sm font-semibold">Percakapan disamarkan</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Coba dengarkan dulu, lalu tampilkan teks jika dibutuhkan.</p>
+                    </div>
+                    <Button type="button" variant="outline" size="icon" aria-label="Tampilkan percakapan" title="Tampilkan percakapan" onClick={() => setTranscriptVisible(true)}>
+                      <Eye className="size-4" />
+                    </Button>
+                  </div>
                 )}
               </div>
             </CardContent>
           </Card>
         </div>
-
-        <Card>
-          <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
-            <div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold">Percakapan</h2>
-                <p className="text-xs text-muted-foreground">Buka setelah mencoba memahami audio.</p>
-              </div>
-              {transcriptVisible && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => setShowPinyinAndMeaningStep(step => (step + 1) % 4)}>
-                    <Languages className="size-4" />
-                    {showPinyinAndMeaningStep === 0 ? "Sembunyikan pinyin" : showPinyinAndMeaningStep === 1 ? "Sembunyikan arti" : showPinyinAndMeaningStep === 2 ? "Tampilkan arti" : "Tampilkan pinyin"}
-                  </Button>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Sembunyikan percakapan" onClick={() => setTranscriptVisible(false)}>
-                    <EyeOff className="size-4" />
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            <div className={`relative overflow-hidden rounded-xl ${transcriptVisible ? "min-h-0 sm:min-h-[280px]" : "h-36 sm:h-auto sm:min-h-[280px]"}`}>
-              <div
-                aria-label="Transkrip percakapan"
-                aria-hidden={!transcriptVisible}
-                className={`flex flex-col gap-3 rounded-xl bg-muted/35 p-3 transition-[filter,opacity] sm:min-h-[280px] sm:p-4 ${transcriptVisible ? "min-h-0" : "h-36 min-h-36 sm:h-auto"} ${transcriptVisible ? "" : "pointer-events-none select-none blur-md opacity-60"}`}
-              >
-                {question.question_json.dialogue.map((line, lineIndex) => {
-                  const speaker = speakers.get(line.speaker_id)
-                  const right = Boolean(speaker && speaker.speakerIndex % 2 === 1)
-                  return (
-                    <div key={`${line.speaker_id}-${lineIndex}`} className={`flex items-start gap-2 ${right ? "flex-row-reverse justify-start" : "justify-start"}`}>
-                      {speaker?.avatar && (
-                        <Image
-                          src={speaker.avatar}
-                          alt=""
-                          aria-hidden="true"
-                          width={48}
-                          height={48}
-                          className="size-12 shrink-0 rounded-full border border-primary object-cover ring-1 ring-background"
-                        />
+      </main>
+      <Dialog open={Boolean(selectedSpeaker)} onOpenChange={open => { if (!open) setSelectedSpeaker(null) }}>
+        {selectedSpeaker && (() => {
+          const profile = getListeningCharacterProfile(selectedSpeaker.label)
+          return (
+            <DialogContent showCloseButton={false} className="bg-background/50 backdrop-blur-md sm:max-w-md">
+              <DialogHeader>
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <Image
+                    src={selectedSpeaker.avatar}
+                    alt={selectedSpeaker.label}
+                    width={128}
+                    height={128}
+                    className="size-28 shrink-0 rounded-full object-cover shadow-md sm:size-32"
+                  />
+                  <div className="min-w-0 space-y-1.5">
+                    <DialogTitle className="flex flex-wrap items-baseline justify-center gap-1.5 text-xl">
+                      <span>{selectedSpeaker.label}</span>
+                      {(profile?.pinyin || selectedSpeaker.pinyin) && (
+                        <>
+                          <span aria-hidden="true" className="text-muted-foreground">–</span>
+                          <TonePinyin
+                            text={profile?.pinyin ?? selectedSpeaker.pinyin}
+                            className="text-sm font-medium"
+                          />
+                        </>
                       )}
-                      <div className={`max-w-[calc(92%_-_3.5rem)] rounded-2xl border px-3 py-2.5 sm:max-w-[calc(82%_-_3.5rem)] ${right ? "rounded-tr-sm bg-primary/10" : "rounded-tl-sm bg-card"}`}>
-                        <div className="mb-1 flex items-start justify-between gap-2">
-                          <span className="inline-flex min-w-0 items-baseline gap-1 whitespace-nowrap">
-                            <span className="text-xs font-semibold text-primary">{speaker?.label ?? "Pembicara"}</span>
-                            {showPinyin && speaker?.pinyin && <><span className="text-xs text-muted-foreground">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
-                          </span>
-                        </div>
-                        <p className="text-lg leading-relaxed sm:text-xl">{line.hanzi}</p>
-                        {showPinyin && line.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={line.pinyin} /></p>}
-                        {showMeaning && line.translation_id && <p className="mt-1 text-sm text-muted-foreground">{line.translation_id}</p>}
-                      </div>
+                    </DialogTitle>
+                    <DialogDescription className="sr-only">
+                      Profil tokoh {selectedSpeaker.label}
+                    </DialogDescription>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      {profile ? (
+                        <>
+                          <Badge variant="secondary">{profile.roleBadge}</Badge>
+                          <Badge variant="outline">{profile.gender}</Badge>
+                          <Badge variant="outline">{profile.age} tahun</Badge>
+                        </>
+                      ) : (
+                        <Badge variant="secondary">Pembicara</Badge>
+                      )}
                     </div>
-                  )
-                })}
-              </div>
-              {!transcriptVisible && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl border bg-background/55 p-5 text-center backdrop-blur-sm">
-                  <EyeOff className="size-6 text-muted-foreground" aria-hidden="true" />
-                  <div>
-                    <p className="text-sm font-semibold">Percakapan disamarkan</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Coba dengarkan dulu, lalu tampilkan teks jika dibutuhkan.</p>
                   </div>
-                  <Button type="button" variant="outline" size="icon" aria-label="Tampilkan percakapan" title="Tampilkan percakapan" onClick={() => setTranscriptVisible(true)}>
-                    <Eye className="size-4" />
-                  </Button>
                 </div>
+              </DialogHeader>
+              {profile ? (
+                <div className="space-y-3 text-sm">
+                  <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Asal &amp; Keluarga</p>
+                    <p className="mt-1 leading-relaxed text-foreground">{renderProfileText(profile.originAndFamily)}</p>
+                  </div>
+                  <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hubungan dengan yang Lain</p>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 leading-relaxed text-foreground">
+                      {profile.relationships.map((relation, idx) => (
+                        <li key={idx}>{renderProfileText(relation)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  {(() => {
+                    const mentioned = getMentionedListeningCharacters(profile.hanzi)
+                    if (mentioned.length === 0) return null
+                    return (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tokoh Terkait</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {mentioned.map(char => (
+                            <div
+                              key={char.label}
+                              onClick={() =>
+                                setSelectedSpeaker({
+                                  id: char.label,
+                                  label: char.label,
+                                  pinyin: char.pinyin,
+                                  voice_code: "A",
+                                  avatar: char.avatar,
+                                })
+                              }
+                              className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border/70 bg-muted/30 p-2 transition-colors hover:border-primary/50 hover:bg-muted/50"
+                            >
+                              <Image
+                                src={char.avatar}
+                                alt={char.label}
+                                width={40}
+                                height={40}
+                                className="size-10 shrink-0 rounded-full object-cover"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-foreground">
+                                  {char.label} – <TonePinyin text={char.pinyin} className="text-xs font-medium" />
+                                </p>
+                                {char.roleBadge && (
+                                  <p className="truncate text-xs text-muted-foreground">{char.roleBadge}</p>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })()}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Biodata detail untuk tokoh ini belum tersedia.
+                </p>
               )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </main>
+            </DialogContent>
+          )
+        })()}
+      </Dialog>
+    </div>
   )
 }

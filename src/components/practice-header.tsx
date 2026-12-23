@@ -189,9 +189,9 @@ export function PracticeHeader({
       )}
 
       {progress !== undefined && !showStats && (
-        <div className="w-full h-1.5 bg-border/40 mt-2">
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border/40">
           <div
-            className="h-full bg-emerald-500 transition-all duration-400 ease-out"
+            className="h-full rounded-full bg-emerald-500 transition-all duration-400 ease-out"
             style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
           />
         </div>
