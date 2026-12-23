@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr"
+import type { AuthUser } from "@supabase/supabase-js"
 import { NextResponse, type NextRequest } from "next/server"
+import { isTransientAuthError } from "@/lib/supabase/auth-errors"
 
 
 
@@ -27,15 +29,25 @@ export async function proxy(request: NextRequest) {
 
   // WAJIB dipanggil supaya token direfresh — jangan hapus / taruh logic
   // antara createServerClient dan getUser().
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let user: AuthUser | null = null
+  let authError: unknown = null
+  try {
+    const authResult = await supabase.auth.getUser()
+    user = authResult.data.user
+    authError = authResult.error
+  } catch (error) {
+    authError = error
+  }
 
   const isApiRoute = request.nextUrl.pathname.startsWith("/api")
   const isDashboard = request.nextUrl.pathname.startsWith("/dashboard")
 
   // API route: token sudah di-refresh di atas — cukup, tidak perlu redirect.
   if (isApiRoute) return response
+
+  // A temporary Auth outage must not look like a signed-out session. Keep the
+  // request on its route; the dashboard layout will show a retry state.
+  if (isDashboard && !user && isTransientAuthError(authError)) return response
 
   if (isDashboard && !user) {
     const loginUrl = new URL("/login", request.url)

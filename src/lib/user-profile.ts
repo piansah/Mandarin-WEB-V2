@@ -14,51 +14,54 @@
 
 import { createClient } from "@/lib/supabase/browser"
 import { localDateString, shiftDateString } from "@/lib/local-date"
-import { TIER_ORDER, fetchUnlockedTiers, tierForHSK, type Tier } from "@/lib/tier-unlock"
+import { TIER_ORDER, fetchUnlockedTiers, type Tier } from "@/lib/tier-unlock"
 import { fetchHskVocabularyProgress } from "@/lib/hsk-vocabulary-progress"
 
 export const TITLES = {
   pemula: [
-    { level: 1, name: "Pemula Mandarin" },
-    { level: 3, name: "Penjelajah Hanzi" },
-    { level: 5, name: "Pecinta Kata" },
-    { level: 8, name: "Siswa Setia" },
-    { level: 10, name: "Siap Lanjut" },
+    { level: 1, name: "Murid Luar" },
+    { level: 3, name: "Peniti Goresan" },
+    { level: 5, name: "Penghimpun Aksara" },
+    { level: 8, name: "Pembaca Lentera" },
+    { level: 10, name: "Peziarah Kuil" },
   ],
   menengah: [
-    { level: 11, name: "Murid Menengah" },
-    { level: 13, name: "Penguasa Kosakata" },
-    { level: 15, name: "Ahli Kalimat" },
-    { level: 18, name: "Pendekar HSK" },
-    { level: 20, name: "Siap Maju" },
+    { level: 11, name: "Murid Dalam" },
+    { level: 13, name: "Perajut Kalimat" },
+    { level: 15, name: "Penjelajah Naskah" },
+    { level: 18, name: "Pendekar Pinyin" },
+    { level: 20, name: "Penjaga Gerbang" },
   ],
   lanjut: [
-    { level: 21, name: "Siswa Lanjut" },
-    { level: 23, name: "Penyimak Dewa" },
-    { level: 25, name: "Master Pinyin" },
-    { level: 28, name: "Juara Kuis" },
-    { level: 30, name: "Siap Naik" },
+    { level: 21, name: "Cendekia Giok" },
+    { level: 23, name: "Penyimak Awan" },
+    { level: 25, name: "Pengukir Hanzi" },
+    { level: 28, name: "Pendekar Kitab" },
+    { level: 30, name: "Tetua Muda" },
   ],
   master: [
-    { level: 31, name: "Master Mandarin" },
-    { level: 33, name: "Raja Hanzi" },
-    { level: 35, name: "Dewa Kuis" },
-    { level: 38, name: "Legenda Streak" },
-    { level: 40, name: "Siap Tingkat Akhir" },
+    { level: 31, name: "Master Kuil" },
+    { level: 33, name: "Penguasa Aksara" },
+    { level: 35, name: "Pendeta Bahasa" },
+    { level: 38, name: "Naga Giok" },
+    { level: 40, name: "Tetua Agung" },
   ],
   fasih: [
-    { level: 41, name: "Siswa Fasih" },
-    { level: 45, name: "Penutur Asli" },
-    { level: 50, name: "Dewa Mandarin" },
+    { level: 41, name: "Resi Mandarin" },
+    { level: 45, name: "Penutur Langit" },
+    { level: 50, name: "Kaisar Hanzi" },
     { level: 60, name: "Legenda Abadi" },
-    { level: 100, name: "Mahaguru" },
+    { level: 100, name: "Mahaguru Kuil Giok" },
   ],
 } as const
 
 export const BADGES = {
-  streak_7: { name: "Streak 7 Hari", description: "Belajar 7 hari berturut-turut", image: "/badge/streak/7_hari.png" },
-  streak_14: { name: "Streak 14 Hari", description: "Belajar 14 hari berturut-turut", image: "/badge/streak/14_hari.png" },
-  streak_1_month: { name: "Streak 1 Bulan", description: "Belajar 30 hari berturut-turut", image: "/badge/streak/1_bulan.png" },
+  streak_7: { name: "Streak 7 Hari", description: "Belajar 7 hari berturut-turut", image: "/badge/streak/7_hari.png?v=20261223-3" },
+  streak_14: { name: "Streak 14 Hari", description: "Belajar 14 hari berturut-turut", image: "/badge/streak/14_hari.png?v=20261223-3" },
+  streak_30: { name: "Streak 30 Hari", description: "Belajar 30 hari berturut-turut", image: "/badge/streak/30_hari.png?v=20261223-3" },
+  streak_90: { name: "Streak 90 Hari", description: "Belajar 90 hari berturut-turut", image: "/badge/streak/90_hari.png?v=20261223-3" },
+  streak_180: { name: "Streak 180 Hari", description: "Belajar 180 hari berturut-turut", image: "/badge/streak/180_hari.png?v=20261223-3" },
+  streak_360: { name: "Streak 360 Hari", description: "Belajar 360 hari berturut-turut", image: "/badge/streak/360_hari.png?v=20261223-3" },
   quiz_deck_10: { name: "10 Quiz Deck", description: "Menyelesaikan quiz pada 10 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_10.png" },
   quiz_deck_50: { name: "50 Quiz Deck", description: "Menyelesaikan quiz pada 50 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_50.png" },
   quiz_deck_100: { name: "100 Quiz Deck", description: "Menyelesaikan quiz pada 100 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_100.png" },
@@ -75,12 +78,12 @@ export const BADGES = {
   module_fasih: { name: "Modul Fasih", description: "Menyelesaikan seluruh modul dan quiz HSK 4", image: "/badge/modul/modul_fasih.png" },
   module_master: { name: "Modul Master", description: "Menyelesaikan seluruh modul dan quiz HSK 5", image: "/badge/modul/modul_master.png" },
   module_maestro: { name: "Modul Maestro", description: "Menyelesaikan seluruh modul dan quiz HSK 6", image: "/badge/modul/modul_maestro.png" },
-  vocabulary_100: { name: "100 Kosakata", description: "Menguasai 100 kosakata", image: "/badge/kata/vocabulary_100.png" },
-  vocabulary_500: { name: "500 Kosakata", description: "Menguasai 500 kosakata", image: "/badge/kata/vocabulary_500.png" },
-  vocabulary_1000: { name: "1.000 Kosakata", description: "Menguasai 1.000 kosakata", image: "/badge/kata/vocabulary_1000.png" },
-  vocabulary_2000: { name: "2.000 Kosakata", description: "Menguasai 2.000 kosakata", image: "/badge/kata/vocabulary_2000.png" },
-  vocabulary_5000: { name: "5.000 Kosakata", description: "Menguasai 5.000 kosakata", image: "/badge/kata/vocabulary_5000.png" },
-  tier_murid_baru: { name: "Murid Baru", description: "Membuka tier Murid Baru", image: "/badge/tier/murid_baru.png" },
+  vocabulary_100: { name: "100 Kosakata", description: "Menguasai 100 kosakata", image: "/badge/kata/vocabulary_100.png?v=20261223-4" },
+  vocabulary_500: { name: "500 Kosakata", description: "Menguasai 500 kosakata", image: "/badge/kata/vocabulary_500.png?v=20261223-4" },
+  vocabulary_1000: { name: "1.000 Kosakata", description: "Menguasai 1.000 kosakata", image: "/badge/kata/vocabulary_1000.png?v=20261223-4" },
+  vocabulary_2000: { name: "2.000 Kosakata", description: "Menguasai 2.000 kosakata", image: "/badge/kata/vocabulary_2000.png?v=20261223-4" },
+  vocabulary_5000: { name: "5.000 Kosakata", description: "Menguasai 5.000 kosakata", image: "/badge/kata/vocabulary_5000.png?v=20261223-4" },
+  tier_murid_baru: { name: "Murid Baru", description: "Membuka tier Murid Baru", image: "/badge/tier/murid_baru.png?v=20261223-6" },
   tier_penjejak_awan: { name: "Penjejak Awan", description: "Membuka tier Penjejak Awan", image: "/badge/tier/penjejak_awan.png" },
   tier_cendekia_giok: { name: "Cendekia Giok", description: "Membuka tier Cendekia Giok", image: "/badge/tier/cendekia_giok.png" },
   tier_master_hanzi: { name: "Master Hanzi", description: "Membuka tier Master Hanzi", image: "/badge/tier/master_hanzi.png" },
@@ -91,7 +94,7 @@ export type BadgeKey = keyof typeof BADGES
 export type TitleTier = keyof typeof TITLES
 
 export const BADGE_GROUPS: { title: string; badges: BadgeKey[] }[] = [
-  { title: "Streak", badges: ["streak_7", "streak_14", "streak_1_month"] },
+  { title: "Streak", badges: ["streak_7", "streak_14", "streak_30", "streak_90", "streak_180", "streak_360"] },
   { title: "Quiz Deck", badges: ["quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"] },
   { title: "Quiz Sempurna", badges: ["quiz_deck_perfect_1", "quiz_deck_perfect_5", "quiz_deck_perfect_10", "quiz_deck_perfect_25", "quiz_deck_perfect_50"] },
   { title: "Penyelesaian Modul", badges: ["module_pemula", "module_menengah", "module_lanjut", "module_fasih", "module_master", "module_maestro"] },
@@ -103,7 +106,6 @@ export interface UserProfile {
   userId: string
   displayName: string
   email: string | null
-  avatar: string | null
   customAvatarUrl: string | null
   totalScore: number
   level: number
@@ -115,82 +117,6 @@ export interface UserProfile {
   wordsMastered: number
   wordsLearned: number
   quizCompleted: number
-  unlockedAvatarIds: string[]
-}
-
-export interface AvatarOption {
-  id: string
-  emoji: string
-  name: string
-  title: string
-  watermark: string
-  tier: Tier
-  hskLevel: number
-}
-
-export const AVATAR_OPTIONS: AvatarOption[] = [
-  { id: "dragon", emoji: "🐉", name: "Naga", title: "Legenda Abadi", watermark: "永", tier: "fasih", hskLevel: 6 },
-  { id: "bear", emoji: "🐻", name: "Beruang", title: "Legenda Streak", watermark: "连", tier: "master", hskLevel: 5 },
-  { id: "panda", emoji: "🐼", name: "Panda", title: "Master Pinyin", watermark: "音", tier: "lanjut", hskLevel: 4 },
-  { id: "owl", emoji: "🦉", name: "Burung Hantu", title: "Pendekar HSK", watermark: "武", tier: "lanjut", hskLevel: 4 },
-  { id: "fox", emoji: "🦊", name: "Rubah", title: "Penguasa Kosakata", watermark: "词", tier: "menengah", hskLevel: 3 },
-  { id: "dog", emoji: "🐶", name: "Anjing", title: "Penjelajah Hanzi", watermark: "汉", tier: "menengah", hskLevel: 3 },
-  { id: "cat", emoji: "🐱", name: "Kucing", title: "Pecinta Kata", watermark: "爱", tier: "pemula", hskLevel: 2 },
-  { id: "rabbit", emoji: "🐰", name: "Kelinci", title: "Siswa Setia", watermark: "忠", tier: "pemula", hskLevel: 2 },
-  { id: "hamster", emoji: "🐹", name: "Hamster", title: "Sahabat Mandarin", watermark: "友", tier: "pemula", hskLevel: 1 },
-  { id: "default", emoji: "👤", name: "Pemula", title: "Pemula Mandarin", watermark: "初", tier: "pemula", hskLevel: 1 },
-]
-
-/**
- * Gelar dibuka mengikuti HSK dan progres deck yang benar-benar tersedia.
- * Untuk HSK 1–4, gelar pertama terbuka di tengah deck dan gelar kedua setelah
- * semua deck level itu terbuka. HSK 5–6 memiliki satu gelar yang terbuka saat
- * semua deck pada levelnya terbuka. HSK 2+ menunggu level sebelumnya selesai.
- */
-export function getUnlockedAvatarIds(
-  decks: { id: number; hsk_level: number | null }[],
-  quizScores: { key: string; score: number | null }[],
-  unlockedTiers: Tier[],
-): string[] {
-  const passedDeckIds = new Set(
-    quizScores
-      .filter((score) => (score.score ?? 0) >= 80)
-      .map((score) => Number(score.key))
-      .filter(Number.isFinite),
-  )
-  const unlockedIds = new Set<string>()
-  let previousHskCompleted = true
-
-  for (let hsk = 1; hsk <= 6; hsk++) {
-    const levelDecks = decks
-      .filter((deck) => deck.hsk_level === hsk)
-      .sort((a, b) => a.id - b.id)
-    const tierUnlocked = unlockedTiers.includes(tierForHSK(hsk))
-    if (levelDecks.length === 0 || !tierUnlocked || !previousHskCompleted) {
-      previousHskCompleted = false
-      continue
-    }
-
-    let completedDecks = 0
-    for (const deck of levelDecks) {
-      if (!passedDeckIds.has(deck.id)) break
-      completedDecks++
-    }
-    const openDecks = Math.min(levelDecks.length, completedDecks + 1)
-    const levelAvatars = AVATAR_OPTIONS
-      .filter((option) => option.hskLevel === hsk)
-      .reverse()
-    const milestones = levelAvatars.length === 1
-      ? [levelDecks.length]
-      : [Math.ceil(levelDecks.length / 2), levelDecks.length]
-
-    levelAvatars.forEach((option, index) => {
-      if (openDecks >= milestones[index]) unlockedIds.add(option.id)
-    })
-    previousHskCompleted = completedDecks === levelDecks.length
-  }
-
-  return [...unlockedIds]
 }
 
 function calculateLevel(xp: number): number {
@@ -210,7 +136,7 @@ function getTitleForLevel(level: number, unlockedTiers: Tier[]): string {
       return tierTitles[i].name
     }
   }
-  return tierTitles[0]?.name || "Pemula Mandarin"
+  return tierTitles[0]?.name || "Murid Luar"
 }
 
 function getHighestUnlockedTier(tiers: Tier[]): Tier {
@@ -223,7 +149,7 @@ function getHighestUnlockedTier(tiers: Tier[]): Tier {
 const QUIZ_DECK_MILESTONES = [10, 50, 100, 200, 250] as const
 const PERFECT_QUIZ_MILESTONES = [1, 5, 10, 25, 50] as const
 const VOCABULARY_MILESTONES = [100, 500, 1000, 2000, 5000] as const
-const STREAK_MILESTONES = [7, 14, 30] as const
+const STREAK_MILESTONES = [7, 14, 30, 90, 180, 360] as const
 const MODULE_BADGE_BY_HSK = [
   "module_pemula",
   "module_menengah",
@@ -255,7 +181,7 @@ function calculateBadges(input: {
 }): BadgeKey[] {
   const badges: BadgeKey[] = []
   addReachedMilestones(badges, input.bestStreak, STREAK_MILESTONES,
-    ["streak_7", "streak_14", "streak_1_month"])
+    ["streak_7", "streak_14", "streak_30", "streak_90", "streak_180", "streak_360"])
   addReachedMilestones(badges, input.completedDeckCount, QUIZ_DECK_MILESTONES,
     ["quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"])
   addReachedMilestones(badges, input.perfectDeckCount, PERFECT_QUIZ_MILESTONES,
@@ -381,7 +307,7 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
 
   const [profileRes, statsRpcRes, streakRes, wordsMastered, hskProgress, quizCountRes, unlockedTiers, deckRes, quizScores, completedModuleBadges] =
     await Promise.all([
-      supa.from("user_profile").select("display_name, selected_avatar, custom_avatar_url").eq("user_id", user.id).maybeSingle(),
+      supa.from("user_profile").select("display_name, custom_avatar_url").eq("user_id", user.id).maybeSingle(),
       supa.rpc("get_user_stats"),
       supa.from("daily_streaks").select("date").eq("user_id", user.id).gte("date", shiftDateString(localDateString(), -400)),
       fetchMasteredVocabularyCount(supa, user.id),
@@ -441,17 +367,10 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
     if (row.score >= 80) completedDeckIds.add(deckId)
     if (row.score >= 100) perfectDeckIds.add(deckId)
   }
-  const unlockedAvatarIds = getUnlockedAvatarIds(
-    deckRes.data ?? [],
-    quizScores,
-    unlockedTiers,
-  )
-
   return {
     userId: user.id,
     displayName: profileRes.data?.display_name ?? user.email?.split("@")[0] ?? "Pelajar",
     email: user.email ?? null,
-    avatar: profileRes.data?.selected_avatar ?? null,
     customAvatarUrl: profileRes.data?.custom_avatar_url ?? null,
     totalScore,
     level,
@@ -470,33 +389,7 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
     wordsMastered,
     wordsLearned,
     quizCompleted,
-    unlockedAvatarIds,
   }
-}
-
-export async function updateAvatar(avatarId: string): Promise<{ error: string | null }> {
-  const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
-  if (!user) return { error: "Belum login" }
-
-  const avatar = AVATAR_OPTIONS.find((opt) => opt.id === avatarId)?.emoji ?? null
-  const { data, error } = await supa
-    .from("user_profile")
-    .update({ selected_avatar: avatar, updated_at: new Date().toISOString() })
-    .eq("user_id", user.id)
-    .select("user_id")
-    .maybeSingle()
-  if (error) return { error: error.message }
-  if (data) return { error: null }
-
-  const { error: insertError } = await supa.from("user_profile").insert({
-    user_id: user.id,
-    selected_avatar: avatar,
-    updated_at: new Date().toISOString(),
-  })
-  return { error: insertError?.message ?? null }
 }
 
 export async function updateProfileName(name: string): Promise<{ error: string | null }> {

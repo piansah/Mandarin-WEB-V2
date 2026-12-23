@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react"
+
 type ResultWatermarkProps = {
   pattern?: string[]
   className?: string
@@ -18,10 +20,13 @@ export function ResultWatermark({ pattern = DEFAULT_PATTERN, className = "" }: R
       {Array.from({ length: WATERMARK_COUNT }, (_, index) => (
         <span
           key={index}
-          className={`font-black leading-none ${
+          className={`result-watermark-hanzi font-black leading-none ${
             index % 3 === 0 ? "text-7xl" : index % 3 === 1 ? "text-6xl" : "text-8xl"
           }`}
-          style={{ transform: `rotate(${index % 2 === 0 ? -12 : 10}deg)` }}
+          style={{
+            "--watermark-rotation": `${index % 2 === 0 ? -12 : 10}deg`,
+            "--watermark-delay": `${index * -0.37}s`,
+          } as CSSProperties}
         >
           {safePattern[index % safePattern.length]}
         </span>

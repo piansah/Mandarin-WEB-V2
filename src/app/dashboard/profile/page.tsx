@@ -16,19 +16,16 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Progress } from "@/components/ui/progress"
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   fetchUserProfile,
-  updateAvatar,
   uploadAvatarPhoto,
-  AVATAR_OPTIONS,
   BADGES,
   type BadgeKey,
   type UserProfile,
 } from "@/lib/user-profile"
-import { TIER_LABEL } from "@/lib/tier-unlock"
-import { Trophy, Star, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, ChevronDown, Check, LockKeyhole, BarChart3, ArrowRight } from "lucide-react"
+import { TIER_IMAGE, TIER_LABEL } from "@/lib/tier-unlock"
+import { Trophy, Star, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, BarChart3, ArrowRight } from "lucide-react"
 
 async function compressAvatarImage(file: File): Promise<File> {
   let width = 0
@@ -94,22 +91,11 @@ async function compressAvatarImage(file: File): Promise<File> {
 export default function ProfilePage() {
   const [profile, setProfile] = React.useState<UserProfile | null>(null)
   const [loading, setLoading] = React.useState(true)
-  const [saving, setSaving] = React.useState(false)
   const [uploading, setUploading] = React.useState(false)
-  const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
-  const [isMobileViewport, setIsMobileViewport] = React.useState(false)
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null)
   const [selectedBadge, setSelectedBadge] = React.useState<BadgeKey | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const router = useRouter()
-
-  React.useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 639px)")
-    const updateViewport = () => setIsMobileViewport(mediaQuery.matches)
-    updateViewport()
-    mediaQuery.addEventListener("change", updateViewport)
-    return () => mediaQuery.removeEventListener("change", updateViewport)
-  }, [])
 
   React.useEffect(() => {
     fetchUserProfile().then((p) => {
@@ -117,27 +103,6 @@ export default function ProfilePage() {
       setLoading(false)
     })
   }, [])
-
-  const handleSelectAvatar = async (avatarId: string) => {
-    const option = AVATAR_OPTIONS.find(avatar => avatar.id === avatarId)
-    if (!option) return
-
-    const previousAvatar = profile?.avatar ?? null
-    // Update the badge immediately; wait for Supabase in the background and
-    // roll back only if the save fails.
-    setProfile(current => current ? { ...current, avatar: option.emoji } : current)
-    setAvatarPickerOpen(false)
-    setSaving(true)
-    try {
-      const result = await updateAvatar(avatarId)
-      if (result.error) throw new Error(result.error)
-    } catch (error) {
-      setProfile(current => current ? { ...current, avatar: previousAvatar } : current)
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan avatar.")
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click()
@@ -209,18 +174,13 @@ export default function ProfilePage() {
     )
   }
 
-  // Prioritas tampilan: preview lokal → custom upload → emoji fallback
+  // Prioritas tampilan: preview lokal → foto profil tersimpan → inisial.
   const displaySrc = previewUrl ?? profile.customAvatarUrl ?? undefined
-  const isAvatarUnlocked = (option: (typeof AVATAR_OPTIONS)[number]) => profile.unlockedAvatarIds.includes(option.id)
-  const unlockedAvatarOptions = AVATAR_OPTIONS.filter(isAvatarUnlocked)
-  const selectedAvatar = unlockedAvatarOptions.find(option => option.emoji === profile.avatar) ?? unlockedAvatarOptions[0] ?? AVATAR_OPTIONS.find(option => option.id === "default")
-  const sortedAvatarOptions = [...AVATAR_OPTIONS].reverse()
-  const profileWatermark = selectedAvatar?.watermark ?? "初"
 
   return (
     <div className="flex flex-col gap-6 p-6 max-w-6xl mx-auto">
       {/* Profile Card */}
-      <Card className={`relative isolate overflow-visible border-white/20 bg-slate-950 text-white ${avatarPickerOpen ? "z-20" : ""}`}>
+      <Card className="relative isolate overflow-visible border-white/20 bg-slate-950 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]">
           <Image
             src="/backround%20profile.jpeg"
@@ -230,9 +190,6 @@ export default function ProfilePage() {
             className="object-cover object-center opacity-65"
           />
           <div className="absolute inset-0 bg-slate-950/55" />
-          <span className="absolute -bottom-10 -right-2 select-none font-hanzi text-[15rem] font-black leading-none text-white/[0.06]">
-            {profileWatermark}
-          </span>
         </div>
         <CardContent className="relative z-10 p-6 text-white">
           <div className="flex flex-col md:flex-row gap-6 items-center md:items-start text-center md:text-left">
@@ -249,7 +206,7 @@ export default function ProfilePage() {
                 <Avatar className="h-24 w-24 border-4 border-primary">
                   <AvatarImage src={displaySrc} alt={profile.displayName} />
                   <AvatarFallback className="text-3xl">
-                    {selectedAvatar?.emoji ?? profile.displayName.slice(0, 2).toUpperCase()}
+                    {profile.displayName.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
 
@@ -283,89 +240,9 @@ export default function ProfilePage() {
               <div className="flex items-center gap-2">
                 <Badge variant="secondary" className="border border-amber-300/20 bg-amber-500/15 text-amber-300">
                   <Award className="h-3 w-3 mr-1" />
-                  {selectedAvatar?.title ?? profile.title}
+                  {profile.title}
                 </Badge>
-                <div className="relative">
-                  <button
-                    type="button"
-                    data-bottom-accent="off"
-                    aria-label="Pilih avatar gelar"
-                    aria-expanded={avatarPickerOpen}
-                    onClick={() => setAvatarPickerOpen(open => !open)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/40 bg-white/90 px-2 text-sm text-slate-900 transition-colors hover:bg-white"
-                  >
-                    <span className="text-base leading-none">{selectedAvatar?.emoji ?? "👤"}</span>
-                    <ChevronDown className={`h-3.5 w-3.5 text-slate-600 transition-transform ${avatarPickerOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {avatarPickerOpen && !isMobileViewport && (
-                    <div className="absolute left-0 top-full z-30 mt-2 hidden max-h-[min(60vh,24rem)] w-[19rem] overflow-y-auto rounded-xl border border-border bg-card p-3 text-left text-foreground shadow-xl sm:block">
-                      <p className="mb-2 text-xs font-semibold text-muted-foreground">Avatar terbuka dari gelar</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {sortedAvatarOptions.map(option => {
-                          const unlocked = isAvatarUnlocked(option)
-                          const selected = unlocked && option.emoji === selectedAvatar?.emoji
-                          return (
-                            <button
-                              key={option.id}
-                              type="button"
-                              data-bottom-accent="off"
-                              disabled={!unlocked || saving}
-                              onClick={() => handleSelectAvatar(option.id)}
-                              title={unlocked ? option.name : `Avatar ${option.name} belum terbuka`}
-                              className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-2 text-left transition-colors ${selected ? "border-primary/70 bg-primary/10" : "border-border/60 bg-background/50"} ${unlocked ? "hover:bg-muted/70" : "cursor-not-allowed opacity-45"}`}
-                            >
-                              <span className="shrink-0 text-xl leading-none">{option.emoji}</span>
-                              <span className="min-w-0 flex-1">
-                                <span className="flex min-w-0 items-center gap-1">
-                                  <span className="shrink-0 font-hanzi text-sm leading-none text-muted-foreground" aria-label={`Watermark ${option.watermark}`}>{option.watermark}</span>
-                                  <span className="truncate text-xs font-medium">{option.name}</span>
-                                </span>
-                                <span className="block truncate text-[10px] text-muted-foreground">{option.title}</span>
-                              </span>
-                              {selected ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="Dipilih" /> : !unlocked ? <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
               </div>
-              <Sheet open={avatarPickerOpen && isMobileViewport} onOpenChange={setAvatarPickerOpen}>
-                <SheetContent side="bottom" showCloseButton={false} className="max-h-[75dvh] gap-3 rounded-t-2xl border-border bg-card px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 sm:hidden">
-                  <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden="true" />
-                  <SheetTitle className="text-sm">Avatar terbuka dari gelar</SheetTitle>
-                  <div className="grid min-h-0 grid-cols-1 gap-2 overflow-y-auto overscroll-contain pb-2">
-                    {sortedAvatarOptions.map(option => {
-                      const unlocked = isAvatarUnlocked(option)
-                      const selected = unlocked && option.emoji === selectedAvatar?.emoji
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          data-bottom-accent="off"
-                          disabled={!unlocked || saving}
-                          onClick={() => handleSelectAvatar(option.id)}
-                          title={unlocked ? option.name : `Avatar ${option.name} belum terbuka`}
-                          className={`flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${selected ? "border-primary/70 bg-primary/10" : "border-border/60 bg-background/50"} ${unlocked ? "hover:bg-muted/70" : "cursor-not-allowed opacity-45"}`}
-                        >
-                          <span className="shrink-0 text-xl leading-none">{option.emoji}</span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex min-w-0 items-center gap-1">
-                              <span className="shrink-0 font-hanzi text-sm leading-none text-muted-foreground" aria-label={`Watermark ${option.watermark}`}>
-                                {option.watermark}
-                              </span>
-                              <span className="truncate text-xs font-medium">{option.name}</span>
-                            </span>
-                            <span className="block truncate text-[10px] text-muted-foreground">{option.title}</span>
-                          </span>
-                          {selected ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="Dipilih" /> : !unlocked ? <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </SheetContent>
-              </Sheet>
               {/* Upload hint */}
             </div>
           </div>
@@ -496,11 +373,17 @@ export default function ProfilePage() {
           <CardDescription>Tier konten HSK yang sudah kamu buka</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             {profile.unlockedTiers.map((tier) => (
-              <Badge key={tier} variant="secondary" className="text-sm px-3 py-1">
-                {TIER_LABEL[tier]}
-              </Badge>
+              <span key={tier} aria-label={TIER_LABEL[tier]} title={TIER_LABEL[tier]} className="block h-12 w-36 sm:h-14 sm:w-44">
+                <Image
+                  src={TIER_IMAGE[tier]}
+                  alt={TIER_LABEL[tier]}
+                  width={320}
+                  height={100}
+                  className="h-full w-full object-contain"
+                />
+              </span>
             ))}
           </div>
         </CardContent>

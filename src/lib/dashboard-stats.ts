@@ -247,18 +247,28 @@ export async function fetchDashboardStats(options: {
 
     const unlockedTiers = normalizeUnlockedTiers(profileRes.data?.unlocked_tiers)
     const currentTier = [...TIER_ORDER].reverse().find((t) => unlockedTiers.includes(t)) ?? TIER_ORDER[0]
+    const recentActivityPreview: RecentActivityItem[] = (recentRes.data ?? []).map((r) => {
+      let title = r.key
+      if (r.type === "listening_session") title = "Latihan mendengarkan"
+      else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
+        title = "Modul pembelajaran"
+      } else if (["fc_session", "nada_session", "speaking_session", "tulis_session", "quiz"].includes(r.type) && /^\d+$/.test(r.key)) {
+        title = `Deck #${r.key}`
+      } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
+        title = `Membaca — Level ${r.key.slice(1)}`
+      }
 
-    const result = {
-      displayName: profileRes.data?.display_name ?? user.email?.split("@")[0] ?? "Pelajar",
-      streak: calcCurrentStreak(dates),
-      bestStreak: calcBestStreak(dates),
-      consistency: calcConsistency(dates),
-      weekDots: buildWeekDots(dates),
-      tier: currentTier,
-      tierLabel: TIER_LABEL[currentTier],
-      tierHsk: `HSK ${TIER_HSK[currentTier].join("–")}`,
-      recentActivity: await (async () => {
-      const items = (recentRes.data ?? [])
+      return {
+        key: title,
+        typeLabel: TYPE_LABEL[r.type] ?? r.type,
+        score: r.score,
+        xp: r.type.startsWith("minigame_") ? null : calcXPForItem(r.type, r.score),
+        timeAgo: timeAgo(r.updated_at ?? new Date().toISOString()),
+      }
+    })
+
+    const recentActivityPromise: Promise<RecentActivityItem[]> = (async () => {
+      const items = recentRes.data ?? []
       if (items.length === 0) return []
 
       // Kelompokkan key berdasarkan tipe untuk batch query
@@ -280,7 +290,8 @@ export async function fetchDashboardStats(options: {
         }
       }
 
-      // Batch queries paralel
+      // Resolusi judul aktivitas dilakukan di latar belakang setelah statistik
+      // utama siap, supaya query judul tidak menahan seluruh dashboard.
       const [deckRows, hanziRows, grammarRows, ceritaRows, moduleRows] = await Promise.all([
         deckIds.length > 0
           ? supa.from("flashcard_sets").select("id, title").in("id", deckIds)
@@ -299,7 +310,6 @@ export async function fetchDashboardStats(options: {
           : Promise.resolve({ data: [] }),
       ])
 
-      // Bangun title maps
       const deckMap: Record<number, string> = {}
       ;(deckRows.data ?? []).forEach((d: { id: number; title: string }) => { deckMap[d.id] = d.title })
 
@@ -316,7 +326,6 @@ export async function fetchDashboardStats(options: {
 
       return items.map((r) => {
         let resolvedTitle: string
-        // Handle minigames with metadata
         if (r.type.startsWith("minigame_") && r.meta) {
           const meta = r.meta as { hsk_level?: number; stage?: number; stage_title?: string }
           const gameNames: Record<string, string> = {
@@ -336,24 +345,33 @@ export async function fetchDashboardStats(options: {
         } else if (keyTitleMap[r.key]) {
           resolvedTitle = keyTitleMap[r.key]
         } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
-          const level = r.key.slice(1)
-          resolvedTitle = `Membaca — Level ${level}`
+          resolvedTitle = `Membaca — Level ${r.key.slice(1)}`
         } else {
           resolvedTitle = r.key
         }
         const xp = calcXPForItem(r.type, r.score)
-        // Minigames only show score, not XP
         const isMinigame = r.type.startsWith("minigame_")
         return {
           key: resolvedTitle,
           typeLabel: TYPE_LABEL[r.type] ?? r.type,
           score: r.score,
-          xp: isMinigame ? null : xp, // No XP for minigames
+          xp: isMinigame ? null : xp,
           timeAgo: timeAgo(r.updated_at ?? new Date().toISOString()),
         }
       })
-    })(),
-  }
+    })()
+
+    const result: DashboardStats = {
+      displayName: profileRes.data?.display_name ?? user.email?.split("@")[0] ?? "Pelajar",
+      streak: calcCurrentStreak(dates),
+      bestStreak: calcBestStreak(dates),
+      consistency: calcConsistency(dates),
+      weekDots: buildWeekDots(dates),
+      tier: currentTier,
+      tierLabel: TIER_LABEL[currentTier],
+      tierHsk: `HSK ${TIER_HSK[currentTier].join("–")}`,
+      recentActivity: recentActivityPreview,
+    }
 
   // Cache the result
   try {
@@ -361,6 +379,18 @@ export async function fetchDashboardStats(options: {
   } catch {
     // Ignore cache errors (e.g., quota exceeded)
   }
+
+  void recentActivityPromise
+    .then((recentActivity) => {
+      const updatedResult = { ...result, recentActivity }
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({ data: updatedResult, timestamp: Date.now() }))
+      } catch {
+        // Ignore cache errors (e.g. quota exceeded).
+      }
+      options.onRefresh?.(updatedResult)
+    })
+    .catch(() => undefined)
 
   return result
 }

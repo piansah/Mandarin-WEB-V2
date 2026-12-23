@@ -16,6 +16,22 @@ const nextConfig: NextConfig = {
         search: "",
       },
       {
+        pathname: "/badge/streak/**",
+        search: "?v=20261223-3",
+      },
+      {
+        pathname: "/badge/kata/**",
+        search: "?v=20261223-4",
+      },
+      {
+        pathname: "/badge/label_tier/**",
+        search: "?v=20261223-5",
+      },
+      {
+        pathname: "/badge/tier/murid_baru.png",
+        search: "?v=20261223-6",
+      },
+      {
         pathname: "/backround%20profile.jpeg",
         search: "",
       },

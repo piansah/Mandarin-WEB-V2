@@ -50,7 +50,7 @@ const VOICES: Record<VoiceCode, string> = {
   F: "zh-CN-XiaoxuanNeural",
 }
 const SPEEDS = [
-  { rate: 1, display: "1×", label: "Normal" },
+  { rate: 0.9, display: "1×", label: "Normal" },
   { rate: 0.75, display: "0,75×", label: "Pelan" },
   { rate: 0.5, display: "0,5×", label: "Lambat" },
 ]
@@ -98,6 +98,41 @@ function applyListeningPlaybackRate(audio: HTMLAudioElement, rate: number) {
   audio.defaultPlaybackRate = rate
   audio.playbackRate = rate
   audio.preservesPitch = true
+}
+
+function playPreparedAudio(audio: HTMLAudioElement, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    let settled = false
+    const cleanup = () => {
+      audio.removeEventListener("ended", onEnded)
+      audio.removeEventListener("error", onError)
+      signal.removeEventListener("abort", onAbort)
+    }
+    const finish = (error?: Error) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (error) reject(error)
+      else resolve()
+    }
+    const onEnded = () => finish()
+    const onError = () => finish(new Error("Audio percakapan gagal diputar."))
+    const onAbort = () => {
+      audio.pause()
+      finish()
+    }
+
+    audio.addEventListener("ended", onEnded, { once: true })
+    audio.addEventListener("error", onError, { once: true })
+    signal.addEventListener("abort", onAbort, { once: true })
+    if (signal.aborted) {
+      onAbort()
+      return
+    }
+    void audio.play().catch(error => {
+      finish(error instanceof Error ? error : new Error("Audio percakapan gagal diputar."))
+    })
+  })
 }
 
 function getDialogueAudioLines(question: ListeningQuestion): DialogueAudioLine[] {
@@ -184,7 +219,7 @@ export function ListeningPracticeSession() {
   const [showPinyinAndMeaningStep, setShowPinyinAndMeaningStep] = React.useState(0)
   const [answerHintStep, setAnswerHintStep] = React.useState(0)
   const [transcriptVisible, setTranscriptVisible] = React.useState(false)
-  const [rate, setRate] = React.useState(1)
+  const [rate, setRate] = React.useState(SPEEDS[0].rate)
   const [isSpeaking, setIsSpeaking] = React.useState(false)
   const [activeTtsTarget, setActiveTtsTarget] = React.useState<string | null>(null)
   const [activeSpeakerId, setActiveSpeakerId] = React.useState<string | null>(null)
@@ -199,7 +234,6 @@ export function ListeningPracticeSession() {
   const answerSpeechTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const audioContextRef = React.useRef<AudioContext | null>(null)
   const audioRef = React.useRef<HTMLAudioElement | null>(null)
-  const audioSourceRef = React.useRef<AudioBufferSourceNode | null>(null)
   const dialogueAudioCacheRef = React.useRef(new Map<string, CachedDialogueAudio>())
   const dialoguePreparationRef = React.useRef(new Map<string, Promise<CachedDialogueAudio>>())
   const dialogueClipPreparationRef = React.useRef(new Map<string, DialogueClipPreparation>())
@@ -253,12 +287,6 @@ export function ListeningPracticeSession() {
       playbackAbortRef.current?.abort()
       audioRef.current?.pause()
       audioRef.current = null
-      if (audioSourceRef.current) {
-        try {
-          audioSourceRef.current.stop()
-        } catch {}
-        audioSourceRef.current = null
-      }
       for (const cachedAudio of dialogueAudioCacheRef.current.values()) URL.revokeObjectURL(cachedAudio.url)
       dialogueAudioCacheRef.current.clear()
       dialogueClipPreparationRef.current.clear()
@@ -295,17 +323,15 @@ export function ListeningPracticeSession() {
     if (!keepWarmup) {
       dialogueWarmupAbortRef.current?.abort()
       dialogueWarmupAbortRef.current = null
+      if (question) {
+        dialoguePreparationRef.current.delete(question.id)
+        dialogueClipPreparationRef.current.delete(question.id)
+      }
     }
     cancelTTS()
     audioRef.current?.pause()
     if (audioRef.current) audioRef.current.currentTime = 0
     audioRef.current = null
-    if (audioSourceRef.current) {
-      try {
-        audioSourceRef.current.stop()
-      } catch {}
-      audioSourceRef.current = null
-    }
     setIsSpeaking(false)
     setIsPreparingAudio(false)
     setActiveSpeakerId(null)
@@ -441,6 +467,7 @@ export function ListeningPracticeSession() {
       controller.abort()
       if (dialogueWarmupAbortRef.current === controller) dialogueWarmupAbortRef.current = null
       dialoguePreparationRef.current.delete(question.id)
+      dialogueClipPreparationRef.current.delete(question.id)
     }
   }, [data, index, setId])
 
@@ -448,10 +475,6 @@ export function ListeningPracticeSession() {
     rateRef.current = nextRate
     const audio = audioRef.current
     if (audio) applyListeningPlaybackRate(audio, nextRate)
-    const source = audioSourceRef.current
-    if (source && audioContextRef.current) {
-      source.playbackRate.setValueAtTime(nextRate, audioContextRef.current.currentTime)
-    }
     setRate(nextRate)
   }
 
@@ -499,19 +522,19 @@ export function ListeningPracticeSession() {
           setActiveSpeakerId(line.speakerId)
           if (lineIndex === 0) setIsPreparingAudio(false)
 
-          const source = context.createBufferSource()
-          source.buffer = clip
-          source.playbackRate.value = rateRef.current
-          source.connect(context.destination)
-          audioSourceRef.current = source
-          await new Promise<void>(resolve => {
-            source.onended = () => {
-              source.disconnect()
-              if (audioSourceRef.current === source) audioSourceRef.current = null
-              resolve()
-            }
-            source.start()
-          })
+          const clipUrl = URL.createObjectURL(audioBufferToWav(clip))
+          const clipAudio = new Audio(clipUrl)
+          applyListeningPlaybackRate(clipAudio, rateRef.current)
+          clipAudio.addEventListener("loadedmetadata", () => applyListeningPlaybackRate(clipAudio, rateRef.current), { once: true })
+          clipAudio.addEventListener("playing", () => applyListeningPlaybackRate(clipAudio, rateRef.current), { once: true })
+          audioRef.current = clipAudio
+          try {
+            await playPreparedAudio(clipAudio, controller.signal)
+          } finally {
+            if (audioRef.current === clipAudio) audioRef.current = null
+            clipAudio.pause()
+            URL.revokeObjectURL(clipUrl)
+          }
 
           if (controller.signal.aborted || playbackRun.current !== run) return
           if (lineIndex < preparation.lines.length - 1 && line.pauseAfterMs > 0) {
@@ -558,7 +581,10 @@ export function ListeningPracticeSession() {
         })
       })
     } catch (error) {
-      if (playbackRun.current === run && !controller.signal.aborted) {
+      const errorName = typeof error === "object" && error !== null && "name" in error ? error.name : null
+      const errorMessage = error instanceof Error ? error.message : String(error)
+      const isAbortError = errorName === "AbortError" || /signal is aborted without reason/i.test(errorMessage)
+      if (playbackRun.current === run && !controller.signal.aborted && !isAbortError) {
         setAudioError(error instanceof Error ? error.message : "Audio percakapan gagal diputar.")
       }
     } finally {
@@ -855,7 +881,7 @@ export function ListeningPracticeSession() {
                   const isCorrectChoice = Boolean(checked && item.key === checked.correctKey)
                   const isWrongSelection = Boolean(checked && !checked.correct && selected)
                   return (
-                    <button key={item.key} type="button" aria-pressed={selected} onClick={() => {
+                    <button key={item.key} type="button" data-bottom-accent="off" aria-pressed={selected} onClick={() => {
                       selectChoice(item.key)
                       if (item.hanzi) speakListeningText(item.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `choice:${question.id}:${item.key}`)
                     }}

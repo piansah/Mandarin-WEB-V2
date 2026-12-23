@@ -28,6 +28,14 @@ export const TIER_LABEL: Record<Tier, string> = {
   fasih: "Maestro Mandarin",
 }
 
+export const TIER_IMAGE: Record<Tier, string> = {
+  pemula: "/badge/label_tier/murid_baru.png?v=20261223-5",
+  menengah: "/badge/label_tier/penjejak_awan.png?v=20261223-5",
+  lanjut: "/badge/label_tier/cendekia_giok.png?v=20261223-5",
+  master: "/badge/label_tier/master_hanzi.png?v=20261223-5",
+  fasih: "/badge/label_tier/Maestro%20Mandarin.png?v=20261223-5",
+}
+
 export const TIER_HSK: Record<Tier, number[]> = {
   pemula: [1, 2],
   menengah: [3],
