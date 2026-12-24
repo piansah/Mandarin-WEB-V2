@@ -5,6 +5,7 @@ import { MAX_STORED_CHARS, TTS_BUCKET, ttsStorageKey } from "@/lib/tts-key"
 import { createListeningAdminClient } from "@/lib/listening-practice-server"
 
 export const runtime = "nodejs"
+export const maxDuration = 60
 
 const allowedVoices = new Set([
   "zh-CN-XiaoxiaoNeural",
@@ -26,6 +27,12 @@ type EdgeWaiter = { isLatest: () => boolean; signal: AbortSignal; resolve: (rele
 let edgeSlotBusy = false
 const edgeWaiters: EdgeWaiter[] = []
 
+// Setelah Edge menolak dengan 429, jangan kirim request baru selama jeda ini.
+const RATE_LIMIT_COOLDOWN_MS = 30_000
+let edgeBlockedUntil = 0
+const isRateLimit = (error: unknown) => error instanceof Error && /429|too many requests/i.test(error.message)
+const rateLimitResponse = () => Response.json({ error: "Edge TTS rate limited" }, { status: 429 })
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseSecret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
 const storageAdmin = supabaseUrl && supabaseSecret
@@ -35,7 +42,20 @@ const savedToStorage = new Set<string>()
 // Hanya teks yang ada di tabel ini yang disimpan (mencegah Storage diisi teks sembarang).
 const TEXT_TABLES = ["flashcard_cards", "word_compounds", "word_examples", "hanzi_items"]
 
+const PREVIEW_TEXTS = new Set([
+  "我今天要去学校，放学后和朋友一起吃饭。",
+  "我周末想去图书馆看书。",
+  "医院今天很忙，我要晚一点回家。",
+  "你晚上有空吗？我们一起去买东西吧。",
+  "今天的天气很好，我们出去散步吧。",
+  "我妹妹喜欢画画，也喜欢听音乐。",
+  "你先坐一会儿，我马上给你倒杯茶。",
+  "这家店的面很好吃，下次我们再来吧。",
+  "今天天气很好，我们一起去公园吧。",
+])
+
 async function isKnownText(text: string) {
+  if (PREVIEW_TEXTS.has(text)) return true
   for (const table of TEXT_TABLES) {
     const { data, error } = await storageAdmin!.from(table).select("hanzi").eq("hanzi", text).limit(1)
     if (error) console.warn(`TTS text lookup failed (${table}):`, error.message)
@@ -262,7 +282,7 @@ async function synthesize(text: string, voice: string, isLatestRequest: () => bo
     try {
       if (!isLatestRequest()) throw new Error(STALE_REQUEST)
 
-      const tts = new EdgeTTS({ voice, lang: "zh-CN", saveSubtitles: true, timeout: 20_000 })
+      const tts = new EdgeTTS({ voice, lang: "zh-CN", saveSubtitles: true, timeout: 60_000 })
       const chunks: Buffer[] = []
       const wordBoundaries: WordBoundary[] = []
       for await (const chunk of tts.streamAudio(text)) {
@@ -282,15 +302,17 @@ async function synthesize(text: string, voice: string, isLatestRequest: () => bo
       return { audio, boundaries }
     } catch (error) {
       lastError = error
+      if (isRateLimit(error)) {
+        edgeBlockedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS
+        throw error
+      }
       if (error instanceof Error && error.message === STALE_REQUEST) throw error
       if (!isLatestRequest()) throw new Error(STALE_REQUEST)
     } finally {
       releaseEdgeSlot()
     }
     if (attempt < 2) {
-      const isRateLimited = lastError instanceof Error && /429|too many requests/i.test(lastError.message)
-      const waitMs = isRateLimited ? 2_000 * (attempt + 1) : 500
-      if (!await waitForRetry(waitMs, signal)) throw new Error(STALE_REQUEST)
+      if (!await waitForRetry(500, signal)) throw new Error(STALE_REQUEST)
     }
   }
   throw lastError instanceof Error ? lastError : new Error("Edge TTS synthesis failed")
@@ -317,6 +339,7 @@ async function synthesizeAndStore(text: string, voice: string, signal: AbortSign
   if (!await isKnownText(text)) return "unknown"
 
   const key = `${voice}\u0000${text}`
+  if (Date.now() < edgeBlockedUntil && !synthesisCache.has(key)) return "rate_limited"
   const speech = synthesisCache.get(key) ?? await synthesize(text, voice, () => !signal.aborted, signal)
   if (signal.aborted) return "cancelled"
   synthesisCache.set(key, speech)
@@ -375,10 +398,10 @@ export async function POST(request: Request) {
       try {
         results.push({ text, status: await synthesizeAndStore(text, voice, request.signal) })
       } catch (error) {
-        const rateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
+        const limited = isRateLimit(error)
         console.warn("TTS batch item failed:", { text, error })
-        results.push({ text, status: rateLimited ? "rate_limited" : "failed" })
-        if (rateLimited) break
+        results.push({ text, status: limited ? "rate_limited" : "failed" })
+        if (limited) break
       }
     }
     return Response.json({ results })
@@ -423,6 +446,8 @@ export async function POST(request: Request) {
     })
   }
 
+  if (Date.now() < edgeBlockedUntil && !synthesisCache.has(`${voice}\u0000${text}`)) return rateLimitResponse()
+
   if (body.progressive === true) {
     const key = `${voice}\u0000${text}`
     const cached = synthesisCache.get(key)
@@ -457,7 +482,7 @@ export async function POST(request: Request) {
         releaseEdgeSlot = await acquireEdgeSlot(isLatestRequest, request.signal)
         if (!releaseEdgeSlot) return new Response(null, { status: 204 })
         wordBoundaries = []
-        iterator = new EdgeTTS({ voice, lang: "zh-CN", saveSubtitles: true, timeout: 20_000 }).streamAudio(text)
+        iterator = new EdgeTTS({ voice, lang: "zh-CN", saveSubtitles: true, timeout: 60_000 }).streamAudio(text)
         while (true) {
           const first = await nextUnlessAborted(iterator, request.signal)
           if (!first) {
@@ -479,13 +504,17 @@ export async function POST(request: Request) {
         iterator = null
         releaseEdgeSlot?.()
         releaseEdgeSlot = null
+        if (isRateLimit(error)) {
+          edgeBlockedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS
+          console.warn("Edge TTS rate limited:", error)
+          return rateLimitResponse()
+        }
         if (error instanceof Error && error.message === STALE_REQUEST) {
           return new Response(null, { status: 204 })
         }
         if (!isLatestRequest()) return new Response(null, { status: 204 })
         if (attempt < 2) {
-          const isRateLimited = error instanceof Error && /429|too many requests/i.test(error.message)
-          if (!await waitForRetry(isRateLimited ? 2_000 * (attempt + 1) : 500, request.signal)) {
+          if (!await waitForRetry(500, request.signal)) {
             return new Response(null, { status: 204 })
           }
         }
@@ -545,7 +574,7 @@ export async function POST(request: Request) {
               }
             }
             if (!isLatestRequest()) {
-              if (!streamCancelled) controller.close()
+              if (!streamCancelled) controller.error(new Error(STALE_REQUEST))
               return
             }
             const audio = Buffer.concat(audioChunks)
@@ -597,6 +626,7 @@ export async function POST(request: Request) {
       return new Response(null, { status: 204 })
     }
     console.warn("Edge TTS synthesis failed:", error)
+    if (isRateLimit(error)) return rateLimitResponse()
     return Response.json({ error: "Speech synthesis failed" }, { status: 502 })
   }
 }

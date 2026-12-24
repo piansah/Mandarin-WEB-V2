@@ -1,7 +1,7 @@
 // Dipakai klien (lib/tts.ts) dan server (app/api/tts/route.ts) supaya nama file selalu sama.
 
 export const TTS_BUCKET = "tts"
-export const MAX_STORED_CHARS = 200
+export const MAX_STORED_CHARS = 300
 
 /** Hash kecil untuk memilih suara tetap per teks. */
 export function hashText(text: string) {

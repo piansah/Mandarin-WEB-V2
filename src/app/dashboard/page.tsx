@@ -5,6 +5,7 @@
    page.tsx -- Dashboard - Scores, Stats, Progress, Activity List */
 
 import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
 import Image from "next/image"
 import { PageLoader } from "@/components/page-loader"
@@ -239,8 +240,7 @@ export default function DashboardPage() {
   const navigateFromDashboard = (path: string) => {
     router.push(path)
   }
-  const [stats, setStats] = React.useState<DashboardStats | null>(null)
-  const [learningPath, setLearningPath] = React.useState<PathStep[]>([])
+
   const [loading, setLoading] = React.useState(true)
   const [srsStats, setSrsStats] = React.useState<SrsStats | null>(null)
   const srsStatsLoadIdRef = React.useRef(0)
@@ -840,36 +840,27 @@ export default function DashboardPage() {
     }
   }, [supa, developerMode.enabled])
 
+  const { data: stats = null, isLoading: statsLoading } = useQuery({
+    queryKey: ["dashboard-stats"],
+    queryFn: () => fetchDashboardStats(),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+  })
+  const { data: learningPath = [] } = useQuery({
+    queryKey: ["dashboard-learning-path"],
+    queryFn: () => fetchLearningPath(),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+  })
+
   React.useEffect(() => {
-    let active = true
-    fetchDashboardStats({
-      onRefresh: (fresh) => {
-        if (active) setStats(fresh)
-      },
-    })
-      .then((s) => {
-        if (active) setStats(s)
-      })
-      .catch((error) => {
-        console.error("Gagal memuat statistik dashboard:", error)
-        if (active) setStats(null)
-      })
-      .finally(() => {
-        // Jangan biarkan route terjebak di PageLoader saat salah satu request
-        // gagal atau koneksi Supabase bermasalah.
-        if (active) setLoading(false)
-      })
-    fetchLearningPath()
-      .then((steps) => {
-        if (active) setLearningPath(steps)
-      })
-      .catch((error) => console.error("Gagal memuat ringkasan peta belajar:", error))
+    if (!statsLoading) setLoading(false)
+  }, [statsLoading])
+
+  React.useEffect(() => {
     loadSrsStats()
     loadNextContent()
-    return () => {
-      active = false
-    }
-  }, [supa, loadSrsStats, loadNextContent])
+  }, [loadSrsStats, loadNextContent])
 
   React.useEffect(() => {
     let active = true
