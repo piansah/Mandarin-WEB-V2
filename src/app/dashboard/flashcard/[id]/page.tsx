@@ -618,7 +618,7 @@ function VocabularyRow({
         type="button"
         data-bottom-accent="off"
         aria-label={`Dengarkan ${card.hanzi}, kosakata nomor ${count}`}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left sm:gap-4"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left outline-none focus:outline-none sm:gap-4"
         onClick={onSpeak}
       >
         <span className="font-hanzi min-w-[3.5rem] shrink-0 whitespace-nowrap text-3xl leading-tight text-foreground">{card.hanzi}</span>

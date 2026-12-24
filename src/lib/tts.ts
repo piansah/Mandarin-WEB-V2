@@ -62,7 +62,7 @@ function getBrowserVoices(): TtsVoice[] {
     id: voice.name,
     name: voice.name,
     gender: voice.name.toLowerCase().includes("female") || voice.name.toLowerCase().includes("xiaoxiao") || voice.name.toLowerCase().includes("xiaoyi") || voice.name.toLowerCase().includes("xiaoxuan") ? "female" :
-           voice.name.toLowerCase().includes("male") || voice.name.toLowerCase().includes("yunxi") || voice.name.toLowerCase().includes("yunyang") || voice.name.toLowerCase().includes("yunjian") ? "male" : "unknown",
+      voice.name.toLowerCase().includes("male") || voice.name.toLowerCase().includes("yunxi") || voice.name.toLowerCase().includes("yunyang") || voice.name.toLowerCase().includes("yunjian") ? "male" : "unknown",
     provider: "browser" as const,
   }))
 }
@@ -81,9 +81,6 @@ let badgePositionTarget: HTMLElement | null = null
 let selectedVoice: TtsVoice | null = edgeNeuralVoices[0]
 let lastVoiceIndex = -1
 let rotateVoices = true
-const prefetches = new Map<string, Promise<void>>()
-const prefetchClientId = `tts-prefetch-${Date.now()}-${Math.random().toString(36).slice(2)}`
-let prefetchRequestId = 0
 let activePrefetchController: AbortController | null = null
 let currentAudio: HTMLAudioElement | null = null
 let currentAudioUrl: string | null = null
@@ -107,6 +104,8 @@ function createPlaybackEvents(onStarted?: () => void): TtsPlaybackEvents {
 }
 
 function stopActiveEdgePlayback() {
+  // Hentikan juga suara cadangan dari perangkat.
+  if (isSupported()) window.speechSynthesis.cancel()
   currentTtsController?.abort()
   currentTtsController = null
 
@@ -121,8 +120,10 @@ function stopActiveEdgePlayback() {
     audio.onended = null
     audio.onerror = null
     audio.pause()
-    audio.removeAttribute("src")
-    audio.load()
+    if (audioUrl) {
+      audio.removeAttribute("src")
+      audio.load()
+    }
   }
   if (audioUrl) URL.revokeObjectURL(audioUrl)
   finish?.()
@@ -365,8 +366,18 @@ function playStoredAudio(
 
 
   stopActiveEdgePlayback()
-  const audio = preloadedAudio.get(url) ?? new Audio(url)
-  preloadedAudio.delete(url)
+  const existingAudio = preloadedAudio.get(url)
+  const audio = existingAudio ?? new Audio(url)
+  if (existingAudio) {
+    audio.currentTime = 0
+  } else {
+    audio.preload = "auto"
+    if (preloadedAudio.size >= 50) {
+      const oldestKey = preloadedAudio.keys().next().value
+      if (oldestKey) preloadedAudio.delete(oldestKey)
+    }
+    preloadedAudio.set(url, audio)
+  }
   configureAudioPlaybackRate(audio, rate)
   currentAudio = audio
   currentAudioUrl = null
@@ -399,6 +410,7 @@ function playStoredAudio(
     const done = (played: boolean) => {
       if (settled) return
       settled = true
+      audio.removeEventListener("canplay", startPlay)
       cancelAnimationFrame(frame)
       audio.onplaying = null
       audio.ontimeupdate = null
@@ -411,79 +423,41 @@ function playStoredAudio(
       resolve(played)
     }
     const fail = () => {
-      if (!started && audio.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) knownMissing.add(url)
-      done(started)
+      if (!started && audio.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) knownMissing.add(url!)
+      done(false)
     }
     currentAudioFinish = () => done(true)
     audio.onplaying = () => { started = true; trace?.started(); sync() }
     audio.ontimeupdate = sync
     audio.onended = () => done(true)
     audio.onerror = fail
-    audio.play().catch(error => {
-      if (error.name === "NotSupportedError") knownMissing.add(url)
-      done(false)
-    })
+    function startPlay() {
+      if (settled) return
+      audio.currentTime = 0
+      audio.play().catch(error => {
+        if (error.name === "NotSupportedError") knownMissing.add(url!)
+        done(false)
+      })
+    }
+    if (audio.readyState >= 3) {
+      startPlay()
+    } else {
+      audio.addEventListener("canplay", startPlay, { once: true })
+      audio.load()
+    }
   })
 }
 
 /** Warm the server audio cache for a card that is likely to be opened next. */
 export function prefetchTts(text: string) {
-  const normalizedText = text.trim()
-  if (!normalizedText || normalizedText.length > 2000 || typeof window === "undefined" || currentTtsController) return
-  const voiceId = getNextVoice(normalizedText).id
-  const key = `${voiceId}\u0000${normalizedText}`
-  if (prefetches.has(key)) return
-
-  const requestId = ++prefetchRequestId
-  const controller = new AbortController()
-  activePrefetchController = controller
-  const pending = (async () => {
-    const response = await fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: normalizedText, voice: voiceId, clientId: prefetchClientId, requestId, progressive: true, allowAlternateVoice: rotateVoices }),
-      signal: controller.signal,
-    })
-    if (response.ok) {
-      await response.arrayBuffer()
-    }
-  })().catch(() => {}).finally(() => {
-    if (activePrefetchController === controller) activePrefetchController = null
-    if (controller.signal.aborted) prefetches.delete(key)
-  })
-  prefetches.set(key, pending)
-  if (prefetches.size > 500) {
-    const oldestKey = prefetches.keys().next().value
-    if (oldestKey) prefetches.delete(oldestKey)
-  }
+  void text
+  return
 }
 
 /** Ask the server to fill Storage for a small set of visible content. */
 export function prefetchTtsBatch(texts: string[]) {
-  if (typeof window === "undefined" || texts.length === 0 || currentTtsController) return
-  activePrefetchController?.abort()
-  const controller = new AbortController()
-  activePrefetchController = controller
-  const voiceId = rotateVoices ? standardEdgeNeuralVoices[0].id : selectedVoice?.id ?? standardEdgeNeuralVoices[0].id
-  void fetch("/api/tts", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ batch: true, texts: [...new Set(texts.map(text => text.trim()).filter(Boolean))].slice(0, 30), voice: voiceId }),
-    signal: controller.signal,
-  }).then(async response => {
-    if (!response.ok) {
-      const details = await response.text().catch(() => "")
-      console.warn("TTS storage batch failed:", response.status, details)
-      return
-    }
-    const result = await response.json() as { results?: Array<{ text: string; status: string }> }
-    const failed = result.results?.filter(item => item.status === "failed" || item.status === "rate_limited") ?? []
-    if (failed.length) console.warn("TTS storage batch incomplete:", failed)
-  }).catch(error => {
-    if (!controller.signal.aborted) console.warn("TTS storage batch request failed:", error)
-  }).finally(() => {
-    if (activePrefetchController === controller) activePrefetchController = null
-  })
+  void texts
+  return
 }
 
 export function cancelTtsPrefetch() {
@@ -608,6 +582,7 @@ async function playProgressiveEdgeAudio(
     const reader = response.body.getReader()
     let playAttempt: Promise<Error | null> | null = null
     let pending = new Uint8Array()
+    let complete = false
     while (true) {
       if (signal.aborted) {
         await reader.cancel()
@@ -641,13 +616,16 @@ async function playProgressiveEdgeAudio(
         } else if (frameType === 1) {
           const boundary = JSON.parse(new TextDecoder().decode(payload)) as TtsWordBoundary
           wordBoundaries.push(boundary)
-        } else if (frameType !== 2) {
+        } else if (frameType === 2) {
+          complete = true
+        } else {
           throw new Error("Invalid Edge TTS stream frame")
         }
       }
     }
     if (signal.aborted) return
     if (pending.length > 0) throw new Error("Incomplete Edge TTS stream frame")
+    if (!complete) throw new Error("Edge TTS stream ended unexpectedly")
     if (mediaSource.readyState === "open") mediaSource.endOfStream()
     if (!playAttempt) throw new Error("Edge TTS stream contained no audio")
     const playError = await playAttempt
@@ -691,6 +669,12 @@ async function speakWithEdgeTTS(
 
     if (controller.signal.aborted) return
     if (response.status === 204 || response.status === 409) return
+    // Edge membatasi request: jangan ulangi, pakai suara perangkat.
+    if (response.status === 429) {
+      speakWithBrowserTTS(text, rate)
+      showSpeedBadge("Server suara sibuk · pakai suara perangkat")
+      return
+    }
     if (!response.ok) {
       const errorText = await response.text()
       console.warn("Edge TTS API error:", errorText)
@@ -714,6 +698,11 @@ async function speakWithEdgeTTS(
           body: JSON.stringify({ text, voice: voiceId, clientId: ttsClientId, requestId, progressive: false, allowAlternateVoice }),
           signal: controller.signal,
         })
+        if (response.status === 429) {
+          speakWithBrowserTTS(text, rate)
+          showSpeedBadge("Server suara sibuk · pakai suara perangkat")
+          return
+        }
         if (!response.ok || response.status === 204) throw new Error("Buffered TTS request failed")
       }
     }
@@ -757,6 +746,7 @@ async function speakWithEdgeTTS(
       const finish = (error?: Error) => {
         if (settled) return
         settled = true
+        audio.removeEventListener("canplay", startGeneratedPlay)
         cancelAnimationFrame(animationFrame)
         audio.onended = null
         audio.onerror = null
@@ -777,9 +767,19 @@ async function speakWithEdgeTTS(
       audio.onplay = () => { applyAudioPlaybackRate(audio, rate); animationFrame = requestAnimationFrame(syncWordHighlight) }
       audio.onplaying = () => trace?.started()
       audio.ontimeupdate = syncWordHighlight
-      void audio.play().catch(error => {
-        finish(error instanceof Error ? error : new Error("Failed to play synthesized speech"))
-      })
+      function startGeneratedPlay() {
+        if (settled) return
+        audio.currentTime = 0
+        void audio.play().catch(error => {
+          finish(error instanceof Error ? error : new Error("Failed to play synthesized speech"))
+        })
+      }
+      if (audio.readyState >= 3) {
+        startGeneratedPlay()
+      } else {
+        audio.addEventListener("canplay", startGeneratedPlay, { once: true })
+        audio.load()
+      }
     })
   } catch (error) {
     if (!controller.signal.aborted) throw error
