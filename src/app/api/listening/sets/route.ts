@@ -102,7 +102,7 @@ export async function GET() {
       characters: [...(charactersBySet.get(set.id)?.values() ?? [])],
       unlock_after_deck: unlockStatuses.get(set.id)?.unlock_after_deck ?? 5,
       is_unlocked: unlockStatuses.get(set.id)?.is_unlocked ?? false,
-      is_completed: unlockStatuses.get(set.id)?.is_completed ?? false,
+      is_completed: bestScoreBySet.has(set.id),
       best_score: bestScoreBySet.get(set.id) ?? null,
       locked_by_previous_session: unlockStatuses.get(set.id)?.locked_by_previous_session ?? false,
       previous_session_title: unlockStatuses.get(set.id)?.previous_session_title ?? null,
