@@ -86,11 +86,7 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
                     <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400">
                       {score}%
                     </Badge>
-                  ) : (
-                    <Badge variant="secondary" className="border-transparent bg-muted text-[10px] uppercase text-muted-foreground">
-                      Belum
-                    </Badge>
-                  )}
+                  ) : null}
                 </CardHeader>
                 <CardContent className="flex flex-1 flex-col p-4 pt-2">
                   <h3 className="mb-1 text-sm font-bold leading-tight transition-colors group-hover:text-primary">{deck.title}</h3>

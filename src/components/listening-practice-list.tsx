@@ -20,6 +20,8 @@ type ListeningSet = {
   characters: { label: string; pinyin: string }[]
   unlock_after_deck: number
   is_unlocked: boolean
+  is_completed?: boolean
+  best_score?: number | null
   locked_by_previous_session: boolean
   previous_session_title: string | null
 }
@@ -69,7 +71,7 @@ export function ListeningPracticeList() {
 
       {loading ? (
         <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Memuat paket latihan…
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Memuat Sesi Latihan…
         </div>
       ) : error ? (
         <Card><CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -79,16 +81,16 @@ export function ListeningPracticeList() {
       ) : sets.length === 0 ? (
         <Card><CardContent className="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
           <Headphones className="size-8 text-muted-foreground/60" aria-hidden="true" />
-          <p className="font-semibold">Belum ada paket latihan</p>
-          <p className="max-w-md text-sm text-muted-foreground">Paket latihan yang tersedia akan muncul di sini.</p>
+          <p className="font-semibold">Belum ada Sesi Latihan</p>
+          <p className="max-w-md text-sm text-muted-foreground">Sesi Latihan yang tersedia akan muncul di sini.</p>
         </CardContent></Card>
       ) : (
         <div className="space-y-4">
-          {hskLevels.length > 0 && <HskLevelFilter levels={hskLevels} selectedLevel={selectedHsk} onChange={setSelectedHsk} label="Paket latihan" />}
+          {hskLevels.length > 0 && <HskLevelFilter levels={hskLevels} selectedLevel={selectedHsk} onChange={setSelectedHsk} label="Sesi Latihan" />}
           {visibleSets.length === 0 ? (
             <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">Tidak ada paket untuk filter HSK ini.</CardContent></Card>
           ) : (
-            <section aria-label="Paket latihan mendengar" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <section aria-label="Sesi Latihan mendengar" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {visibleSets.map(set => {
                 const ready = set.question_count >= 10
                 const lockedTitle = set.locked_by_previous_session
@@ -99,7 +101,11 @@ export function ListeningPracticeList() {
                     <CardContent className="flex h-full flex-col gap-4 p-5">
                       <div className="flex min-h-7 items-center justify-between gap-2">
                         {set.hsk_level !== null && <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">HSK {set.hsk_level}</Badge>}
-                        {set.level && <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">{set.level}</Badge>}
+                        {set.is_completed && set.best_score != null && (
+                          <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                            {Math.round(set.best_score)}%
+                          </Badge>
+                        )}
                       </div>
                       <div className="min-h-20">
                         <h2 className="line-clamp-2 text-lg font-semibold">{set.title}</h2>

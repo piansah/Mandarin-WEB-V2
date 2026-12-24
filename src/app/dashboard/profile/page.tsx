@@ -186,6 +186,7 @@ export default function ProfilePage() {
             src="/backround%20profile.jpeg"
             alt=""
             fill
+            priority
             sizes="(max-width: 768px) 100vw, 1152px"
             className="object-cover object-center opacity-65"
           />

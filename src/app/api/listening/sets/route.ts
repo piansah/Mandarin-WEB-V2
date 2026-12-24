@@ -75,6 +75,20 @@ export async function GET() {
   }
   const unlockStatuses = unlockResult.data
 
+  const { data: listeningScores } = await supabase
+    .from("user_scores")
+    .select("key, score")
+    .eq("user_id", user.id)
+    .eq("type", "listening_session")
+
+  const bestScoreBySet = new Map<string, number>()
+  for (const row of listeningScores ?? []) {
+    const prev = bestScoreBySet.get(row.key) ?? -1
+    if (typeof row.score === "number" && row.score > prev) {
+      bestScoreBySet.set(row.key, row.score)
+    }
+  }
+
   const totalCounts = new Map<string, number>()
   for (const row of questionsResult.data ?? []) {
     totalCounts.set(row.set_id, (totalCounts.get(row.set_id) ?? 0) + 1)
@@ -88,6 +102,8 @@ export async function GET() {
       characters: [...(charactersBySet.get(set.id)?.values() ?? [])],
       unlock_after_deck: unlockStatuses.get(set.id)?.unlock_after_deck ?? 5,
       is_unlocked: unlockStatuses.get(set.id)?.is_unlocked ?? false,
+      is_completed: unlockStatuses.get(set.id)?.is_completed ?? false,
+      best_score: bestScoreBySet.get(set.id) ?? null,
       locked_by_previous_session: unlockStatuses.get(set.id)?.locked_by_previous_session ?? false,
       previous_session_title: unlockStatuses.get(set.id)?.previous_session_title ?? null,
     })),

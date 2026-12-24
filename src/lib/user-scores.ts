@@ -23,7 +23,7 @@ export type ScoreType =
   | "minigame_match"
   | "minigame_speedrun"
 
-type SaveResult = { error: string | null; skipped?: boolean }
+type SaveResult = { error: string | null; skipped?: boolean; xpEarned?: number }
 
 const STREAK_CELEBRATION_EVENT = "mandarin:streak-celebration"
 
@@ -52,6 +52,35 @@ export async function recordCompletedStudySession(
  * - Kalau sudah ada dan skor baru lebih tinggi/sama → di-upsert (overwrite).
  * - Kalau skor baru lebih rendah → dilewati (skor terbaik tetap dipertahankan).
  */
+export function xpFromScore(type: ScoreType, score: number): number {
+  switch (type) {
+    case "quiz":
+    case "modul_quiz":
+    case "grammar":
+      return score >= 80 ? 36 : score >= 60 ? 18 : 9
+    case "kal":
+      return score >= 48 ? 36 : score >= 36 ? 18 : 9
+    case "hanzi":
+      return score >= 100 ? 36 : 0
+    case "cerita":
+      return score >= 95 ? 36 : 0
+    case "fc_session":
+      return Math.min(score || 0, 36)
+    case "listening_session":
+    case "nada_session":
+    case "speaking_session":
+    case "tulis_session":
+      return Math.min(score || 0, 24)
+    case "lesson":
+    case "modul":
+      return 10
+    case "cerita_quiz":
+      return score >= 80 ? 20 : score >= 60 ? 12 : 6
+    default:
+      return 0
+  }
+}
+
 export async function saveUserScore(type: ScoreType, key: string, score: number, meta?: Record<string, unknown> | null): Promise<SaveResult> {
   const supa = createClient()
   const {
@@ -69,13 +98,13 @@ export async function saveUserScore(type: ScoreType, key: string, score: number,
 
   if (readErr) return { error: readErr.message }
 
-  // Skip jika skor existing lebih tinggi/sama DAN tidak ada meta yang perlu diperbarui
   if (existing && existing.score >= score && !meta) {
     await recordCompletedStudySession(supa)
-    return { error: null, skipped: true }
+    return { error: null, skipped: true, xpEarned: 0 }
   }
   // Kalau skor lama lebih tinggi tapi ada meta baru, tetap lanjut upsert (update meta saja, skor tetap pakai yang lama)
   const finalScore = existing && existing.score > score ? existing.score : score
+  const xpEarned = Math.max(0, xpFromScore(type, finalScore) - (existing ? xpFromScore(type, existing.score) : 0))
 
   const { error } = await supa
     .from("user_scores")
@@ -83,7 +112,7 @@ export async function saveUserScore(type: ScoreType, key: string, score: number,
 
   if (error) return { error: error.message }
   await recordCompletedStudySession(supa)
-  return { error: null }
+  return { error: null, xpEarned }
 }
 
 /** Hapus skor tersimpan milik user sebelum user memulai ulang latihan. */

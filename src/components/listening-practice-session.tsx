@@ -4,7 +4,7 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X } from "lucide-react"
+import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X, Zap } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -255,6 +255,7 @@ export function ListeningPracticeSession() {
   const [audioError, setAudioError] = React.useState<string | null>(null)
   const [savingScore, setSavingScore] = React.useState(false)
   const [scoreError, setScoreError] = React.useState<string | null>(null)
+  const [xpEarned, setXpEarned] = React.useState<number | null>(null)
   const [finished, setFinished] = React.useState(false)
   const playbackRun = React.useRef(0)
   const playbackAbortRef = React.useRef<AbortController | null>(null)
@@ -285,7 +286,7 @@ export function ListeningPracticeSession() {
       .then(async response => {
         const result = await response.json().catch(() => null)
         if (!response.ok) throw new Error(result?.error ?? "Sesi gagal dimuat.")
-        if (!isSessionData(result)) throw new Error("Format paket latihan tidak valid.")
+        if (!isSessionData(result)) throw new Error("Format Sesi Latihan tidak valid.")
         if (active) {
           let stored: SavedListeningProgress | null = null
           try {
@@ -341,8 +342,8 @@ export function ListeningPracticeSession() {
 
   const question = data?.questions[index]
   const total = data?.questions.length ?? 10
-  const showPinyin = showPinyinAndMeaningStep === 0
-  const showMeaning = showPinyinAndMeaningStep === 0 || showPinyinAndMeaningStep === 1 || showPinyinAndMeaningStep === 3
+  const showPinyin = showPinyinAndMeaningStep >= 1
+  const showMeaning = showPinyinAndMeaningStep >= 2
 
   function stopDialoguePlayback(keepWarmup = false) {
     playbackRun.current += 1
@@ -667,6 +668,7 @@ export function ListeningPracticeSession() {
           question_count: total,
         }).then(saved => {
           if (saved.error) setScoreError("Skor sesi belum tersimpan. Progres jawaban tetap terlihat.")
+          else if (typeof saved.xpEarned === "number") setXpEarned(saved.xpEarned)
         }).catch(() => {
           setScoreError("Skor sesi belum tersimpan. Progres jawaban tetap terlihat.")
         }).finally(() => setSavingScore(false))
@@ -772,6 +774,12 @@ export function ListeningPracticeSession() {
           <p className="text-muted-foreground">Jawaban benar</p>
           <p className="text-5xl font-bold tabular-nums">{correctCount}<span className="text-2xl text-muted-foreground">/{total}</span></p>
           <p className="text-sm text-muted-foreground">Skor {score}%{savingScore ? " · menyimpan…" : ""}</p>
+          {typeof xpEarned === "number" && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-1.5 text-sm font-semibold text-yellow-400">
+              <Zap className="size-4" />
+              <span>+{xpEarned} XP</span>
+            </div>
+          )}
           {scoreError && <p className="text-sm text-destructive">{scoreError}</p>}
           <div className="mt-2 flex flex-wrap justify-center gap-2">
             <Button type="button" onClick={restartSession}><RotateCcw className="size-4" /> Ulangi sesi</Button>
@@ -790,7 +798,7 @@ export function ListeningPracticeSession() {
     <div className="flex min-h-full w-full flex-col">
       <PracticeHeader
         title={data.set.title}
-        subtitle={`Soal ${index + 1} dari ${total}`}
+        subtitle={data.set.level ? `${data.set.level} · Soal ${index + 1} dari ${total}` : `Soal ${index + 1} dari ${total}`}
         progress={(index + 1) / total * 100}
         rightContent={`${correctCount}/${index + 1}`}
         showStats={false}
@@ -836,9 +844,9 @@ export function ListeningPracticeSession() {
                             onClick={() => setSelectedSpeaker(speaker)}
                             aria-label={`Lihat profil ${speaker.label}${active ? ", sedang berbicara" : ""}`}
                             aria-current={active ? "true" : undefined}
-                            className={`flex min-w-0 cursor-pointer items-center gap-1 rounded-full border py-1 pl-1 pr-1.5 text-left transition-colors ${active ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border bg-card/70 hover:border-primary/50 hover:bg-card"}`}
+                            className={`flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl border p-2 text-center transition-colors sm:flex-row sm:gap-1 sm:rounded-full sm:py-1 sm:pl-1 sm:pr-1.5 sm:text-left ${active ? "border-primary bg-primary/10 ring-2 ring-primary/20" : "border-border bg-card/70 hover:border-primary/50 hover:bg-card"}`}
                           >
-                            <Image src={speaker.avatar} alt="" aria-hidden="true" width={36} height={36} className={`size-8 shrink-0 rounded-full border object-cover sm:size-9 ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`} />
+                            <Image src={speaker.avatar} alt="" aria-hidden="true" width={36} height={36} className={`size-10 shrink-0 rounded-full border object-cover sm:size-9 ${active ? "border-primary ring-2 ring-primary/30" : "border-border"}`} />
                             <span className={`inline-flex min-w-0 items-baseline gap-1 whitespace-nowrap rounded-xl border px-1.5 py-1 text-sm font-normal ${active ? "rounded-bl-sm border-primary/50 bg-primary/15 text-primary" : "border-border bg-background text-foreground"}`}>
                               <span>{speaker.label}</span>
                               {speaker.pinyin && <><span aria-hidden="true">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
@@ -867,20 +875,8 @@ export function ListeningPracticeSession() {
               <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
                 <section className="rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-4" aria-label="Pertanyaan">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm text-muted-foreground">Dengarkan percakapan, lalu jawab pertanyaan.</p>
+                    <p className="whitespace-nowrap text-[11px] text-muted-foreground sm:text-sm">Dengarkan percakapan, lalu jawab pertanyaan.</p>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant={answerHintStep > 0 ? "default" : "outline"}
-                        size="icon"
-                        data-bottom-accent="off"
-                        aria-label={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
-                        aria-pressed={answerHintStep > 0}
-                        title={answerHintStep === 0 ? "Tampilkan pinyin" : answerHintStep === 1 ? "Tampilkan arti" : "Sembunyikan pinyin dan arti"}
-                        onClick={() => setAnswerHintStep(step => (step + 1) % 3)}
-                      >
-                        <Languages className="size-4" />
-                      </Button>
                       <Button
                         type="button"
                         variant={activeTtsTarget === `prompt:${question.id}` ? "default" : "outline"}
@@ -895,8 +891,8 @@ export function ListeningPracticeSession() {
                     </div>
                   </div>
                   <p className="mt-2 text-lg font-normal leading-relaxed">{question.question_json.prompt.hanzi}</p>
-                  {answerHintStep >= 1 && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
-                  {answerHintStep >= 2 && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
+                  {showPinyin && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
+                  {showMeaning && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
                 </section>
                 <fieldset disabled={Boolean(checked)} className="grid gap-2 sm:grid-cols-2">
                   <legend className="mb-2 text-sm font-semibold">Pilih jawaban</legend>
@@ -916,8 +912,8 @@ export function ListeningPracticeSession() {
                           <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{item.key}</span>
                           <span className="min-w-0 flex-1">
                             {item.hanzi && <span className="block text-base font-normal leading-relaxed">{item.hanzi}</span>}
-                            {answerHintStep >= 1 && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
-                            {answerHintStep >= 2 && item.translation_id && <span className="mt-0.5 block text-sm text-muted-foreground">{item.translation_id}</span>}
+                            {showPinyin && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
+                            {showMeaning && item.translation_id && <span className="mt-0.5 block text-sm text-muted-foreground">{item.translation_id}</span>}
                             {!item.hanzi && item.translation_id && <span className="block text-sm">{item.translation_id}</span>}
                             {!item.hanzi && !item.translation_id && <span className="block text-sm">—</span>}
                           </span>
@@ -960,11 +956,19 @@ export function ListeningPracticeSession() {
                 </div>
                 {transcriptVisible && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => setShowPinyinAndMeaningStep(step => (step + 1) % 4)}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      data-bottom-accent="off"
+                      aria-label={showPinyinAndMeaningStep === 0 ? "Tampilkan pinyin" : showPinyinAndMeaningStep === 1 ? "Tampilkan arti" : "Sembunyikan semua"}
+                      title={showPinyinAndMeaningStep === 0 ? "Tampilkan pinyin" : showPinyinAndMeaningStep === 1 ? "Tampilkan arti" : "Sembunyikan semua"}
+                      onClick={() => setShowPinyinAndMeaningStep(step => (step + 1) % 3)}
+                      className={`rounded-full ${showPinyinAndMeaningStep > 0 ? "bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary" : ""}`}
+                    >
                       <Languages className="size-4" />
-                      {showPinyinAndMeaningStep === 0 ? "Sembunyikan pinyin" : showPinyinAndMeaningStep === 1 ? "Sembunyikan arti" : showPinyinAndMeaningStep === 2 ? "Tampilkan arti" : "Tampilkan pinyin"}
                     </Button>
-                    <Button type="button" variant="ghost" size="icon" aria-label="Sembunyikan percakapan" onClick={() => setTranscriptVisible(false)}>
+                    <Button type="button" variant="ghost" size="icon" data-bottom-accent="off" className="rounded-full" aria-label="Sembunyikan percakapan" onClick={() => setTranscriptVisible(false)}>
                       <EyeOff className="size-4" />
                     </Button>
                   </div>
@@ -989,19 +993,19 @@ export function ListeningPracticeSession() {
                             aria-hidden="true"
                             width={48}
                             height={48}
-                            className="size-12 shrink-0 rounded-full border border-primary object-cover ring-1 ring-background"
+                            className="size-9 shrink-0 rounded-full border border-primary object-cover ring-1 ring-background sm:size-12"
                           />
                         )}
                         <div className={`max-w-[calc(92%_-_3.5rem)] rounded-2xl border px-3 py-2.5 sm:max-w-[calc(82%_-_3.5rem)] ${right ? "rounded-tr-sm bg-primary/10" : "rounded-tl-sm bg-card"}`}>
                           <div className="mb-1 flex items-start justify-between gap-2">
                             <span className="inline-flex min-w-0 items-baseline gap-1 whitespace-nowrap">
                               <span className="text-xs font-normal text-primary">{speaker?.label ?? "Pembicara"}</span>
-                              {showPinyin && speaker?.pinyin && <><span className="text-xs text-muted-foreground">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
+                              {speaker?.pinyin && <><span className="text-xs text-muted-foreground">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
                             </span>
                           </div>
-                          <p className="text-lg leading-relaxed sm:text-xl">{line.hanzi}</p>
-                          {showPinyin && line.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={line.pinyin} /></p>}
-                          {showMeaning && line.translation_id && <p className="mt-1 text-sm text-muted-foreground">{line.translation_id}</p>}
+                          <p className="text-base leading-relaxed sm:text-xl">{line.hanzi}</p>
+                          {showPinyin && line.pinyin && <p className="mt-1 text-xs font-medium sm:text-sm"><TonePinyin text={line.pinyin} /></p>}
+                          {showMeaning && line.translation_id && <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{line.translation_id}</p>}
                         </div>
                       </div>
                     )
@@ -1028,7 +1032,18 @@ export function ListeningPracticeSession() {
         {selectedSpeaker && (() => {
           const profile = getListeningCharacterProfile(selectedSpeaker.label)
           return (
-            <DialogContent showCloseButton={false} className="bg-background/50 backdrop-blur-md sm:max-w-md">
+            <DialogContent showCloseButton={false} className="max-h-[85dvh] overflow-y-auto bg-background/50 p-4 backdrop-blur-md sm:max-w-md sm:p-6">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                data-bottom-accent="off"
+                aria-label="Tutup profil"
+                onClick={() => setSelectedSpeaker(null)}
+                className="absolute right-3 top-3 h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" />
+              </Button>
               <DialogHeader>
                 <div className="flex flex-col items-center gap-3 text-center">
                   <Image
