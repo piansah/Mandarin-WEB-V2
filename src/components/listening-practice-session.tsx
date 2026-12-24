@@ -38,7 +38,7 @@ type ListeningQuestion = {
   question_json: QuestionJson
   choices: Choice[]
 }
-type ListeningSet = { id: string; title: string; description: string | null; topic: string | null; hsk_level: number | null }
+type ListeningSet = { id: string; title: string; description: string | null; topic: string | null; level?: string | null; hsk_level: number | null }
 type SessionData = { set: ListeningSet; questions: ListeningQuestion[]; answer_session_token: string }
 type CheckedAnswer = { correct: boolean; correctKey: string | null; explanation: string | null }
 type SavedAnswer = { choiceKey: string; checked: CheckedAnswer | null }
@@ -873,23 +873,13 @@ export function ListeningPracticeSession() {
 
             <Card>
               <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
-                <section className="rounded-xl border border-primary/25 bg-primary/5 p-3 sm:p-4" aria-label="Pertanyaan">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="whitespace-nowrap text-[11px] text-muted-foreground sm:text-sm">Dengarkan percakapan, lalu jawab pertanyaan.</p>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant={activeTtsTarget === `prompt:${question.id}` ? "default" : "outline"}
-                        size="icon"
-                        aria-label="Putar audio pertanyaan"
-                        aria-pressed={activeTtsTarget === `prompt:${question.id}`}
-                        title="Putar audio pertanyaan"
-                        onClick={() => speakListeningText(question.question_json.prompt.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `prompt:${question.id}`)}
-                      >
-                        <Volume2 className="size-4" />
-                      </Button>
-                    </div>
-                  </div>
+                <section
+                  onClick={() => speakListeningText(question.question_json.prompt.hanzi, VOICES[question.question_json.prompt.voice_code] ?? VOICES.E, `prompt:${question.id}`)}
+                  className={`cursor-pointer rounded-xl border p-3 transition-colors sm:p-4 ${activeTtsTarget === `prompt:${question.id}` ? "border-primary bg-primary/15" : "border-primary/25 bg-primary/5 hover:bg-primary/10"}`}
+                  aria-label="Pertanyaan, ketuk untuk memutar audio"
+                  title="Ketuk untuk memutar audio pertanyaan"
+                >
+                  <p className="mb-2 whitespace-nowrap text-[11px] text-muted-foreground sm:text-sm">Dengarkan percakapan, lalu jawab pertanyaan.</p>
                   <p className="mt-2 text-lg font-normal leading-relaxed">{question.question_json.prompt.hanzi}</p>
                   {showPinyin && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
                   {showMeaning && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
@@ -907,7 +897,7 @@ export function ListeningPracticeSession() {
                       }}
                         title={item.hanzi ? `Pilih jawaban ${item.key} dan putar audio` : `Pilih jawaban ${item.key}`}
                         aria-invalid={isWrongSelection}
-                        className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice && !isWrongSelection ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "!border-destructive !bg-destructive/10 ring-2 ring-destructive/20" : ""}`}>
+                        className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left font-normal transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice && !isWrongSelection ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "!border-destructive !bg-destructive/10 ring-2 ring-destructive/20" : ""}`}>
                         <span className="flex items-start gap-3">
                           <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{item.key}</span>
                           <span className="min-w-0 flex-1">
@@ -949,13 +939,13 @@ export function ListeningPracticeSession() {
 
           <Card>
             <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
-              <div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
-                <div>
+              <div className="flex min-h-10 flex-nowrap items-center justify-between gap-2">
+                <div className="min-w-0">
                   <h2 className="text-base font-semibold">Percakapan</h2>
                   <p className="text-xs text-muted-foreground">Buka setelah mencoba memahami audio.</p>
                 </div>
                 {transcriptVisible && (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1">
                     <Button
                       type="button"
                       variant="ghost"
@@ -1018,7 +1008,7 @@ export function ListeningPracticeSession() {
                       <p className="text-sm font-semibold">Percakapan disamarkan</p>
                       <p className="mt-1 text-xs text-muted-foreground">Coba dengarkan dulu, lalu tampilkan teks jika dibutuhkan.</p>
                     </div>
-                    <Button type="button" variant="outline" size="icon" aria-label="Tampilkan percakapan" title="Tampilkan percakapan" onClick={() => setTranscriptVisible(true)}>
+                    <Button type="button" variant="ghost" size="icon" data-bottom-accent="off" className="rounded-full" aria-label="Tampilkan percakapan" title="Tampilkan percakapan" onClick={() => setTranscriptVisible(true)}>
                       <Eye className="size-4" />
                     </Button>
                   </div>
