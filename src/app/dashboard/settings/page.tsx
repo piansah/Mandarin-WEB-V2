@@ -16,9 +16,9 @@ import { Badge } from "@/components/ui/badge"
 import { BugReportDialog } from "@/components/bug-report-dialog"
 import { fetchUserSettings, updateDisplayName, updateHanziMode, updateHanziFont, signOut, type UserSettings } from "@/lib/user-settings"
 import type { HanziMode } from "@/lib/placement"
-import { User, Mic, LogOut, Save, Check, Type, Smartphone, Download, Share, Bug, Volume2, Shuffle, Play } from "lucide-react"
+import { User, Mic, LogOut, Save, Check, Type, Smartphone, Download, Share, Bug, Volume2, Shuffle } from "lucide-react"
 import { usePwaInstall } from "@/hooks/use-pwa-install"
-import { getAvailableVoices, getSelectedVoice, setSelectedVoice, getRotateVoices, setRotateVoices, previewEdgeVoice } from "@/lib/tts"
+import { getAvailableVoices, getSelectedVoice, setSelectedVoice, getRotateVoices, setRotateVoices, previewEdgeVoice, cancelTTS } from "@/lib/tts"
 import type { TtsVoice } from "@/lib/tts"
 import { LISTENING_CHARACTERS_BY_VOICE } from "@/lib/listening-characters"
 
@@ -48,6 +48,33 @@ export default function SettingsPage() {
   const [ttsVoices, setTtsVoices] = React.useState<TtsVoice[]>([])
   const [selectedTtsVoice, setSelectedTtsVoice] = React.useState<TtsVoice | null>(getSelectedVoice())
   const [rotateVoices, setRotateVoicesState] = React.useState(getRotateVoices())
+  const [playingVoiceId, setPlayingVoiceId] = React.useState<string | null>(null)
+  const previewRunRef = React.useRef(0)
+
+  React.useEffect(() => {
+    return () => {
+      previewRunRef.current += 1
+      cancelTTS()
+    }
+  }, [])
+
+  async function handlePreviewVoice(voiceId: string, text: string) {
+    if (playingVoiceId === voiceId) {
+      previewRunRef.current += 1
+      cancelTTS()
+      setPlayingVoiceId(null)
+      return
+    }
+    const runId = ++previewRunRef.current
+    setPlayingVoiceId(voiceId)
+    try {
+      await previewEdgeVoice(voiceId, text)
+    } finally {
+      if (previewRunRef.current === runId) {
+        setPlayingVoiceId(null)
+      }
+    }
+  }
 
   React.useEffect(() => {
     // Load voices after a short delay to ensure browser voices are loaded
@@ -359,13 +386,16 @@ export default function SettingsPage() {
                     <div className="flex items-center gap-2">
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="icon"
-                        aria-label={`Putar contoh suara ${voiceLabel}: ${previewSentence}`}
-                        title={`Putar contoh: ${previewSentence}`}
-                        onClick={event => { event.stopPropagation(); void previewEdgeVoice(voice.id, previewSentence) }}
+                        data-bottom-accent="off"
+                        className={`rounded-full ${playingVoiceId === voice.id ? "bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary" : ""}`}
+                        aria-label={playingVoiceId === voice.id ? `Hentikan contoh suara ${voiceLabel}` : `Putar contoh suara ${voiceLabel}: ${previewSentence}`}
+                        aria-pressed={playingVoiceId === voice.id}
+                        title={playingVoiceId === voice.id ? "Hentikan contoh suara" : `Putar contoh: ${previewSentence}`}
+                        onClick={event => { event.stopPropagation(); void handlePreviewVoice(voice.id, previewSentence) }}
                       >
-                        <Play className="h-4 w-4" />
+                        <Volume2 className="h-4 w-4" />
                       </Button>
                       {!rotateVoices && selectedTtsVoice?.id === voice.id && (
                         <Check className="h-5 w-5 text-primary" />
