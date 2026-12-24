@@ -186,9 +186,9 @@ export async function GET(_request: Request, context: RouteContext<"/api/listeni
   const setsQuery = admin.from("listening_sets")
     .select("id, title, description, level, hsk_level, sort_order")
   const { data: sets, error: setError } = await setsQuery
-  if (setError) return Response.json({ error: "Paket latihan belum dapat dimuat." }, { status: 503 })
+  if (setError) return Response.json({ error: "Sesi Latihan belum dapat dimuat." }, { status: 503 })
   const set = (sets ?? []).find(item => item.id === id)
-  if (!set) return Response.json({ error: "Paket latihan tidak ditemukan." }, { status: 404 })
+  if (!set) return Response.json({ error: "Sesi Latihan tidak ditemukan." }, { status: 404 })
 
   const developerBypass = await isDeveloperModeEnabled()
   const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)
@@ -242,7 +242,7 @@ export async function POST(request: Request, context: RouteContext<"/api/listeni
   }
   const answerSessionToken = typeof body.answer_session_token === "string" ? body.answer_session_token : null
   if (answerSessionToken && !isValidAnswerSessionToken(answerSessionToken, user.id, setId)) {
-    return Response.json({ error: "Sesi latihan kedaluwarsa. Muat ulang paket latihan." }, { status: 403 })
+    return Response.json({ error: "Sesi latihan kedaluwarsa. Muat ulang Sesi Latihan." }, { status: 403 })
   }
 
   const admin = createListeningAdminClient()
@@ -255,9 +255,9 @@ export async function POST(request: Request, context: RouteContext<"/api/listeni
     const { data: sets, error: setError } = await admin
       .from("listening_sets")
       .select("id, title, hsk_level, sort_order")
-    if (setError) return Response.json({ error: "Paket latihan belum dapat diperiksa." }, { status: 503 })
+    if (setError) return Response.json({ error: "Sesi Latihan belum dapat diperiksa." }, { status: 503 })
     const set = (sets ?? []).find(item => item.id === setId)
-    if (!set) return Response.json({ error: "Paket latihan tidak ditemukan." }, { status: 404 })
+    if (!set) return Response.json({ error: "Sesi Latihan tidak ditemukan." }, { status: 404 })
 
     const developerBypass = await isDeveloperModeEnabled()
     const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)

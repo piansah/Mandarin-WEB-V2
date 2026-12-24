@@ -396,13 +396,14 @@ export function DashboardHeader() {
         {!mobileSearchActive && developerMode.isAdmin && (
           <Button
             type="button"
-            variant={developerMode.enabled ? "default" : "outline"}
+            variant="ghost"
             size="icon"
+            data-bottom-accent="off"
             disabled={developerMode.busy || developerMode.loading}
             aria-pressed={developerMode.enabled}
             aria-label={developerMode.enabled ? "Matikan mode developer" : "Aktifkan mode developer"}
             onClick={() => void developerMode.toggle()}
-            className="hidden h-9 w-9 shrink-0 md:inline-flex"
+            className={`hidden h-9 w-9 shrink-0 rounded-full md:inline-flex ${developerMode.enabled ? "bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary" : ""}`}
             title={developerMode.enabled ? "Matikan mode developer" : "Aktifkan mode developer"}
           >
             <Code2 className="h-4 w-4" />

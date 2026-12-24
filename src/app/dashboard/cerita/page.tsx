@@ -190,11 +190,7 @@ export default function CeritaListPage() {
                           <Badge variant="secondary" className="bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400">
                             {pct}%
                           </Badge>
-                        ) : (
-                          <Badge variant="secondary" className="bg-muted text-[10px] text-muted-foreground">
-                            Belum
-                          </Badge>
-                        )}
+                        ) : null}
                       </div>
                       <h3 className="mb-1 mt-3 text-sm font-bold leading-tight transition-colors group-hover:text-primary">{set.title}</h3>
                       {set.title_zh && <p className="mb-1 font-hanzi text-sm text-muted-foreground/80">{set.title_zh}</p>}

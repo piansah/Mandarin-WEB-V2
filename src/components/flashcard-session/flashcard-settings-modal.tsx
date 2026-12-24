@@ -21,7 +21,7 @@ export function FlashcardSettingsModal({ prefs, onUpdatePrefs, onClose, onResetS
       >
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-base text-foreground">Pengaturan Sesi</h3>
-          <button onClick={onClose} className="h-7 w-7 flex items-center justify-center rounded-full hover:bg-muted transition-colors text-muted-foreground">
+          <button type="button" data-bottom-accent="off" onClick={onClose} className="h-7 w-7 flex items-center justify-center rounded-full hover:bg-muted transition-colors text-muted-foreground">
             <X className="h-4 w-4" />
           </button>
         </div>

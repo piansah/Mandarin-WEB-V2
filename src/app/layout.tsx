@@ -12,7 +12,7 @@ import { ReactQueryProvider } from "@/components/query-provider";
 import Script from "next/script";
 
 export const metadata: Metadata = {
-  title: "Journey Learning - Belajar Bahasa Selangkah Demi Selangkah",
+  title: "Journey Learning - Belajar Bahasa Mandarin Selangkah Demi Selangkah",
   description: "Platform belajar bahasa modern — dimulai dari Mandarin HSK 3.0, dengan lebih banyak bahasa segera menyusul.",
   manifest: "/manifest.json",
   icons: {

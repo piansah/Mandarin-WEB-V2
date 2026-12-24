@@ -148,14 +148,7 @@ export function CumulativeFlashcardSetList({
                       >
                         {readCounts[set.key]}/{set.itemCount}
                       </Badge>
-                    ) : (
-                      <Badge
-                        variant="secondary"
-                        className="bg-muted text-[10px] text-muted-foreground"
-                      >
-                        Belum
-                      </Badge>
-                    )}
+                    ) : null}
                   </div>
                   <h3 className="mb-1 mt-3 text-sm font-bold leading-tight transition-colors group-hover:text-primary">
                     {set.title}

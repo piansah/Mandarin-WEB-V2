@@ -177,7 +177,7 @@ function calculateBadges(input: {
   perfectDeckCount: number
   wordsMastered: number
   completedModuleBadges: BadgeKey[]
-  unlockedTiers: Tier[]
+  completedVocabLevels: number[]
 }): BadgeKey[] {
   const badges: BadgeKey[] = []
   addReachedMilestones(badges, input.bestStreak, STREAK_MILESTONES,
@@ -190,14 +190,14 @@ function calculateBadges(input: {
   addReachedMilestones(badges, input.wordsMastered, VOCABULARY_MILESTONES,
     ["vocabulary_100", "vocabulary_500", "vocabulary_1000", "vocabulary_2000", "vocabulary_5000"])
 
-  const tierBadgeByTier: Record<Tier, BadgeKey> = {
-    pemula: "tier_murid_baru",
-    menengah: "tier_penjejak_awan",
-    lanjut: "tier_cendekia_giok",
-    master: "tier_master_hanzi",
-    fasih: "tier_maestro_mandarin",
-  }
-  input.unlockedTiers.forEach((tier) => badges.push(tierBadgeByTier[tier]))
+  const hasModule = (badge: BadgeKey) => input.completedModuleBadges.includes(badge)
+  const hasVocab = (level: number) => input.completedVocabLevels.includes(level)
+
+  if (hasModule("module_menengah") && hasVocab(2)) badges.push("tier_murid_baru")
+  if (hasModule("module_lanjut") && hasVocab(3)) badges.push("tier_penjejak_awan")
+  if (hasModule("module_fasih") && hasVocab(4)) badges.push("tier_cendekia_giok")
+  if (hasModule("module_master") && hasVocab(5)) badges.push("tier_master_hanzi")
+  if (hasModule("module_maestro") && hasVocab(6)) badges.push("tier_maestro_mandarin")
   return badges
 }
 
@@ -382,7 +382,11 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
       perfectDeckCount: perfectDeckIds.size,
       wordsMastered,
       completedModuleBadges,
-      unlockedTiers,
+      completedVocabLevels: [1, 2, 3, 4, 5, 6].filter((level) => {
+        const total = hskProgress.totalByLevel.get(level) ?? 0
+        const learned = hskProgress.learnedByLevel.get(level) ?? 0
+        return total > 0 && learned >= total
+      }),
     }),
     streak,
     bestStreak,

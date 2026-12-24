@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Zap, Brain, HelpCircle, RotateCcw } from "lucide-react"
+import { Zap, Brain, Lightbulb, HelpCircle, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ResultWatermark } from "@/components/result-watermark"
 import { getStudyTip } from "./utils"
@@ -13,6 +13,7 @@ type Props = {
   ingat: number
   sulit: number
   lupa: number
+  xpEarned?: number | null
   resultRingValue: number
   onRetry: () => void
   studyOnly?: boolean
@@ -35,6 +36,7 @@ export function FlashcardSessionSummary({
   ingat,
   sulit,
   lupa,
+  xpEarned,
   resultRingValue,
   onRetry,
   studyOnly = false,
@@ -112,28 +114,43 @@ export function FlashcardSessionSummary({
           </div>
         </div>
 
-        <div className="flashcard-result-stats flex flex-wrap justify-center gap-2 relative z-10">
+        <div className="flashcard-result-stats grid grid-cols-2 gap-2.5 w-full max-w-[270px] relative z-10">
           <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-            <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><Zap className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold text-emerald-500 tabular-nums">{mudah}</span>
-            <span className="text-xs text-muted-foreground">Mudah</span>
+            <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><Brain className="h-3.5 w-3.5" /></span>
+            <span className="flex flex-1 items-center justify-center gap-1.5">
+              <span className="text-sm font-semibold text-emerald-500 tabular-nums">{mudah}</span>
+              <span className="text-xs text-muted-foreground">Mudah</span>
+            </span>
           </div>
           <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25">
-            <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Brain className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold text-blue-500 tabular-nums">{ingat}</span>
-            <span className="text-xs text-muted-foreground">Ingat</span>
+            <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Lightbulb className="h-3.5 w-3.5" /></span>
+            <span className="flex flex-1 items-center justify-center gap-1.5">
+              <span className="text-sm font-semibold text-blue-500 tabular-nums">{ingat}</span>
+              <span className="text-xs text-muted-foreground">Ingat</span>
+            </span>
           </div>
           <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25">
             <span className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-500"><HelpCircle className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold text-amber-500 tabular-nums">{sulit}</span>
-            <span className="text-xs text-muted-foreground">Sulit</span>
+            <span className="flex flex-1 items-center justify-center gap-1.5">
+              <span className="text-sm font-semibold text-amber-500 tabular-nums">{sulit}</span>
+              <span className="text-xs text-muted-foreground">Sulit</span>
+            </span>
           </div>
           <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25">
             <span className="flex items-center justify-center h-6 w-6 rounded-full bg-red-500/15 text-red-500"><RotateCcw className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold text-red-500 tabular-nums">{lupa}</span>
-            <span className="text-xs text-muted-foreground">Lupa</span>
+            <span className="flex flex-1 items-center justify-center gap-1.5">
+              <span className="text-sm font-semibold text-red-500 tabular-nums">{lupa}</span>
+              <span className="text-xs text-muted-foreground">Lupa</span>
+            </span>
           </div>
         </div>
+
+        {typeof xpEarned === "number" && (
+          <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-1.5 text-sm font-semibold text-yellow-400">
+            <Zap className="h-4 w-4" />
+            <span>+{xpEarned} XP</span>
+          </div>
+        )}
 
         <div className="flashcard-result-actions relative z-10 w-full max-w-sm">
           <div className="mb-4 px-4 py-3 rounded-xl bg-muted/40 border border-border/40 text-xs text-muted-foreground text-center leading-relaxed">
@@ -186,14 +203,14 @@ export function FlashcardSessionSummary({
         </div>
       </div>
 
-      <div className="flashcard-result-stats flex flex-wrap justify-center gap-2 relative z-10">
+      <div className="flashcard-result-stats grid grid-cols-2 gap-2.5 w-full max-w-[270px] relative z-10">
         <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-          <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><Zap className="h-3.5 w-3.5" /></span>
+          <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><Brain className="h-3.5 w-3.5" /></span>
           <span className="text-sm font-semibold text-emerald-500 tabular-nums">{mudah}</span>
           <span className="text-xs text-muted-foreground">Mudah</span>
         </div>
         <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25">
-          <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Brain className="h-3.5 w-3.5" /></span>
+          <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Lightbulb className="h-3.5 w-3.5" /></span>
           <span className="text-sm font-semibold text-blue-500 tabular-nums">{ingat}</span>
           <span className="text-xs text-muted-foreground">Ingat</span>
         </div>
@@ -208,6 +225,13 @@ export function FlashcardSessionSummary({
           <span className="text-xs text-muted-foreground">Lupa</span>
         </div>
       </div>
+
+      {typeof xpEarned === "number" && (
+        <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-1.5 text-sm font-semibold text-yellow-400">
+          <Zap className="h-4 w-4" />
+          <span>+{xpEarned} XP</span>
+        </div>
+      )}
 
       <div className="flashcard-result-actions relative z-10 w-full max-w-xs">
         <div className="mb-4 px-4 py-3 rounded-xl bg-muted/40 border border-border/40 text-xs text-muted-foreground text-center leading-relaxed">

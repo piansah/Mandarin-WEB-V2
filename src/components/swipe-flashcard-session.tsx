@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { xpFromScore } from "@/lib/user-scores"
 import { TrendingUp, Star, CheckCircle2, ChevronLeft, ChevronDown, EyeOff, SkipForward, Settings2, CheckCircle2 as CheckCircle2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageLoader } from "@/components/page-loader"
@@ -179,6 +180,7 @@ export function SwipeFlashcardSession({
           sulit={session.sessionStats.sulit}
           ingat={session.sessionStats.ingat}
           lupa={session.sessionStats.lupa}
+          xpEarned={studyOnly ? 0 : xpFromScore("fc_session", session.resultRingValue)}
           resultRingValue={session.resultRingValue}
           studyOnly={studyOnly}
           studiedCount={cards.length}
@@ -282,13 +284,13 @@ export function SwipeFlashcardSession({
 
           <div className="flex flex-col items-center gap-4 mt-2 h-auto w-full max-w-lg md:max-w-2xl lg:max-w-3xl">
             <div className="grid w-full grid-cols-[1.2fr_1fr_1fr] gap-2 px-2 sm:px-0">
-              <Button variant="outline" data-bottom-accent="on" style={{ "--bottom-accent-color": "color-mix(in srgb, #102538 65%, #2d5873 35%)" } as React.CSSProperties} className="min-w-0 whitespace-nowrap rounded-xl h-10 gap-1 px-1.5 text-[10px] font-medium sm:px-3 sm:text-xs" onClick={session.goToPrevious} disabled={session.idx === 0}>
+              <Button variant="outline" data-bottom-accent="off" className="min-w-0 whitespace-nowrap rounded-xl border-border h-10 gap-1 px-1.5 text-[10px] font-medium sm:px-3 sm:text-xs" onClick={session.goToPrevious} disabled={session.idx === 0}>
                 <ChevronLeft className="h-3.5 w-3.5 shrink-0" /> Sebelumnya
               </Button>
-              <Button variant="outline" data-bottom-accent="on" style={{ "--bottom-accent-color": "color-mix(in srgb, #102538 65%, #2d5873 35%)" } as React.CSSProperties} className="min-w-0 whitespace-nowrap rounded-xl h-10 gap-1 px-1.5 text-[10px] font-medium sm:px-3 sm:text-xs" onClick={session.hideAnswer}>
+              <Button variant="outline" data-bottom-accent="off" className="min-w-0 whitespace-nowrap rounded-xl border-border h-10 gap-1 px-1.5 text-[10px] font-medium sm:px-3 sm:text-xs" onClick={session.hideAnswer}>
                 <EyeOff className="h-3.5 w-3.5 shrink-0" /> Sembunyi
               </Button>
-              <Button variant="outline" data-bottom-accent="on" style={{ "--bottom-accent-color": "color-mix(in srgb, #102538 65%, #2d5873 35%)" } as React.CSSProperties} className="min-w-0 whitespace-nowrap rounded-xl h-10 gap-1 px-1.5 text-[10px] font-medium sm:px-3 sm:text-xs" onClick={session.skipCard}>
+              <Button variant="outline" data-bottom-accent="off" className="min-w-0 whitespace-nowrap rounded-xl border-border h-10 gap-1 px-1.5 text-[10px] font-medium sm:px-3 sm:text-xs" onClick={session.skipCard}>
                 <SkipForward className="h-3.5 w-3.5 shrink-0" />
                 {studyOnly ? (session.idx + 1 >= cards.length ? "Selesai" : "Berikutnya") : "Lewati"}
               </Button>
