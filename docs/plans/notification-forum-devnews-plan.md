@@ -58,6 +58,8 @@ Dokumen ini merangkum urutan rencana implementasi sistem **In-App Notification**
    - Tempat user membaca riwayat update & pengumuman dari developer.
 
 ### Fase 5 — Rencana Lanjutan 2: Forum Diskusi
+> Detail lengkap pengembangan modul Forum telah dipisahkan ke [forum-plan.md](./forum-plan.md).
+
 1. **Tabel Forum** di Supabase:
    - `forum_threads` (`id`, `author_id`, `title`, `body`, `category`, `created_at`)
    - `forum_replies` (`id`, `thread_id`, `author_id`, `body`, `created_at`)

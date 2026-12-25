@@ -81,6 +81,7 @@ function CarouselSlide({
   reduced,
   inactiveScale,
   inactiveOpacity,
+  active,
   inert,
   ariaLabel,
 }: {
@@ -91,6 +92,7 @@ function CarouselSlide({
   reduced: boolean | null
   inactiveScale: number
   inactiveOpacity: number
+  active: boolean
   inert: boolean
   ariaLabel: string
 }) {
@@ -112,9 +114,10 @@ function CarouselSlide({
       role="group"
       aria-roledescription="slide"
       aria-label={ariaLabel}
+      data-active={active ? "true" : "false"}
       inert={inert}
       style={{ scale, opacity }}
-      className="w-full shrink-0 select-none"
+      className="group/slide w-full shrink-0 select-none"
     >
       {children}
     </motion.div>
@@ -356,7 +359,7 @@ export function SnapCarousel({
         onScroll={onScroll}
         onClickCapture={onClickCapture}
         style={{ paddingLeft: peek, paddingRight: peek }}
-        className="relative overflow-hidden py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-2xl"
+        className="relative overflow-hidden py-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-2xl"
       >
         <motion.div
           drag={total < 2 ? false : "x"}
@@ -382,6 +385,7 @@ export function SnapCarousel({
               reduced={reduced}
               inactiveScale={inactiveScale}
               inactiveOpacity={inactiveOpacity}
+              active={i === shown}
               inert={i !== clampedIndex}
               ariaLabel={`Kartu ${i + 1} dari ${slides.length}`}
             >
@@ -393,7 +397,7 @@ export function SnapCarousel({
 
       {slides.length > 1 && (
         <div
-          className="mt-2.5 flex items-center justify-center gap-1"
+          className="mt-0 flex items-center justify-center gap-1"
           role="tablist"
           aria-label={`Navigasi ${label}`}
         >
