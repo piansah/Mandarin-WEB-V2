@@ -9,7 +9,7 @@
 ![Vitest](https://img.shields.io/badge/Vitest-Unit_Tests-FCC72B?logo=vitest)
 ![Playwright](https://img.shields.io/badge/Playwright-E2E-2EAD33?logo=playwright)
 
-A web-based e-learning platform for **learning Mandarin Chinese, one character a day**, aligned with the **HSK 3.0** curriculum. It combines spaced-repetition flashcards, structured lessons, quizzes, writing and tone practice, mini-games, and progress tracking. The interface is in Indonesian.
+A web-based e-learning platform for **learning Mandarin Chinese, one character a day**, aligned with the **HSK 3.0** curriculum. It combines spaced-repetition flashcards, structured modules, video & listening lessons, quizzes, writing and tone practice, and progress tracking. The interface is in Indonesian.
 
 🔗 **Live demo:** https://mandarin-journey.vercel.app
 
@@ -19,46 +19,48 @@ A web-based e-learning platform for **learning Mandarin Chinese, one character a
 
 ## ✨ Features
 
-### Learning
-- **Flashcards with Spaced Repetition (SM-2)** — four ratings (Forgot / Hard / Good / Easy) schedule each card; due cards are surfaced daily.
-- **Structured modules** — levels, lesson parts, tags, videos, bookmarks, and per-module quizzes and progress.
-- **Grammar** — grammar patterns with practice questions.
-- **Stories (Cerita)** — reading practice in paragraph-based story sets.
-- **HSK exam simulation** and a **placement test** that unlocks the right starting tier.
-- **Personal decks** — create your own cards, decks, and themes; mark favorites.
+### Dashboard & Learning Experience
+- **Today's Session (`Sesi hari ini`)** — 6 core daily cards (*Modul*, *Flashcard*, *Kalimat*, *Membaca*, *Mendengarkan*, *Belajar lewat video*) presented in a desktop grid and a physics-based mobile **Peek Carousel** (`SnapCarousel`) with pill indicators and active card glow.
+- **Learning Path (`/dashboard/path`)** — structured linear progression across levels and study milestones.
+- **Structured Modules (`/dashboard/modul`)** — levels, multi-part lessons, tags, bookmarks, and per-module quizzes.
+- **Flashcards with Spaced Repetition (SM-2)** — four ratings (*Lupa* / *Sulit* / *Ingat* / *Mudah*), due-card batching, and Fast Review (`/dashboard/review`, `/dashboard/review/fast`).
+- **Cumulative Sentences / Estafet (`/dashboard/estafet`)** — paragraph reading, quizzes, and speaking practice tied to cumulative vocabulary decks (`/dashboard/flashcard/cumulative/[key]`).
+- **Listening Practice (`/dashboard/latihan-mendengar`)** — character-voiced listening dialogues with unlock progression (`/api/listening/sets`).
+- **Video Lessons (`/dashboard/video`)** — Mandarin video lessons with synchronized multi-line transcripts, pinyin, and Indonesian translation.
+- **Stories (`/dashboard/cerita`)** — paragraph-based reading sets with progress tracking and reading quizzes.
+- **Grammar (`/dashboard/grammar`)** — grammar patterns with interactive exercises.
+- **HSK Exam Simulation & Placement Test** — `/dashboard/simulasi-hsk` and `/dashboard/placement` for unlocking starting tiers.
+- **Personal Decks & Favorites** — create custom themes, decks, and cards (`/dashboard/personal-cards`), plus saved vocabulary (`/dashboard/favorit`).
 
-### Practice
-- **Hanzi writing** and a **Hanzi map** for exploring characters.
-- **Tone (nada) practice** and **speaking practice** using the browser's speech recognition and text-to-speech (`zh-CN`).
-- **OCR scanner** — scan Chinese text from images using Tesseract.js (`chi_sim`).
-- **Mini-games** — Match, Snake, and Speedrun, each with scores.
+### Practice & Study Tools
+- **Hanzi Writing (`/dashboard/tulis-hanzi`)** & stroke practice powered by `hanzi-writer`, with custom printable PDF worksheet generation (`jsPDF`).
+- **Hanzi Map (`/dashboard/peta-hanzi`)**, **Kangxi Radicals (`/dashboard/radikal`)**, and **Hanzi-to-Pinyin Converter (`/dashboard/teks-pinyin`)**.
+- **Tone & Pronunciation Practice (`/dashboard/practice/nada`, `/dashboard/practice/tulis`, `/dashboard/practice/quiz`)** using Web Speech recognition and Mandarin neural Text-to-Speech.
+- **Mandarin Neural TTS (`/api/tts`)** — server-side synthesis via `node-edge-tts` (`8` `zh-CN` neural voices) with Supabase Storage caching (`tts` bucket for curated texts up to 300 chars) and Web Audio / browser TTS fallback.
+- **OCR Scanner** — extract Chinese text from images using `tesseract.js`.
+- **Mini-Games (`/dashboard/games`)** — *Ular Tebak Hanzi* (Snake), *Cocokkan Hanzi* (Match), and *Flashcard Speedrun*. *(Currently hidden from the main dashboard cards while awaiting the overhaul in `docs/plans/minigames-update-plan.md`, though still reachable via header search and `/dashboard/games`.)*
 
-### Motivation & Tracking
-- Daily **streaks**, **XP**, statistics dashboard, and achievement badges.
-- Social features (follow other learners) and leaderboards.
-- Customizable hanzi display font.
-
-### Platform
-- **Installable PWA** with a service worker (navigation is intentionally not cached, to avoid stale auth redirects).
-- **Admin panel** — 14+ CRUD pages for all content tables, with *optimistic updates*, user management, role management, and in-app bug reports.
-- **Error boundaries** (`error.tsx`) per section, so one failing page does not take down the rest of the app.
+### Motivation, Tracking & Platform
+- Daily **streaks** (`claim_daily_streak_celebration` RPC), active study time tracking, synced **XP** (`sync_user_stats_xp`), statistics dashboard (`/dashboard/statistik`), profile badges & tiers, and customizable Hanzi display fonts.
+- **Installable PWA** with a service worker (`public/sw.js`; navigation is intentionally not cached to avoid stale auth redirects).
+- **Admin Panel (`/dashboard/admin`)** — server-gated via `requireAdmin()`, featuring analytics, bug reports (`/dashboard/admin/bug-reports`), user/role management, developer mode toggle (`/api/developer-mode`), synchronized video + transcript editor (`/dashboard/admin/video`), and CRUD pages for content tables.
+- **Error boundaries (`error.tsx`)** per section, isolating failures cleanly.
 
 ---
 
 ## 🧠 How the SRS Works
 
-The scheduler is a customized **SM-2**. Ratings map to quality `0` (Forgot), `3` (Hard), `4` (Good), `5` (Easy). The ease factor starts at `2.5`, never drops below `1.3`, and intervals are capped at `365` days.
+The scheduler is a customized **SM-2**. Ratings map to quality `0` (*Lupa*), `3` (*Sulit*), `4` (*Ingat*), and `5` (*Mudah*). The ease factor starts at `2.5`, never drops below `1.3`, and intervals are capped at `365` days.
 
-| Review # (consecutive correct) | Hard (3) | Good (4) | Easy (5) |
+| Review # (consecutive correct) | Sulit (3) | Ingat (4) | Mudah (5) |
 |---|---|---|---|
 | 1st | 1 day | 1 day | 1 day |
 | 2nd | 3 days | 6 days | 8 days |
-| 3rd and later | interval × 1.2 | interval × EF | interval × EF × 1.3 |
+| 3rd and later | `interval × 1.2` | `interval × EF` | `interval × EF × 1.3` |
 
-- **Forgot** resets the card to 1 day and zero repetitions; the ease factor is left unchanged.
-- The ease factor is updated from the rating *before* the interval is computed.
-- The last rating is stored in `user_card_progress.last_quality`. A word counts as *mastered* only if its latest rating is Good or Easy (legacy cards fall back to `srs_level >= 1`).
-- Dates use the user's local timezone, so a review at 23:30 is not scheduled a day early.
+- **Lupa (`0`)** resets the card to `1` day and `0` repetitions; the ease factor is left unchanged.
+- The ease factor is updated from the rating *before* the next interval is computed.
+- Card mastery & due dates use the user's local timezone (`toLocalDateStr`) so late-night reviews do not shift dates early.
 
 The core logic lives in `src/lib/srs.ts` and is covered by unit tests in `src/test/srs.test.ts`.
 
@@ -68,33 +70,33 @@ The core logic lives in `src/lib/srs.ts` and is covered by unit tests in `src/te
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 16 (App Router) + React 19 + React Server Components |
-| Language | TypeScript |
-| Styling / UI | Tailwind CSS 4, shadcn/ui |
-| Data fetching & cache | TanStack Query v5 (optimistic updates in the admin panel) |
-| Backend / DB | Supabase (PostgreSQL, Auth with Google OAuth, Row Level Security, Edge Functions) |
-| OCR / Speech | Tesseract.js, Web Speech API |
-| Testing | Vitest (unit), Playwright (E2E) |
+| Framework | Next.js `16.3` (App Router) + React `19.2` + React Server Components |
+| Language | TypeScript `5` |
+| Styling / UI | Tailwind CSS `4`, shadcn / `@base-ui/react`, Framer Motion `13`, Lucide Icons, Recharts, Sonner |
+| Data fetching & cache | TanStack Query v5 |
+| Backend / DB | Supabase (PostgreSQL, Google OAuth Auth, Storage, Row Level Security, Edge Functions) |
+| Speech / OCR / Writing / PDF | `node-edge-tts`, Web Speech API, `tesseract.js`, `hanzi-writer`, `jspdf` |
+| Testing | Vitest `3` (unit/component), Playwright (E2E) |
 | CI / Hosting | GitHub Actions, Vercel |
 
 Highlights:
-- **Server-first rendering** — Server Components for read-heavy pages; client components only where interaction is needed.
-- **End-to-end types** — `src/lib/database.types.ts` is generated from the Supabase schema (`npm run supabase:types`) and used for typed queries.
-- **Request proxy** (`src/proxy.ts`) — refreshes the session, verifies the user with `getUser()`, redirects unauthenticated visitors, and sends new users through the placement test before the dashboard.
-- **Edge Function** `get-user-stats` aggregates per-user statistics server-side.
+- **Server-first rendering & caching** — Server Components load read-heavy layouts, paired with TanStack Query caching for snappy client navigation.
+- **End-to-end types** — `src/lib/database.types.ts` is generated from the Supabase schema (`npm run supabase:types`).
+- **Request proxy (`src/proxy.ts`)** — refreshes the Supabase session via `getUser()`, tolerates transient auth outages on `/dashboard`, redirects unauthenticated visitors to `/login`, and routes first-time users (`has_seen_onboarding = false`) to `/dashboard/placement`.
+- **Edge Function** `supabase/functions/get-user-stats` aggregates per-user statistics server-side.
 
 ---
 
 ## 🔐 Security Model
 
-- **Authentication:** Supabase Auth (Google OAuth). The OAuth callback only redirects to same-origin paths, which prevents open-redirect attacks via the `next` parameter.
-- **Roles:** `superadmin` > `admin` > `user`, stored in `user_profile.role`. The database is the single source of truth; there are no hardcoded admin emails in the client.
-- **Admin RPCs:** `SECURITY DEFINER` functions (`get_all_users_admin`, `get_users_for_regular_admin`, `update_user_role_admin`, `get_admin_stats`) check the caller's role *inside* the function, and `EXECUTE` is revoked from `anon`/`PUBLIC`.
-- **Role-change guard:** a database trigger on `user_profile` rejects changes to the `role` column unless the caller is a superadmin, regardless of which code path performs the update.
-- **Row Level Security:** policies on `user_profile` use helper functions (`is_admin()`, `is_superadmin()`) instead of self-referencing subqueries; profile inserts are restricted to the `user` role.
-- **Admin area:** the admin layout hides `/dashboard/admin` from non-admins in the browser, but the real enforcement lives in the database: write policies on content tables require `is_admin()`, and the admin RPCs verify the caller's role.
+- **Authentication:** Supabase Auth (Google OAuth). The OAuth callback sanitizes redirects to same-origin paths.
+- **Roles:** `superadmin` > `admin` > `user`, stored in `user_profile.role`. The database is the single source of truth; no admin emails are hardcoded in the client.
+- **Server-gated Admin Area:** `src/app/dashboard/admin/layout.tsx` calls `await requireAdmin()` on the server before sending HTML, redirecting non-admins away from `/dashboard/admin`.
+- **Admin RPCs & Role Guard:** `SECURITY DEFINER` RPCs check the caller's role internally with `EXECUTE` revoked from `anon`/`PUBLIC`, and a trigger on `user_profile` blocks `role` updates from non-superadmins.
+- **Row Level Security:** content tables require `is_admin()` for writes, while `user_profile` policies use `current_user_profile_role()` (`SECURITY DEFINER`) to avoid recursive RLS lookups.
+- **Server API Routes:** TTS synthesis (`/api/tts`), admin module/level APIs, developer mode toggle, and listening endpoints validate payloads/roles server-side without exposing secrets to the browser.
 
-> Client-side role helpers in `src/lib/auth-roles.ts` exist only to show or hide UI. Real enforcement happens in the database (RLS policies, RPC role checks, and triggers).
+> Client-side role helpers in `src/lib/auth-roles.ts` only toggle UI visibility. Actual authorization lives in server checks, RLS policies, RPC role guards, and DB triggers.
 
 ---
 
@@ -103,35 +105,38 @@ Highlights:
 ```
 src/
 ├── app/
-│   ├── auth/callback/         # OAuth callback (sanitized redirect)
-│   ├── login/  privacy/  terms/
+│   ├── api/                        # Route Handlers: tts, teks-pinyin, listening, video/search, developer-mode, admin
+│   ├── auth/callback/              # OAuth callback
+│   ├── login/  privacy/  terms/  test-login/
 │   └── dashboard/
-│       ├── admin/             # Admin panel: users, analytics, database CRUD
-│       ├── flashcard/  review/  practice/   # SRS flashcards, quizzes, tone & writing practice
-│       ├── modul/  grammar/  cerita/        # Lessons, grammar, stories
-│       ├── games/                           # match, snake, speedrun
-│       ├── peta-hanzi/  tulis-hanzi/        # Hanzi map and writing
-│       ├── placement/  simulasi-hsk/        # Placement test and HSK simulation
-│       ├── personal-cards/  favorit/        # Personal decks and favorites
+│       ├── admin/                  # Server-gated admin panel: analytics, bug-reports, database/*, video, users, settings
+│       ├── flashcard/  review/     # SRS decks, cumulative sentences, speaking, fast review
+│       ├── modul/  grammar/  cerita/
+│       ├── latihan-mendengar/      # Listening practice sets & sessions
+│       ├── video/                  # Video lessons & synchronized transcripts
+│       ├── path/  estafet/         # Learning path & cumulative sentences hub
+│       ├── peta-hanzi/  tulis-hanzi/  radikal/  teks-pinyin/
+│       ├── practice/  quiz/        # Flashcard, grammar, tone (nada), writing, and quiz sessions
+│       ├── placement/  simulasi-hsk/
+│       ├── games/                  # snake, match, speedrun (hidden from main dashboard cards)
+│       ├── personal-cards/  favorit/
 │       └── statistik/  profile/  settings/
 ├── components/
-│   ├── ui/                    # shadcn/ui base components
-│   └── ...                    # Feature components (flashcard session, OCR scanner, ...)
-├── hooks/                     # use-supabase, use-pwa-install, use-service-worker, use-mobile
-├── lib/
-│   ├── supabase/              # Browser & server clients
-│   ├── database.types.ts      # Generated DB types
-│   ├── auth-roles.ts          # Client-side role helpers (UI only)
-│   ├── admin-middleware.ts    # requireAdmin() / checkAdminStatus()
-│   └── srs.ts                 # Spaced-repetition algorithm
-├── proxy.ts                   # Session refresh and route protection
-└── test/                      # Vitest unit tests
+│   ├── ui/                         # Base UI primitives (button, card, snap-carousel, ...)
+│   ├── games/                      # Game boards (snake-board, match-board, speedrun-board)
+│   └── ...                         # Dashboard header, flashcard session, video admin/player, OCR scanner
+├── hooks/                          # use-supabase, use-pwa-install, use-service-worker, use-mobile
+├── lib/                            # srs, modul, dashboard-stats, tts, video-lessons, personal-decks, auth-roles, ...
+├── proxy.ts                        # Session refresh and onboarding/auth route protection
+└── test/                           # Vitest unit/component test suites
 
-e2e/                           # Playwright specs
+e2e/                                # Playwright specs (testDir in playwright.config.ts)
+docs/plans/                         # Architecture & feature roadmaps (see Planned Work below)
 supabase/
-├── migrations/                # SQL migrations (incremental changes)
-└── functions/get-user-stats/  # Edge Function
-public/                        # PWA manifest, icons, service worker
+├── migrations/                     # SQL migrations (timestamped incremental schema changes)
+└── functions/get-user-stats/       # Edge Function
+migrations/                         # Legacy/manual root SQL scripts (not pushed by Supabase CLI)
+public/                             # PWA manifest, service worker, badges, character portraits, dashboard artwork
 ```
 
 ---
@@ -140,7 +145,7 @@ public/                        # PWA manifest, icons, service worker
 
 ### Prerequisites
 - Node.js 20+
-- A Supabase project (free tier works)
+- A Supabase project
 - Supabase CLI (optional, for generating types and pushing migrations)
 
 ### Setup
@@ -165,65 +170,72 @@ Create `.env.local` in the project root:
 NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-anon-key>
 
-# Optional: enables the test login route used by E2E tests. Never enable in production.
+# Optional / server-only (used by /api/tts Storage cache, /api/listening, and admin API routes)
+# SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
+
+# Optional: enables /test-login for E2E tests. Never enable in production.
 # NEXT_PUBLIC_TEST_MODE=true
 ```
 
-Never commit `.env*` files. If a key was ever committed, rotate it in the Supabase dashboard.
+Never commit `.env*` files. If a key was ever exposed, rotate it in the Supabase dashboard.
 
 ### Scripts
 
 ```bash
 npm run dev               # Local development server
 npm run build             # Production build
+npm run start             # Start production server
 npm run lint              # ESLint
 npm run test              # Unit tests (Vitest)
 npm run test:ui           # Vitest UI
 npm run test:coverage     # Coverage report
 npm run test:e2e          # End-to-end tests (Playwright)
-npm run analyze           # Bundle analysis
-npm run supabase:types    # Regenerate database.types.ts from the schema
-npm run db:pull           # Pull remote schema changes into a migration
+npm run analyze           # Bundle analysis (@next/bundle-analyzer)
+npm run supabase:types    # Regenerate src/lib/database.types.ts from Supabase schema
+npm run db:pull           # Pull remote schema changes into supabase/migrations/
 npm run db:new            # Create a new migration file
 npm run db:diff           # Diff local vs remote schema
-npm run db:push           # Push local SQL migrations to the remote Supabase project
+npm run db:push           # Push local migrations in supabase/migrations/ to Supabase
 ```
 
 ---
 
 ## 🗄️ Database Notes
 
-- Incremental schema changes live in `supabase/migrations/` (SM-2 columns, role system, `last_quality`, word compounds, and more).
-- **The base tables were originally created through the Supabase dashboard**, so the migration folder alone does not rebuild the full schema. To reproduce the database in a new project, export the current schema first:
+- Incremental schema changes live in `supabase/migrations/` (SM-2 columns, role hardening, study time tracking, daily streak celebration, expanded module quiz types, video lessons, listening practice, XP sync).
+- **Base tables were originally created through the Supabase dashboard**, so `supabase/migrations/` alone cannot rebuild the database from scratch. To clone into a new project, dump the live schema first:
 
   ```bash
   supabase link --project-ref <project-ref>
   supabase db dump -f schema.sql
   ```
 
-  Then run `schema.sql` in the new project, followed by any newer migrations.
-- **Migration source of truth:** `supabase db push` only applies files in `supabase/migrations/`. SQL files in the repository-root `migrations/` directory are legacy/manual scripts and are not deployed by that command. Before recreating a project or applying these legacy scripts, reconcile them with the live database schema and migration history; do not assume they have run just because they are present in the repository.
-- Current role hardening is in `supabase/migrations/20261019050000_harden_user_profile_roles.sql`; the follow-up `20261030000000_fix_admin_rpc_null_role_guard.sql` closes the missing-profile authorization case.
+- **Migration source of truth:** `supabase db push` only applies `supabase/migrations/`. Files in root `migrations/` are legacy/manual SQL scripts; verify against live DB history before applying them.
 
 ---
 
 ## ✅ Testing & CI
 
-- **Unit tests (Vitest)** — SRS interval calculation, session accuracy and mastery counting, dashboard statistics, profile badges, and hanzi map logic. Run with `npm run test`.
-- **E2E tests (Playwright)** — home page smoke test and admin CRUD flow. Run with `npm run test:e2e`.
-- **CI (GitHub Actions)** — on every push and pull request: lint, type-check, and tests. Database migrations are **not** deployed automatically; a manual `workflow_dispatch` job (dry run by default) exists for that, because the base schema was created outside the migration folder.
+- **Unit & Component Tests (`src/test/`, Vitest)** — covers SRS (`srs.test.ts`), mastery/saved counting (`count-saved.test.ts`), dashboard stats (`dashboard-stats.test.ts`, `stats-library.test.ts`), profile badges (`user-profile.test.ts`), Hanzi map (`hanzi-map.test.ts`), video lessons (`video-lessons.test.ts`), and mobile carousel (`snap-carousel.test.tsx`). Run with `npm run test`.
+- **E2E Tests (`e2e/`, Playwright)** — configured in `playwright.config.ts` (`baseURL: http://localhost:3000`, `NEXT_PUBLIC_TEST_MODE=true`) for home smoke test (`home.spec.ts`) and admin CRUD (`admin-crud.spec.ts`). Run with `npm run test:e2e`.
+- **CI (`.github/workflows/ci.yml` & `playwright.yml`)** — runs ESLint, `tsc --noEmit`, Vitest, and Playwright on pushes/PRs to `main`/`master`. Database migration push in `ci.yml` is manual-only (`workflow_dispatch`, dry-run by default).
 
 ---
 
-## 🛣️ Roadmap
+## 🛣️ Planned Work & Roadmap (`docs/plans/`)
 
-- [ ] Gate `/dashboard/admin` on the server (`requireAdmin()` in a server layout) instead of only in the browser
-- [ ] Form validation (Zod) and `CHECK` constraints for admin-edited content
-- [ ] Broader test coverage (SRS edge cases, study-session flows)
-- [ ] Cap per-session XP in `get_user_stats()` and make the ranking query set-based
+Detailed future plans are maintained in `docs/plans/`:
+- [Notification & Dev News Plan](./docs/plans/notification-forum-devnews-plan.md) — 2-tab header notification dropdown, badge celebration modal with victory SFX, and developer announcements
+- [Forum Diskusi Plan](./docs/plans/forum-plan.md) — community discussion threads (`/dashboard/forum`), moderation & RLS, integrated with notification Tab 2
+- [Mini Games Update Plan](./docs/plans/minigames-update-plan.md) — account-synced stage progress, fair XP rules, TTS pronunciation & mobile swipe controls, Game Hub redesign, and dashboard re-entry
+- [Hybrid Supabase + Cloudflare R2 Plan](./docs/plans/hybrid-supabase-r2-migration-plan.md) — future storage split (Supabase for auth/DB/RLS, R2 Free Tier for audio, images, videos, and files)
+
+Additional engineering items:
+- [ ] Request/form validation (Zod) and DB `CHECK` constraints for admin-edited content
+- [ ] Optimize oversized static assets in `public/` (PNG/JPEG → WebP)
 - [ ] Guest/demo mode for first-time visitors
-- [ ] Export the full base schema into `supabase/migrations/` so the database can be rebuilt from the repo
+- [ ] Export the full base schema into `supabase/migrations/` for clean one-command reproducibility
 
 ---
 
-*Last updated: October 2026*
+*Last updated: December 2026*
