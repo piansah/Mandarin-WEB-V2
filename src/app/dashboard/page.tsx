@@ -15,9 +15,7 @@ import {
   Search,
   Flame,
   ClipboardList,
-  Film,
   PenLine,
-  Gamepad2,
   SquareStack,
   Shapes,
   Zap,
@@ -1048,55 +1046,80 @@ export default function DashboardPage() {
     ? { id: activeDeckHero.id, title: activeDeckHero.title, hsk_level: activeDeckHero.hsk_level }
     : null)
 
-  const emptyCardCover = (
-    <div
-      aria-hidden="true"
-      className="h-75 w-full shrink-0 border-b border-border/50 bg-gradient-to-br from-muted/50 via-muted/25 to-background/40 sm:h-60 md:h-40"
-    />
+  const renderSessionCover = (src: string, alt: string, badge: string) => (
+    <div className="relative h-75 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-40">
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes="(max-width: 767px) 80vw, (max-width: 1023px) 45vw, 25vw"
+        unoptimized
+        draggable={false}
+        className="object-cover object-center"
+      />
+      <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-white/25 bg-slate-950/60 px-2.5 py-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-white/95 shadow-sm backdrop-blur-md transition-colors duration-200 group-hover/card:border-primary/55 group-hover/card:bg-primary/20 group-focus-within/card:border-primary/55 group-focus-within/card:bg-primary/20 group-focus-visible:border-primary/55 group-focus-visible:bg-primary/20 group-data-[active=true]/slide:border-primary/55 group-data-[active=true]/slide:bg-primary/20">
+        {badge}
+      </span>
+    </div>
   )
 
+  const sessionCardClass =
+    "h-full min-w-0 gap-0 border border-border/60 bg-card py-0 transition-all duration-200 hover:border-primary hover:ring-2 hover:ring-primary/70 hover:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/70 focus-within:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)] group-focus-visible:border-primary group-focus-visible:ring-2 group-focus-visible:ring-primary/70 group-focus-visible:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)] group-data-[active=true]/slide:border-primary group-data-[active=true]/slide:ring-2 group-data-[active=true]/slide:ring-primary/70 group-data-[active=true]/slide:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)]"
+  const sessionCardButtonClass =
+    "mt-auto w-full whitespace-nowrap rounded-md border-border/70 px-1.5 text-xs bg-secondary text-secondary-foreground shadow-none transition-all duration-200 hover:bg-primary/90 group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground group-hover/card:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)] group-focus-within/card:border-primary group-focus-within/card:bg-primary group-focus-within/card:text-primary-foreground group-focus-within/card:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)] group-focus-visible:border-primary group-focus-visible:bg-primary group-focus-visible:text-primary-foreground group-focus-visible:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)] group-data-[active=true]/slide:border-primary group-data-[active=true]/slide:bg-primary group-data-[active=true]/slide:text-primary-foreground group-data-[active=true]/slide:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)]"
+
   const todaySessionCards = [
-    <Card key="modul" className="h-full min-w-0 gap-0 border-border/60 bg-card py-0">
-      {emptyCardCover}
+    <Card key="modul" className={sessionCardClass}>
+      {renderSessionCover("/dashboard/modul.jpeg", "Ilustrasi aktivitas Modul", "MODUL")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
         <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar" : "Materi belajar Mandarin"}</p>
-        <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => navigateFromDashboard("/dashboard/modul")}>Buka Modul</Button>
+        <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard("/dashboard/modul")}>Buka Modul</Button>
       </CardContent>
     </Card>,
-    <Card key="flashcard" className="h-full min-w-0 gap-0 border-border/60 bg-card py-0">
-      {emptyCardCover}
+    <Card key="flashcard" className={sessionCardClass}>
+      {renderSessionCover("/dashboard/flashcard.jpeg", "Ilustrasi aktivitas Flashcard", "FLASHCARD")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
         <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : "Kosakata dan latihan Flashcard"}</p>
-        <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => navigateFromDashboard(activeDeckHero?.actionUrl || "/dashboard/flashcard")}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
+        <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(activeDeckHero?.actionUrl || "/dashboard/flashcard")}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
       </CardContent>
     </Card>,
-    <Card key="kalimat" className="h-full min-w-0 gap-0 border-border/60 bg-card py-0">
-      {emptyCardCover}
+    <Card key="kalimat" className={sessionCardClass}>
+      {renderSessionCover("/dashboard/kartu_kalimat.jpeg", "Ilustrasi aktivitas Kalimat", "KALIMAT")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextEstafet?.title ?? "Kalimat"}</h2>
         <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Latihan kalimat dari kosakata deck kumulatif</p>
-        <Button className="mt-auto w-full whitespace-nowrap px-1.5 text-xs" onClick={() => navigateFromDashboard(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Kalimat</Button>
+        <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Kalimat</Button>
       </CardContent>
     </Card>,
     <Link key="membaca" draggable={false} href={nextStory ? `/dashboard/cerita/${nextStory.key}` : "/dashboard/cerita"} className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <Card className="h-full min-w-0 gap-0 border-border/60 bg-card py-0 transition-colors group-hover:border-primary/50">
-        {emptyCardCover}
+      <Card className={sessionCardClass}>
+        {renderSessionCover("/dashboard/membaca.jpeg", "Ilustrasi aktivitas Membaca", "MEMBACA")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextStory?.title ?? "Membaca"}</h2>
           <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextStory?.isResuming ? "Lanjutkan cerita yang sedang berjalan" : "Cerita berikutnya yang tersedia"}</p>
-          <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>{nextStory?.isResuming ? "Lanjutkan Membaca" : nextStory ? "Mulai Membaca" : "Buka Membaca"}</span>
+          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>{nextStory?.isResuming ? "Lanjutkan Membaca" : nextStory ? "Mulai Membaca" : "Buka Membaca"}</span>
         </CardContent>
       </Card>
     </Link>,
-    <Link key="mendengarkan" draggable={false} href={nextListeningSet ? `/dashboard/latihan-mendengar/${nextListeningSet.id}` : "/dashboard/latihan-mendengar"} className="group block h-full min-w-0 rounded-2xl last:col-span-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:last:col-span-1">
-      <Card className="h-full min-w-0 gap-0 border-border/60 bg-card py-0 transition-colors group-hover:border-primary/50">
-        {emptyCardCover}
+    <Link key="mendengarkan" draggable={false} href={nextListeningSet ? `/dashboard/latihan-mendengar/${nextListeningSet.id}` : "/dashboard/latihan-mendengar"} className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Card className={sessionCardClass}>
+        {renderSessionCover("/dashboard/mendengarkan.jpeg", "Ilustrasi aktivitas Mendengarkan", "MENDENGARKAN")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextListeningSet?.title ?? "Mendengarkan"}</h2>
           <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextListeningSet?.isResuming ? "Lanjutkan sesi yang sedang berjalan" : nextListeningSet ? "Sesi latihan berikutnya" : "Dengarkan percakapan, pahami isi, lalu jawab"}</p>
-          <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>{nextListeningSet?.isResuming ? "Lanjutkan Mendengarkan" : "Mulai Mendengarkan"}</span>
+          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>{nextListeningSet?.isResuming ? "Lanjutkan Mendengarkan" : "Mulai Mendengarkan"}</span>
+        </CardContent>
+      </Card>
+    </Link>,
+    <Link key="video" draggable={false} href="/dashboard/video" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Card className={sessionCardClass}>
+        {renderSessionCover("/dashboard/nonton_video.jpeg", "Ilustrasi aktivitas Belajar lewat video", "VIDEO")}
+        <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
+          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Belajar lewat video</h2>
+          <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Tonton video Mandarin dan ikuti transkrip</p>
+          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>Lihat video</span>
         </CardContent>
       </Card>
     </Link>,
@@ -1163,7 +1186,7 @@ export default function DashboardPage() {
           <section aria-labelledby="today-session-title" className="order-2 min-w-0 lg:order-none">
             <div className="mb-3 flex flex-col gap-1 sm:mb-4">
               <h2 id="today-session-title" className="text-lg font-semibold tracking-tight">Sesi hari ini</h2>
-              <p className="text-xs text-muted-foreground sm:text-sm">Lanjutkan perjalanan belajarmu dari lima aktivitas utama.</p>
+              <p className="text-xs text-muted-foreground sm:text-sm">Lanjutkan perjalanan belajarmu dari enam aktivitas utama.</p>
             </div>
             <SnapCarousel label="Sesi hari ini" peek={52} gap={12} className="-mx-3 w-auto sm:-mx-4 md:hidden">
               {todaySessionCards}
@@ -1190,28 +1213,6 @@ export default function DashboardPage() {
                 return href ? <Link key={title} href={href} data-bottom-accent="off" className={className}>{content}</Link> : <div key={title} aria-disabled="true" className={className}>{content}</div>
               })}
             </div>
-          </section>
-          <section aria-label="Eksplorasi Mandarin" className="order-5 mt-6 grid gap-4 sm:grid-cols-2 lg:order-none">
-            <Link href="/dashboard/video" className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Card className="h-full min-h-36 border-border/60 bg-card transition-colors group-hover:border-primary/50 group-hover:bg-accent/20">
-                <CardContent className="flex h-full flex-col p-3">
-                  <span className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Film className="h-4 w-4" /></span>
-                  <span className="block text-sm font-semibold sm:text-base">Belajar lewat video</span>
-                  <span className="mt-1 mb-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Tonton video Mandarin dan ikuti transkrip</span>
-                  <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>Lihat video</span>
-                </CardContent>
-              </Card>
-            </Link>
-            <Link href="/dashboard/games" className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Card className="h-full min-h-36 border-border/60 bg-card transition-colors group-hover:border-primary/50 group-hover:bg-accent/20">
-                <CardContent className="flex h-full flex-col p-3">
-                  <span className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-violet-500"><Gamepad2 className="h-4 w-4" /></span>
-                  <span className="block text-sm font-semibold sm:text-base">Mini Games</span>
-                  <span className="mt-1 mb-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Permainan santai dengan kosakata Mandarin</span>
-                  <span data-slot="button" className={buttonVariants({ className: "mt-auto w-full whitespace-nowrap px-1.5 text-xs" })}>Mulai bermain</span>
-                </CardContent>
-              </Card>
-            </Link>
           </section>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
