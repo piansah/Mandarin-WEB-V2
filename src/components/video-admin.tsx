@@ -2,13 +2,13 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Check, Download, Eye, FileJson, Film, Pencil, Trash2 } from "lucide-react"
+import { Check, Download, Eye, FileJson, Film, Pencil, Scissors, Trash2 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { formatVideoTime, inferVideoSeries, parseVideoImport, type VideoImport, type VideoLesson } from "@/lib/video-lessons"
-import { deleteVideo, exportVideo, importVideo, setVideoPublished } from "@/app/dashboard/admin/video/actions"
+import { deleteVideo, exportVideo, importVideo, setVideoPublished, splitAllExistingVideoSegments } from "@/app/dashboard/admin/video/actions"
 
 const example = JSON.stringify({
   title: "Judul bahasa Indonesia", title_zh: "中文标题", series_name: "Nama seri", youtube_url: "https://www.youtube.com/watch?v=abcdefghijk",
@@ -128,6 +128,17 @@ export function VideoAdmin({ lessons, loadError }: { lessons: VideoLesson[]; loa
     finally { setBusy(false) }
   }
 
+  async function handleSplitAllLegacy() {
+    setBusy(true); setMessage("")
+    try {
+      const result = await splitAllExistingVideoSegments()
+      if (result.error) { setMessage(result.error); return }
+      const count = result.updatedCount ?? 0
+      setMessage(count > 0 ? `${count} video lama berhasil dipecah menjadi segmen per baris.` : "Semua video sudah dalam format segmen per baris.")
+    } catch { setMessage("Gagal merapikan segmen video lama.") }
+    finally { setBusy(false) }
+  }
+
   return <main className="space-y-6 p-4 sm:p-6">
     <header className="space-y-1">
       <h1 className="flex items-center gap-2 text-2xl font-bold"><Film className="size-6 text-primary" /> Kelola Video</h1>
@@ -138,6 +149,7 @@ export function VideoAdmin({ lessons, loadError }: { lessons: VideoLesson[]; loa
         <h2 className="text-lg font-semibold">Daftar video</h2>
         <div className="flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => { setMessage(""); setImportOpen(true) }}><FileJson /> Import JSON</Button>
+          {!!lessons.length && <Button variant="outline" disabled={busy} onClick={() => void handleSplitAllLegacy()}><Scissors /> Rapikan segmen lama</Button>}
           {!!lessons.length && <>
             <Select value={statusFilter} onValueChange={value => { if (value) setStatusFilter(value) }}>
               <SelectTrigger aria-label="Filter berdasarkan status" className="w-auto min-w-36"><SelectValue /></SelectTrigger>
@@ -176,7 +188,7 @@ export function VideoAdmin({ lessons, loadError }: { lessons: VideoLesson[]; loa
               <h4 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{lesson.title}</h4>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {lesson.is_published && <Button render={<Link href={`/dashboard/video/${lesson.id}`} />} data-bottom-accent="on" size="sm" variant="outline" className="w-full"><Eye /> Lihat</Button>}
+              {lesson.is_published && <Button render={<Link href={`/dashboard/video/${lesson.id}`} />} nativeButton={false} data-bottom-accent="on" size="sm" variant="outline" className="w-full"><Eye /> Lihat</Button>}
               <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => void downloadVideo(lesson.id)}><Download /> Export JSON</Button>
               <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={() => void run(() => setVideoPublished(lesson.id, !lesson.is_published), lesson.is_published ? "Materi dijadikan draf." : "Materi diterbitkan.")}>{lesson.is_published ? "Jadikan draf" : "Terbitkan"}</Button>
               <div className="flex items-center justify-end gap-2">

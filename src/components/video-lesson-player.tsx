@@ -8,39 +8,21 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TonePinyin } from "@/components/tone-pinyin"
-import { formatVideoTime, videoDialogueLines, type VideoLesson, type VideoSegment } from "@/lib/video-lessons"
+import {
+  TRANSCRIPT_OFFSET_SECONDS,
+  activeDialogueLineIndex,
+  dialogueLineStartTimes,
+  formatVideoTime,
+  videoDialogueLines,
+  type VideoLesson,
+  type VideoSegment,
+} from "@/lib/video-lessons"
 
-const TRANSCRIPT_OFFSET_SECONDS = 0.01
 const SPEED_OPTIONS = [
   { rate: 1, label: "Normal" },
   { rate: 0.75, label: "Pelan" },
   { rate: 0.5, label: "Lambat" },
 ]
-
-function dialogueLineStartTimes(segment: VideoSegment) {
-  const lines = videoDialogueLines(segment)
-  if (!lines.length) return []
-
-  const duration = segment.end_seconds - segment.start_seconds
-  const weights = lines.map(line => Math.max(1, Array.from(line.hanzi.replace(/\s/g, "")).length))
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0)
-  let elapsedWeight = 0
-  return weights.map(weight => {
-    const start = segment.start_seconds + duration * elapsedWeight / totalWeight
-    elapsedWeight += weight
-    return start
-  })
-}
-
-function activeDialogueLineIndex(segment: VideoSegment | undefined, time: number) {
-  if (!segment) return -1
-  const lineStarts = dialogueLineStartTimes(segment)
-  if (!lineStarts.length) return -1
-  for (let index = 0; index < lineStarts.length; index += 1) {
-    if (index === lineStarts.length - 1 || time < lineStarts[index + 1]) return index
-  }
-  return lineStarts.length - 1
-}
 
 type Player = {
   getCurrentTime(): number; seekTo(seconds: number, allowSeekAhead: boolean): void; playVideo(): void; pauseVideo(): void; destroy(): void

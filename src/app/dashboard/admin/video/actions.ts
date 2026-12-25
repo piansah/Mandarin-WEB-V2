@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { requireAdmin } from "@/lib/admin-middleware"
-import { parseVideoImport, type VideoImport, type VideoSegment } from "@/lib/video-lessons"
+import { parseVideoImport, splitDialogueSegments, type VideoImport, type VideoLesson, type VideoSegment } from "@/lib/video-lessons"
 import { videoClient } from "@/lib/video-lessons-server"
 
 function refresh() {
@@ -95,4 +95,37 @@ export async function updateVideo(id: string, raw: string): Promise<{ error?: st
   if (error) return { error: error.message }
   refresh()
   return {}
+}
+
+export async function splitAllExistingVideoSegments(): Promise<{ error?: string; updatedCount?: number }> {
+  await requireAdmin()
+  const supabase = await videoClient()
+  const { data: lessons, error: lessonsError } = await supabase.from("video_lessons").select("*")
+  if (lessonsError) return { error: lessonsError.message }
+
+  let updatedCount = 0
+  for (const lesson of (lessons ?? []) as VideoLesson[]) {
+    const { data: rawSegments, error: segError } = await supabase
+      .from("video_segments")
+      .select("*")
+      .eq("video_id", lesson.id)
+      .order("segment_index")
+    if (segError) return { error: segError.message }
+    if (!rawSegments?.length) continue
+
+    const splitSegments = splitDialogueSegments(rawSegments)
+    if (splitSegments.length <= rawSegments.length || splitSegments.length > 500) continue
+
+    const { title, title_zh, series_name, youtube_url, youtube_video_id, source_name, description, duration_seconds } = lesson
+    const { error: updateError } = await supabase.rpc("update_video_lesson", {
+      p_id: lesson.id,
+      p_lesson: { title, title_zh, series_name, youtube_url, youtube_video_id, source_name, description, duration_seconds },
+      p_segments: splitSegments,
+    })
+    if (updateError) return { error: updateError.message }
+    updatedCount += 1
+  }
+
+  if (updatedCount > 0) refresh()
+  return { updatedCount }
 }

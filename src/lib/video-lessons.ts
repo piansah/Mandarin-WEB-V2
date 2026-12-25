@@ -80,7 +80,9 @@ export function validateVideoImport(value: unknown): VideoImport {
     previous = start
     return { segment_index: index, start_seconds: start, end_seconds: end, hanzi: required(s.hanzi, `hanzi baris ${index + 1}`), pinyin: required(s.pinyin, `pinyin baris ${index + 1}`), translation_id: required(s.translation_id, `translation_id baris ${index + 1}`) }
   })
-  return { title, title_zh: optional(data.title_zh, "title_zh"), series_name: optional(data.series_name, "series_name") || inferVideoSeries(title), youtube_url, youtube_video_id: id, source_name: optional(data.source_name, "source_name"), description: optional(data.description, "description"), duration_seconds: duration, segments }
+  const splitSegments = splitDialogueSegments(segments)
+  const finalSegments = splitSegments.length <= 500 ? splitSegments : segments
+  return { title, title_zh: optional(data.title_zh, "title_zh"), series_name: optional(data.series_name, "series_name") || inferVideoSeries(title), youtube_url, youtube_video_id: id, source_name: optional(data.source_name, "source_name"), description: optional(data.description, "description"), duration_seconds: duration, segments: finalSegments }
 }
 
 export function parseVideoImport(text: string): VideoImport {
@@ -94,6 +96,56 @@ export function parseVideoImport(text: string): VideoImport {
 export function formatVideoTime(seconds: number) {
   const total = Math.max(0, Math.floor(seconds))
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`
+}
+
+export function formatVideoTimePrecise(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00"
+  const mins = Math.floor(seconds / 60)
+  const rem = Math.round((seconds - mins * 60) * 1000) / 1000
+  const adjustedMins = rem >= 60 ? mins + 1 : mins
+  const adjustedRem = rem >= 60 ? 0 : rem
+  const whole = Math.floor(adjustedRem)
+  const frac = Math.round((adjustedRem - whole) * 1000)
+  const secStr = String(whole).padStart(2, "0")
+  if (frac === 0) return `${adjustedMins}:${secStr}`
+  const fracStr = String(frac).padStart(3, "0").replace(/0+$/, "")
+  return `${adjustedMins}:${secStr}.${fracStr}`
+}
+
+export function parseVideoTimeInput(raw: string): number | null {
+  const trimmed = raw.trim().replace(/,/g, ".")
+  if (!trimmed) return null
+
+  const colonMatch = /^(\d+):(\d+(?:\.\d+)?)$/.exec(trimmed)
+  if (colonMatch) {
+    const mins = Number(colonMatch[1])
+    const secs = Number(colonMatch[2])
+    if (!Number.isFinite(mins) || !Number.isFinite(secs) || secs < 0 || secs >= 60) return null
+    return Math.round((mins * 60 + secs) * 1000) / 1000
+  }
+
+  const twoDotMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(trimmed)
+  if (twoDotMatch) {
+    const mins = Number(twoDotMatch[1])
+    const secs = Number(`${twoDotMatch[2]}.${twoDotMatch[3]}`)
+    if (!Number.isFinite(mins) || !Number.isFinite(secs) || secs < 0 || secs >= 60) return null
+    return Math.round((mins * 60 + secs) * 1000) / 1000
+  }
+
+  const oneDotMatch = /^(\d+)\.(\d+)$/.exec(trimmed)
+  if (oneDotMatch) {
+    const mins = Number(oneDotMatch[1])
+    const secs = Number(oneDotMatch[2])
+    if (!Number.isFinite(mins) || !Number.isFinite(secs) || secs < 0 || secs >= 60) return null
+    return Math.round((mins * 60 + secs) * 1000) / 1000
+  }
+
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number(trimmed)
+    return Number.isFinite(secs) && secs >= 0 ? secs : null
+  }
+
+  return null
 }
 
 /** Infer a display series for older videos that do not have series_name yet. */
@@ -115,4 +167,83 @@ export function videoDialogueLines(segment: Pick<VideoSegment, "hanzi" | "pinyin
   return Array.from({ length: Math.max(hanzi.length, pinyin.length, translation.length) }, (_, index) => ({
     hanzi: hanzi[index] ?? "", pinyin: pinyin[index] ?? "", translation_id: translation[index] ?? "",
   })).filter(line => line.hanzi || line.pinyin || line.translation_id)
+}
+
+export const TRANSCRIPT_OFFSET_SECONDS = 0.01
+
+export type DialogueSegmentLike = Pick<VideoSegment, "start_seconds" | "end_seconds" | "hanzi" | "pinyin" | "translation_id">
+
+export function dialogueLineStartTimes(segment: DialogueSegmentLike) {
+  const lines = videoDialogueLines(segment)
+  if (!lines.length) return []
+
+  const duration = Math.max(0, segment.end_seconds - segment.start_seconds)
+  const weights = lines.map(line => Math.max(1, Array.from(line.hanzi.replace(/\s/g, "")).length))
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0)
+  let elapsedWeight = 0
+  return weights.map(weight => {
+    const start = segment.start_seconds + duration * elapsedWeight / totalWeight
+    elapsedWeight += weight
+    return start
+  })
+}
+
+export function activeDialogueLineIndex(segment: DialogueSegmentLike | undefined, time: number) {
+  if (!segment) return -1
+  const lineStarts = dialogueLineStartTimes(segment)
+  if (!lineStarts.length) return -1
+  for (let index = 0; index < lineStarts.length; index += 1) {
+    if (index === lineStarts.length - 1 || time < lineStarts[index + 1]) return index
+  }
+  return lineStarts.length - 1
+}
+
+const roundSeconds = (value: number) => Math.round(value * 1000) / 1000
+
+export function canSplitDialogueSegment(segment: DialogueSegmentLike): boolean {
+  const lines = videoDialogueLines(segment)
+  if (lines.length <= 1 || !lines.every(line => line.hanzi && line.pinyin && line.translation_id)) {
+    return false
+  }
+  const lineStarts = dialogueLineStartTimes(segment)
+  return lines.every((_, index) => {
+    const start = index === 0 ? segment.start_seconds : roundSeconds(lineStarts[index])
+    const end = index === lines.length - 1 ? segment.end_seconds : roundSeconds(lineStarts[index + 1])
+    return end > start
+  })
+}
+
+/** Pecah segmen multi-baris menjadi 1 segmen per baris memakai estimasi waktu. */
+export function splitDialogueSegments<T extends DialogueSegmentLike>(
+  segments: T[],
+): Array<Omit<VideoSegment, "id" | "video_id" | "created_at">> {
+  const expanded: Array<Omit<VideoSegment, "id" | "video_id" | "created_at">> = []
+
+  for (const segment of segments) {
+    if (canSplitDialogueSegment(segment)) {
+      const lines = videoDialogueLines(segment)
+      const lineStarts = dialogueLineStartTimes(segment)
+      const slices = lines.map((line, index) => ({
+        segment_index: 0,
+        start_seconds: index === 0 ? segment.start_seconds : roundSeconds(lineStarts[index]),
+        end_seconds: index === lines.length - 1 ? segment.end_seconds : roundSeconds(lineStarts[index + 1]),
+        hanzi: line.hanzi,
+        pinyin: line.pinyin,
+        translation_id: line.translation_id,
+      }))
+      expanded.push(...slices)
+      continue
+    }
+
+    expanded.push({
+      segment_index: 0,
+      start_seconds: segment.start_seconds,
+      end_seconds: segment.end_seconds,
+      hanzi: segment.hanzi,
+      pinyin: segment.pinyin,
+      translation_id: segment.translation_id,
+    })
+  }
+
+  return expanded.map((segment, segment_index) => ({ ...segment, segment_index }))
 }
