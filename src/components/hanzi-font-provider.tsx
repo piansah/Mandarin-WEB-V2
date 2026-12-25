@@ -12,52 +12,34 @@ const FONT_FAMILY_VALUES: Record<HanziFont, string> = {
   "long-cang": "var(--font-long-cang), 'Long Cang', 'Noto Sans SC', sans-serif",
 }
 
+const HANZI_FONT_CACHE_KEY = "mandarin:hanzi-font"
 const HanziFontContext = React.createContext<string | null>(null)
 
 export function HanziFontProvider({ children }: { children: React.ReactNode }) {
-  const [userFont, setUserFont] = React.useState<HanziFont | null>(null)
-  const [isLoaded, setIsLoaded] = React.useState(false)
-  const styleSheetRef = React.useRef<HTMLStyleElement | null>(null)
+  const [userFont, setUserFont] = React.useState<HanziFont | null>(() => {
+    if (typeof window === "undefined") return null
+    const cached = window.localStorage.getItem(HANZI_FONT_CACHE_KEY)
+    return cached && cached in FONT_FAMILY_VALUES ? (cached as HanziFont) : null
+  })
 
   React.useEffect(() => {
-    loadUserFont()
+    let active = true
+    void fetchUserSettings().then((settings) => {
+      if (!active || !settings?.hanziFont) return
+      const font = settings.hanziFont as HanziFont
+      if (font in FONT_FAMILY_VALUES) {
+        setUserFont(font)
+        window.localStorage.setItem(HANZI_FONT_CACHE_KEY, font)
+      }
+    })
+    return () => { active = false }
   }, [])
 
-  async function loadUserFont() {
-    const settings = await fetchUserSettings()
-    if (settings?.hanziFont) {
-      setUserFont(settings.hanziFont as HanziFont)
-    }
-    setIsLoaded(true)
-  }
-
   React.useEffect(() => {
-    if (isLoaded) {
-      const fontToUse = userFont || "noto-sans-sc"
-      const fontFamily = FONT_FAMILY_VALUES[fontToUse]
-      
-      // Remove old style sheet if exists
-      if (styleSheetRef.current) {
-        styleSheetRef.current.remove()
-      }
-      
-      // Create new style sheet - ONLY target Hanzi elements
-      const styleSheet = document.createElement('style')
-      styleSheet.innerHTML = `
-        /* Target all elements with font-hanzi class */
-        .font-hanzi {
-          font-family: ${fontFamily} !important;
-        }
-        
-        /* Update CSS variable globally */
-        :root, html, body {
-          --font-hanzi: ${fontFamily} !important;
-        }
-      `
-      document.head.appendChild(styleSheet)
-      styleSheetRef.current = styleSheet
-    }
-  }, [userFont, isLoaded])
+    const fontToUse = userFont || "noto-sans-sc"
+    const fontFamily = FONT_FAMILY_VALUES[fontToUse]
+    document.documentElement.style.setProperty("--font-hanzi", fontFamily)
+  }, [userFont])
 
   const currentFont = userFont ? FONT_FAMILY_VALUES[userFont] : null
 

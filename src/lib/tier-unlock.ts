@@ -14,7 +14,9 @@
  */
 
 import * as React from "react"
-import { createClient } from "@/lib/supabase/browser"
+import { useQuery } from "@tanstack/react-query"
+import { createClient, getClientUserId } from "@/lib/supabase/browser"
+import { emitProgressChanged } from "@/lib/user-scores"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
 
 export const TIER_ORDER = ["pemula", "menengah", "lanjut", "fasih", "master"] as const
@@ -115,15 +117,13 @@ export function lockedLevelMessage(hsk: number): string {
 
 export async function fetchUnlockedTiers(): Promise<Tier[]> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
-  if (!user) return ["pemula"]
+  const userId = await getClientUserId(supa)
+  if (!userId) return ["pemula"]
 
   const { data, error } = await supa
     .from("user_profile")
     .select("unlocked_tiers")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle()
 
   if (error || !data) return ["pemula"]
@@ -153,6 +153,7 @@ export async function unlockFirstNTiers(unlockCount: number): Promise<Tier[]> {
     throw error
   }
 
+  emitProgressChanged()
   return tierKeys
 }
 
@@ -166,17 +167,17 @@ export async function unlockFirstNTiers(unlockCount: number): Promise<Tier[]> {
  */
 export function useUnlockedHSK(): number[] | null {
   const developerMode = useDeveloperMode()
-  const [unlockedHSK, setUnlockedHSK] = React.useState<number[] | null>(null)
-
-  React.useEffect(() => {
-    let active = true
-    fetchUnlockedTiers().then((tiers) => {
-      if (active) setUnlockedHSK(unlockedHSKFromTiers(tiers))
-    })
-    return () => {
-      active = false
-    }
-  }, [])
+  const { data: tiers } = useQuery({
+    queryKey: ["unlocked-tiers"],
+    queryFn: fetchUnlockedTiers,
+    staleTime: 5 * 60_000,
+    gcTime: 15 * 60_000,
+    enabled: !developerMode.enabled,
+  })
+  const unlockedHSK = React.useMemo(
+    () => (tiers ? unlockedHSKFromTiers(tiers) : null),
+    [tiers],
+  )
 
   return developerMode.enabled ? [1, 2, 3, 4, 5, 6] : unlockedHSK
 }

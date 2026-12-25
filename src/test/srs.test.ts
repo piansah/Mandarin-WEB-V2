@@ -11,7 +11,8 @@ import {
   countSwipeMastered,
   computeSessionAccuracy,
   computeSessionStats,
-  recordSrsReview
+  recordSrsReview,
+  recordSrsReviewBatch
 } from "@/lib/srs"
 
 describe("SM-2 SRS Algorithm", () => {
@@ -543,5 +544,60 @@ describe("recordSrsReview", () => {
     const userId = "user-123"
 
     await expect(recordSrsReview(supa, userId, review)).rejects.toThrow()
+  })
+})
+
+describe("recordSrsReviewBatch", () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("upserts progress batch and daily streak together", async () => {
+    vi.setSystemTime(new Date("2026-10-03T12:00:00+07:00"))
+    const progressUpsert = vi.fn().mockResolvedValue({ error: null })
+    const streakUpsert = vi.fn().mockResolvedValue({ error: null })
+    const fromMock = vi.fn((table: string) => {
+      if (table === "user_card_progress") return { upsert: progressUpsert }
+      if (table === "daily_streaks") return { upsert: streakUpsert }
+      throw new Error(`Unexpected table: ${table}`)
+    })
+    const supa = { from: fromMock } as unknown as SupabaseClient
+
+    await recordSrsReviewBatch(supa, "user-123", [
+      { cardId: "c1", quality: 5, state: { repetitions: 0, intervalDays: 0, easeFactor: 2.5 } },
+      { cardId: "c2", quality: 0, state: { repetitions: 2, intervalDays: 6, easeFactor: 2.5 } },
+    ])
+
+    expect(fromMock).toHaveBeenCalledWith("user_card_progress")
+    expect(fromMock).toHaveBeenCalledWith("daily_streaks")
+    expect(progressUpsert).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ user_id: "user-123", card_id: "c1", last_quality: 5, last_reviewed: "2026-10-03" }),
+        expect.objectContaining({ user_id: "user-123", card_id: "c2", last_quality: 0, last_reviewed: "2026-10-03" }),
+      ],
+      { onConflict: "user_id,card_id" }
+    )
+    expect(streakUpsert).toHaveBeenCalledWith(
+      { user_id: "user-123", date: "2026-10-03" },
+      { onConflict: "user_id,date", ignoreDuplicates: true }
+    )
+  })
+
+  it("throws if user_card_progress upsert fails", async () => {
+    vi.setSystemTime(new Date("2026-10-03T12:00:00+07:00"))
+    const progressUpsert = vi.fn().mockResolvedValue({ error: { message: "Batch error" } })
+    const streakUpsert = vi.fn().mockResolvedValue({ error: null })
+    const fromMock = vi.fn((table: string) =>
+      table === "user_card_progress" ? { upsert: progressUpsert } : { upsert: streakUpsert }
+    )
+    const supa = { from: fromMock } as unknown as SupabaseClient
+
+    await expect(recordSrsReviewBatch(supa, "user-123", [
+      { cardId: "c1", quality: 4, state: { repetitions: 0, intervalDays: 0, easeFactor: 2.5 } },
+    ])).rejects.toThrow()
   })
 })

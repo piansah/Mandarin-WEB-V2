@@ -66,6 +66,7 @@ export type SwipeFlashcardSessionProps = {
     remainingCount: number
     onContinue: () => void
     onRetrySave?: () => void
+    onAwaitSave?: () => Promise<boolean>
     saveStatus?: "idle" | "saving" | "saved" | "error"
   }
 }

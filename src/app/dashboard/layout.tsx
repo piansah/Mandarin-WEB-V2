@@ -38,6 +38,7 @@ export default async function DashboardLayout({
     // Prioritas: foto custom upload → Google OAuth avatar
     avatar: profile?.custom_avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "",
   }
+  const isAdmin = profile?.role === "admin" || profile?.role === "superadmin"
 
   const cookieStore = await cookies()
   // The sidebar is pinned open (and stays open) if the user previously
@@ -46,7 +47,7 @@ export default async function DashboardLayout({
   const defaultPinned = cookieStore.get("sidebar_pinned")?.value === "true"
 
   return (
-    <DashboardLayoutClient sidebarUser={sidebarUser} defaultPinned={defaultPinned}>
+    <DashboardLayoutClient sidebarUser={sidebarUser} defaultPinned={defaultPinned} isAdmin={isAdmin}>
       {children}
     </DashboardLayoutClient>
   )

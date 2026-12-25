@@ -19,7 +19,7 @@
  * - user: user biasa, akses fitur belajar saja
  */
 
-import { createClient } from "@/lib/supabase/browser"
+import { createClient, getClientUserId } from "@/lib/supabase/browser"
 
 export type UserRole = "superadmin" | "admin" | "user"
 
@@ -47,16 +47,14 @@ function isUserRole(value: unknown): value is UserRole {
  */
 export async function getUserRole(): Promise<UserRole | null> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
-  if (!user) return null
+  const userId = await getClientUserId(supa)
+  if (!userId) return null
 
   try {
     const { data, error } = await supa
       .from("user_profile")
       .select("role")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .maybeSingle()
 
     if (error) {

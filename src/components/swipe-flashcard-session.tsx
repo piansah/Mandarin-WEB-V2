@@ -16,11 +16,11 @@ import { SwipeFlashcard, SwipeFlashcardSessionProps } from "./flashcard-session/
 import { formatIntervalDays } from "./flashcard-session/utils"
 import { useFlashcardSession } from "./flashcard-session/use-flashcard-session"
 import { FlashcardCard } from "./flashcard-session/flashcard-card"
+import { FlashcardSessionSummary } from "./flashcard-session/flashcard-session-summary"
 import dynamic from "next/dynamic"
 
 const FlashcardSettingsModal = dynamic(() => import("./flashcard-session/flashcard-settings-modal").then(mod => mod.FlashcardSettingsModal))
 const FlashcardResetModal = dynamic(() => import("./flashcard-session/flashcard-reset-modal").then(mod => mod.FlashcardResetModal))
-const FlashcardSessionSummary = dynamic(() => import("./flashcard-session/flashcard-session-summary").then(mod => mod.FlashcardSessionSummary))
 
 export type { SwipeFlashcard }
 
@@ -180,7 +180,7 @@ export function SwipeFlashcardSession({
           sulit={session.sessionStats.sulit}
           ingat={session.sessionStats.ingat}
           lupa={session.sessionStats.lupa}
-          xpEarned={studyOnly ? 0 : xpFromScore("fc_session", session.resultRingValue)}
+          xpEarned={studyOnly ? 0 : xpFromScore("fc_session", session.headerStats.accuracy)}
           resultRingValue={session.resultRingValue}
           studyOnly={studyOnly}
           studiedCount={cards.length}
@@ -189,6 +189,7 @@ export function SwipeFlashcardSession({
             ...reviewBatch,
             saveStatus: session.completionSaveStatus,
             onRetrySave: session.retryCompletionSave,
+            onAwaitSave: session.ensureCompletionSaved,
           } : undefined}
         />
       </div>

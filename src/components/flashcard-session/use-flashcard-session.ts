@@ -97,6 +97,7 @@ export function useFlashcardSession({
   const [sessionReviews, setSessionReviews] = React.useState<{ cardId: string; quality: 0 | 3 | 4 | 5; state: SrsState }[]>([])
   const [completionSaveStatus, setCompletionSaveStatus] = React.useState<"idle" | "saving" | "saved" | "error">("idle")
   const [completionRetryToken, setCompletionRetryToken] = React.useState(0)
+  const completionSavePromiseRef = React.useRef<Promise<boolean> | null>(null)
   const saveErrorShownRef = React.useRef(false)
   const streakSavedRef = React.useRef(false)
   const [latestRatings, setLatestRatings] = React.useState<Map<string, 0 | 3 | 4 | 5>>(new Map())
@@ -249,7 +250,7 @@ export function useFlashcardSession({
     scoreSavedRef.current = true
     const key = sessionStorageKey
     setCompletionSaveStatus("saving")
-    void (async () => {
+    const savePromise = (async () => {
       try {
         const failedReviews = sessionReviews.filter(r => failedCardIdsRef.current.has(r.cardId))
         if (failedReviews.length > 0 && canSaveSrs) {
@@ -260,14 +261,24 @@ export function useFlashcardSession({
         await onComplete?.({ mudah: sessionStats.mudah, lupa: sessionStats.lupa, sulit: sessionStats.sulit, ingat: sessionStats.ingat }, sessionReviews)
         if (typeof window !== "undefined") localStorage.removeItem(key)
         setCompletionSaveStatus("saved")
+        return true
       } catch (error) {
         scoreSavedRef.current = false
         console.error("Gagal menyimpan hasil sesi flashcard:", error)
         setCompletionSaveStatus("error")
         toast.error("Hasil sesi belum tersimpan. Coba simpan lagi.")
+        return false
       }
     })()
+    completionSavePromiseRef.current = savePromise
   }, [done, cards.length, latestRatings, lapsedCardIds, onComplete, sessionReviews, userId, deckCardIds, supa, sessionId, canSaveSrs, completionRetryToken, sessionStorageKey])
+
+  const ensureCompletionSaved = React.useCallback(async () => {
+    if (completionSavePromiseRef.current) {
+      return completionSavePromiseRef.current
+    }
+    return completionSaveStatus !== "error"
+  }, [completionSaveStatus])
 
   React.useEffect(() => {
     if (!done || cards.length === 0) {
@@ -276,23 +287,22 @@ export function useFlashcardSession({
     }
     const target = computeSessionAccuracy(latestRatings, lapsedCardIds)
 
-    if (prefersReducedMotionRef.current) {
+    if (prefersReducedMotionRef.current || target === 0) {
       setResultRingValue(target)
       return
     }
 
-    setResultRingValue(0)
     let raf = 0
     const start = performance.now()
-    const duration = 900
+    const duration = 550
     function tick(now: number) {
       const t = Math.min(1, (now - start) / duration)
       const eased = 1 - Math.pow(1 - t, 3)
       setResultRingValue(Math.round(eased * target))
       if (t < 1) raf = requestAnimationFrame(tick)
     }
-    const delay = setTimeout(() => { raf = requestAnimationFrame(tick) }, 150)
-    return () => { clearTimeout(delay); if (raf) cancelAnimationFrame(raf) }
+    raf = requestAnimationFrame(tick)
+    return () => { if (raf) cancelAnimationFrame(raf) }
   }, [done, cards.length, latestRatings, lapsedCardIds])
 
   React.useEffect(() => {
@@ -770,6 +780,7 @@ export function useFlashcardSession({
     card, progress, currentTotal,
     headerStats, resultRingValue,
     completionSaveStatus,
+    ensureCompletionSaved,
     retryCompletionSave: () => setCompletionRetryToken(token => token + 1),
     selectedRating, advance, goToPrevious, hideAnswer, skipCard,
     isRecording, toggleListen, feedback,

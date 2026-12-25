@@ -5,6 +5,7 @@
    page.tsx -- Cerita - Story Reading List */
 
 import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
 import { PageLoader } from "@/components/page-loader"
 import Link from "next/link"
 import { BookMarked, Lock } from "lucide-react"
@@ -12,6 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
 import { useSupabase } from "@/hooks/use-supabase"
+import { getClientUserId } from "@/lib/supabase/browser"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
 import { getCeritaProgress } from "@/lib/cerita-progress"
 import { getUserScoresByType } from "@/lib/user-scores"
@@ -37,16 +39,57 @@ type CeritaSet = {
 export default function CeritaListPage() {
   const supa = useSupabase()
   const developerMode = useDeveloperMode()
-  const [sets, setSets] = React.useState<CeritaSet[]>([])
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState<string | null>(null)
   const [selectedLevel, setSelectedLevel] = React.useState(1)
   const [progress, setProgress] = React.useState<Record<string, number>>({})
-  const [completedStoryKeys, setCompletedStoryKeys] = React.useState<Set<string>>(new Set())
 
   React.useEffect(() => {
     setProgress(getCeritaProgress())
-    Promise.all([getUserScoresByType("cerita"), getUserScoresByType("cerita_quiz")]).then(([readingScores, quizScores]) => {
+  }, [])
+
+  const { data: ceritaQueryData, isLoading: loading } = useQuery({
+    queryKey: ["cerita-list", developerMode.enabled],
+    staleTime: 2 * 60_000,
+    gcTime: 10 * 60_000,
+    queryFn: async () => {
+      const [userId, setsResult, readingScores, quizScores] = await Promise.all([
+        getClientUserId(supa),
+        supa
+          .from("cerita_sets")
+          .select("id, key, title, title_zh, description, badge, hsk_level, total_chars, sort_order")
+          .eq("is_published", true)
+          .order("hsk_level", { ascending: true })
+          .order("sort_order", { ascending: true })
+          .order("title", { ascending: true }),
+        getUserScoresByType("cerita"),
+        getUserScoresByType("cerita_quiz"),
+      ])
+
+      if (!userId || setsResult.error) {
+        return {
+          sets: [] as CeritaSet[],
+          completedKeys: [] as string[],
+          error: setsResult.error?.message ?? "Silakan masuk untuk membuka cerita.",
+        }
+      }
+
+      const rows = setsResult.data ?? []
+      const localProgress = getCeritaProgress()
+      const unlockResult = await getListeningUnlockStatuses(supa, userId, rows.map(set => ({
+        id: String(set.id),
+        title: set.title,
+        hsk_level: set.hsk_level,
+        sort_order: set.sort_order ?? 0,
+        session_key: set.key,
+      })), "reading", rows.filter(set => (localProgress[set.key] ?? 0) >= 95).map(set => set.key), developerMode.enabled)
+
+      if (!unlockResult.data) {
+        return {
+          sets: [] as CeritaSet[],
+          completedKeys: [] as string[],
+          error: unlockResult.error ?? "Progres deck atau sesi sebelumnya belum dapat dibaca.",
+        }
+      }
+
       const completed = new Set(
         Object.entries(readingScores)
           .filter(([, score]) => score >= 95)
@@ -55,67 +98,27 @@ export default function CeritaListPage() {
       Object.entries(quizScores)
         .filter(([, score]) => score > 0)
         .forEach(([key]) => completed.add(key))
-      setCompletedStoryKeys(completed)
-    })
-  }, [])
 
-  React.useEffect(() => {
-    let active = true
-    const loadSets = async () => {
-      const [{ data: { user } }, setsResult] = await Promise.all([
-        supa.auth.getUser(),
-        supa
-          .from("cerita_sets")
-          .select("id, key, title, title_zh, description, badge, hsk_level, total_chars, sort_order")
-          .eq("is_published", true)
-          .order("hsk_level", { ascending: true })
-          .order("sort_order", { ascending: true })
-          .order("title", { ascending: true }),
-      ])
-
-      if (!active) return
-      if (!user || setsResult.error) {
-        setError(setsResult.error?.message ?? "Silakan masuk untuk membuka cerita.")
-        setLoading(false)
-        return
+      return {
+        sets: rows.map(set => {
+          const unlock = unlockResult.data?.get(String(set.id))
+          return {
+            ...set,
+            unlock_after_deck: unlock?.unlock_after_deck ?? 5,
+            is_unlocked: unlock?.is_unlocked ?? false,
+            locked_by_previous_session: unlock?.locked_by_previous_session ?? false,
+            previous_session_title: unlock?.previous_session_title ?? null,
+          }
+        }),
+        completedKeys: [...completed],
+        error: null as string | null,
       }
+    },
+  })
 
-      const rows = setsResult.data ?? []
-      const localProgress = getCeritaProgress()
-      const unlockResult = await getListeningUnlockStatuses(supa, user.id, rows.map(set => ({
-        id: String(set.id),
-        title: set.title,
-        hsk_level: set.hsk_level,
-        sort_order: set.sort_order ?? 0,
-        session_key: set.key,
-      })), "reading", rows.filter(set => (localProgress[set.key] ?? 0) >= 95).map(set => set.key), developerMode.enabled)
-      if (!active) return
-      if (!unlockResult.data) {
-        setError(unlockResult.error ?? "Progres deck atau sesi sebelumnya belum dapat dibaca.")
-        setLoading(false)
-        return
-      }
-
-      setSets(rows.map(set => {
-        const unlock = unlockResult.data?.get(String(set.id))
-        return {
-          ...set,
-          unlock_after_deck: unlock?.unlock_after_deck ?? 5,
-          is_unlocked: unlock?.is_unlocked ?? false,
-          locked_by_previous_session: unlock?.locked_by_previous_session ?? false,
-          previous_session_title: unlock?.previous_session_title ?? null,
-        }
-      }))
-      setLoading(false)
-    }
-
-    void loadSets().catch(() => {
-      if (!active) return
-      setError("Daftar cerita belum dapat dimuat.")
-      setLoading(false)
-    })
-    return () => { active = false }
-  }, [supa, developerMode.enabled])
+  const sets = React.useMemo(() => ceritaQueryData?.sets ?? [], [ceritaQueryData])
+  const completedStoryKeys = React.useMemo(() => new Set(ceritaQueryData?.completedKeys ?? []), [ceritaQueryData])
+  const error = ceritaQueryData?.error ?? null
 
   const levels = React.useMemo(() => [...new Set(sets.map((set) => set.hsk_level))].sort((a, b) => a - b), [sets])
   const effectiveLevel = levels.includes(selectedLevel) ? selectedLevel : levels.includes(1) ? 1 : levels[0]

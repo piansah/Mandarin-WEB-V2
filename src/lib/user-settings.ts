@@ -6,7 +6,7 @@
  * diisi pertama kali saat placement test).
  */
 
-import { createClient } from "@/lib/supabase/browser"
+import { createClient, getClientSessionUser } from "@/lib/supabase/browser"
 import type { HanziMode } from "@/lib/placement"
 
 export type UserSettings = {
@@ -18,9 +18,7 @@ export type UserSettings = {
 
 export async function fetchUserSettings(): Promise<UserSettings | null> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
+  const user = await getClientSessionUser(supa)
   if (!user) return null
 
   const [{ data: profile }, { data: placement }] = await Promise.all([

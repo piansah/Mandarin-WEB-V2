@@ -365,20 +365,24 @@ export async function recordSrsReviewBatch(
     }
   })
 
-  const { error } = await supa
-    .from("user_card_progress")
-    .upsert(upserts, { onConflict: "user_id,card_id" })
+  const [
+    { error },
+    { error: streakErr },
+  ] = await Promise.all([
+    supa
+      .from("user_card_progress")
+      .upsert(upserts, { onConflict: "user_id,card_id" }),
+    supa.from("daily_streaks").upsert(
+      { user_id: userId, date: todayStr() },
+      { onConflict: "user_id,date", ignoreDuplicates: true }
+    ),
+  ])
 
   if (error) {
     console.error("Gagal menyimpan progress SRS:", error)
     throw error
   }
   notifySrsStatsChanged(userId)
-
-  const { error: streakErr } = await supa.from("daily_streaks").upsert(
-    { user_id: userId, date: todayStr() },
-    { onConflict: "user_id,date", ignoreDuplicates: true }
-  )
 
   if (streakErr) {
     console.error("Gagal merekam daily streak di srs:", streakErr)

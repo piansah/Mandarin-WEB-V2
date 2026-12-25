@@ -340,7 +340,7 @@
   a[href],
   [data-bottom-accent="on"]
 ) {
-  transition: all 120ms ease;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease, transform 120ms ease, translate 120ms ease, scale 120ms ease;
 }
 
 :where(

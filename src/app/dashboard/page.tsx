@@ -5,7 +5,7 @@
    page.tsx -- Dashboard - Scores, Stats, Progress, Activity List */
 
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import Image from "next/image"
 import { PageLoader } from "@/components/page-loader"
@@ -52,7 +52,7 @@ import { fetchModulOverview } from "@/lib/modul"
 import { useSupabase } from "@/hooks/use-supabase"
 import { useRouter } from "next/navigation"
 import { speakMandarin } from "@/lib/tts"
-import { getHanziReadProgressBySet } from "@/lib/user-scores"
+import { getHanziReadProgressBySet, PROGRESS_CHANGED_EVENT } from "@/lib/user-scores"
 import { fetchLearningPath, type PathStep } from "@/lib/path"
 import { getCeritaProgress } from "@/lib/cerita-progress"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
@@ -110,6 +110,16 @@ type ActiveDeckHero = {
 
 type CurrentStory = { key: string; title: string; isResuming: boolean }
 type CurrentListeningSet = { id: string; title: string; isResuming: boolean }
+type NextContentSnapshot = {
+  nextDeck: { id: number; title: string; hsk_level: number } | null
+  activeDeckHero: ActiveDeckHero | null
+  nextModule: { slug: string; title: string } | null
+  nextEstafet: { key: string; title: string } | null
+  nextStory: CurrentStory | null
+  nextListeningSet: CurrentListeningSet | null
+  deckQuotaMet: boolean
+  runningDeckHsk: number | null
+}
 type ListeningDashboardSet = {
   id: string
   title: string
@@ -230,32 +240,39 @@ function DashboardImageCard({
     </div>
   )
 
-  return href ? <a href={href} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">{content}</a> : content
+  return href ? <Link href={href} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">{content}</Link> : content
 }
 
 export default function DashboardPage() {
   const supa = useSupabase()
   const developerMode = useDeveloperMode()
+  const queryClient = useQueryClient()
+  const nextContentQueryKey = React.useMemo(
+    () => ["dashboard-next-content", developerMode.enabled] as const,
+    [developerMode.enabled],
+  )
+  const initialNextContent = queryClient.getQueryData<NextContentSnapshot>(nextContentQueryKey)
+  const nextContentFetchedRef = React.useRef(false)
   const router = useRouter()
   const navigateFromDashboard = (path: string) => {
     router.push(path)
   }
 
-  const [loading, setLoading] = React.useState(true)
+  const [loading, setLoading] = React.useState(() => !queryClient.getQueryData(["dashboard-stats"]))
   const [srsStats, setSrsStats] = React.useState<SrsStats | null>(null)
   const srsStatsLoadIdRef = React.useRef(0)
-  const [nextDeck, setNextDeck] = React.useState<{ id: number; title: string; hsk_level: number } | null>(null)
-  const [activeDeckHero, setActiveDeckHero] = React.useState<ActiveDeckHero | null>(null)
-  const [nextContentLoading, setNextContentLoading] = React.useState(true)
+  const [nextDeck, setNextDeck] = React.useState<{ id: number; title: string; hsk_level: number } | null>(() => initialNextContent?.nextDeck ?? null)
+  const [activeDeckHero, setActiveDeckHero] = React.useState<ActiveDeckHero | null>(() => initialNextContent?.activeDeckHero ?? null)
+  const [nextContentLoading, setNextContentLoading] = React.useState(() => !initialNextContent)
   const [nextContentError, setNextContentError] = React.useState(false)
   const [watermarkIndex, setWatermarkIndex] = React.useState(0)
   const [isWatermarkPopping, setIsWatermarkPopping] = React.useState(false)
-  const [nextModule, setNextModule] = React.useState<{ slug: string; title: string } | null>(null)
-  const [nextEstafet, setNextEstafet] = React.useState<{ key: string; title: string } | null>(null)
-  const [nextStory, setNextStory] = React.useState<CurrentStory | null>(null)
-  const [nextListeningSet, setNextListeningSet] = React.useState<CurrentListeningSet | null>(null)
+  const [nextModule, setNextModule] = React.useState<{ slug: string; title: string } | null>(() => initialNextContent?.nextModule ?? null)
+  const [nextEstafet, setNextEstafet] = React.useState<{ key: string; title: string } | null>(() => initialNextContent?.nextEstafet ?? null)
+  const [nextStory, setNextStory] = React.useState<CurrentStory | null>(() => initialNextContent?.nextStory ?? null)
+  const [nextListeningSet, setNextListeningSet] = React.useState<CurrentListeningSet | null>(() => initialNextContent?.nextListeningSet ?? null)
   const [lastOpenedEstafet, setLastOpenedEstafet] = React.useState<{ key: string; title: string } | null>(null)
-  const [deckQuotaMet, setDeckQuotaMet] = React.useState(false)
+  const [deckQuotaMet, setDeckQuotaMet] = React.useState(() => initialNextContent?.deckQuotaMet ?? false)
   const [runningDeckHsk, setRunningDeckHsk] = React.useState<number | null>(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("mandarin_running_hsk")
@@ -403,6 +420,7 @@ export default function DashboardPage() {
   }, [supa])
 
   const loadNextContent = React.useCallback(async () => {
+    nextContentFetchedRef.current = true
     try {
       const { data: { session } } = await supa.auth.getSession()
       const user = session?.user
@@ -447,15 +465,24 @@ export default function DashboardPage() {
           .select("key")
           .eq("user_id", user.id)
           .eq("type", "listening_session"),
-        fetch("/api/listening/sets", { cache: "no-store" })
-          .then(async (response) => {
-            if (!response.ok) return [] as ListeningDashboardSet[]
+        queryClient.fetchQuery({
+          queryKey: ["listening-sets", developerMode.enabled],
+          queryFn: async () => {
+            const response = await fetch("/api/listening/sets", { cache: "no-store" })
+            if (!response.ok) throw new Error("Failed to load listening sets")
             const result = await response.json() as { data?: ListeningDashboardSet[] }
             return Array.isArray(result.data) ? result.data : []
-          })
-          .catch(() => [] as ListeningDashboardSet[]),
+          },
+          staleTime: 2 * 60_000,
+          gcTime: 10 * 60_000,
+        }).catch(() => [] as ListeningDashboardSet[]),
       ])
-      fetchModulOverview()
+      queryClient.fetchQuery({
+        queryKey: ["modul-overview"],
+        queryFn: () => fetchModulOverview(),
+        staleTime: 2 * 60_000,
+        gcTime: 10 * 60_000,
+      })
         .then((overview) => {
           setNextModule(overview.nextStep ? { slug: overview.nextStep.slug, title: overview.nextStep.title } : null)
         })
@@ -838,7 +865,7 @@ export default function DashboardPage() {
     } finally {
       setNextContentLoading(false)
     }
-  }, [supa, developerMode.enabled])
+  }, [supa, developerMode.enabled, queryClient])
 
   const { data: stats = null, isLoading: statsLoading } = useQuery({
     queryKey: ["dashboard-stats"],
@@ -859,8 +886,71 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     loadSrsStats()
-    loadNextContent()
-  }, [loadSrsStats, loadNextContent])
+    const cached = queryClient.getQueryData<NextContentSnapshot>(nextContentQueryKey)
+    const state = queryClient.getQueryState(nextContentQueryKey)
+    const isFresh =
+      cached != null &&
+      state != null &&
+      !state.isInvalidated &&
+      Date.now() - state.dataUpdatedAt < 60_000
+
+    if (cached) {
+      setNextDeck(cached.nextDeck)
+      setActiveDeckHero(cached.activeDeckHero)
+      setNextModule(cached.nextModule)
+      setNextEstafet(cached.nextEstafet)
+      setNextStory(cached.nextStory)
+      setNextListeningSet(cached.nextListeningSet)
+      setDeckQuotaMet(cached.deckQuotaMet)
+      if (cached.runningDeckHsk !== null) {
+        setRunningDeckHsk(cached.runningDeckHsk)
+      }
+      setNextContentError(false)
+      setNextContentLoading(false)
+    }
+
+    if (!isFresh) {
+      nextContentFetchedRef.current = false
+      void loadNextContent()
+    }
+  }, [loadSrsStats, loadNextContent, queryClient, nextContentQueryKey])
+
+  React.useEffect(() => {
+    if (!nextContentFetchedRef.current || nextContentLoading || nextContentError) return
+    queryClient.setQueryData<NextContentSnapshot>(nextContentQueryKey, {
+      nextDeck,
+      activeDeckHero,
+      nextModule,
+      nextEstafet,
+      nextStory,
+      nextListeningSet,
+      deckQuotaMet,
+      runningDeckHsk,
+    })
+  }, [
+    nextContentLoading,
+    nextContentError,
+    nextDeck,
+    activeDeckHero,
+    nextModule,
+    nextEstafet,
+    nextStory,
+    nextListeningSet,
+    deckQuotaMet,
+    runningDeckHsk,
+    nextContentQueryKey,
+    queryClient,
+  ])
+
+  React.useEffect(() => {
+    const refreshNextContent = () => {
+      void loadNextContent()
+    }
+    window.addEventListener(PROGRESS_CHANGED_EVENT, refreshNextContent)
+    return () => {
+      window.removeEventListener(PROGRESS_CHANGED_EVENT, refreshNextContent)
+    }
+  }, [loadNextContent])
 
   React.useEffect(() => {
     let active = true

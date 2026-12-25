@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
 import { Lock } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -35,13 +36,18 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
   // Badge "%"/"Belum" di tiap kartu pakai skor QUIZ.
   // Buka-kunci Day berikutnya mengikuti skor QUIZ dari Day sebelumnya
   // Flashcard -> Quiz -> Nada/Menulis.
-  const [quizScores, setQuizScores] = React.useState<Record<string, number>>({})
   const [mounted, setMounted] = React.useState(false)
 
   React.useEffect(() => {
     setMounted(true)
-    getUserScoresByType("quiz").then(setQuizScores)
   }, [])
+
+  const { data: quizScores = {} } = useQuery({
+    queryKey: ["user-scores", "quiz"],
+    queryFn: () => getUserScoresByType("quiz"),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+  })
 
   return (
     <section className="flex flex-col gap-5">

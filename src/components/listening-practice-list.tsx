@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
 import { ArrowRight, Headphones, LoaderCircle, Lock, RefreshCw } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -28,27 +29,21 @@ type ListeningSet = {
 
 export function ListeningPracticeList() {
   const developerMode = useDeveloperMode()
-  const [sets, setSets] = React.useState<ListeningSet[]>([])
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState<string | null>(null)
   const [selectedHsk, setSelectedHsk] = React.useState(1)
 
-  const loadSets = React.useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
+  const { data: sets = [], isLoading: loading, error: queryError, refetch } = useQuery({
+    queryKey: ["listening-sets", developerMode.enabled],
+    staleTime: 2 * 60_000,
+    gcTime: 10 * 60_000,
+    queryFn: async () => {
       const response = await fetch("/api/listening/sets", { cache: "no-store" })
       const result = await response.json().catch(() => null)
       if (!response.ok) throw new Error(result?.error ?? "Daftar latihan gagal dimuat.")
-      setSets(Array.isArray(result?.data) ? result.data : [])
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Daftar latihan gagal dimuat.")
-    } finally {
-      setLoading(false)
-    }
-  }, [developerMode.enabled])
-
-  React.useEffect(() => { void loadSets() }, [loadSets])
+      return (Array.isArray(result?.data) ? result.data : []) as ListeningSet[]
+    },
+  })
+  const error = queryError ? (queryError instanceof Error ? queryError.message : "Daftar latihan gagal dimuat.") : null
+  const loadSets = () => refetch()
 
   const hskLevels = React.useMemo(() => [...new Set(sets.map(set => set.hsk_level).filter((level): level is number => Number.isInteger(level)))].sort((a, b) => a - b), [sets])
   React.useEffect(() => {

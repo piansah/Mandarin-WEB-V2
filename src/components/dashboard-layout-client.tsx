@@ -20,6 +20,7 @@ type DashboardLayoutClientProps = {
   children: React.ReactNode
   sidebarUser: { name: string; email: string; avatar: string }
   defaultPinned: boolean
+  isAdmin?: boolean
 }
 
 // Rute yang menjalankan pengalaman "chrome-less"nya sendiri — tanpa
@@ -44,6 +45,7 @@ export function DashboardLayoutClient({
   children,
   sidebarUser,
   defaultPinned,
+  isAdmin = false,
 }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const isChromeLess = CHROME_LESS_ROUTES.some((route) => pathname?.startsWith(route))
@@ -75,7 +77,7 @@ export function DashboardLayoutClient({
         <ActiveStudyTimeTracker pathname={pathname} />
         <StreakCelebration />
         <SidebarHoverTrigger />
-        <AppSidebar user={sidebarUser} />
+        <AppSidebar user={sidebarUser} defaultIsAdmin={isAdmin} />
         <SidebarInset className="flex h-svh flex-col overflow-hidden">
           {!hideDashboardHeader && <DashboardHeader />}
 

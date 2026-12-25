@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/browser"
+import { createClient, getClientUserId } from "@/lib/supabase/browser"
 import { localDateString } from "@/lib/local-date"
 
 // Harus sinkron dengan `type` yang dikenali di
@@ -26,6 +26,13 @@ export type ScoreType =
 type SaveResult = { error: string | null; skipped?: boolean; xpEarned?: number }
 
 const STREAK_CELEBRATION_EVENT = "mandarin:streak-celebration"
+export const PROGRESS_CHANGED_EVENT = "mandarin:progress-changed"
+
+export function emitProgressChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(PROGRESS_CHANGED_EVENT))
+  }
+}
 
 /** Mark a successfully completed session and announce the first completion of the local day. */
 export async function recordCompletedStudySession(
@@ -112,6 +119,7 @@ export async function saveUserScore(type: ScoreType, key: string, score: number,
 
   if (error) return { error: error.message }
   await recordCompletedStudySession(supa)
+  emitProgressChanged()
   return { error: null, xpEarned }
 }
 
@@ -130,21 +138,20 @@ export async function deleteUserScore(type: ScoreType, key: string): Promise<Sav
     .eq("type", type)
     .eq("key", key)
 
+  if (!error) emitProgressChanged()
   return { error: error?.message ?? null }
 }
 
 /** Ambil semua skor milik user untuk satu `type`, sebagai map key -> score. */
 export async function getUserScoresByType(type: ScoreType): Promise<Record<string, number>> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
-  if (!user) return {}
+  const userId = await getClientUserId(supa)
+  if (!userId) return {}
 
   const { data, error } = await supa
     .from("user_scores")
     .select("key, score")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("type", type)
 
   if (error || !data) return {}
@@ -168,17 +175,15 @@ export type DeckPracticeScores = {
  */
 export async function getDeckPracticeScores(deckKey: string | number): Promise<DeckPracticeScores> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
-  if (!user) {
+  const userId = await getClientUserId(supa)
+  if (!userId) {
     return { fcDone: false, quizScore: null, nadaDone: false, tulisDone: false }
   }
 
   const { data, error } = await supa
     .from("user_scores")
     .select("type, score")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("key", String(deckKey))
     .in("type", ["fc_session", "quiz", "nada_session", "tulis_session"])
 
@@ -250,17 +255,15 @@ export async function getHanziReadProgressBySet(): Promise<{
  */
 export async function getEstafetPracticeScores(setKey: string): Promise<EstafetPracticeScores> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
-  if (!user) {
+  const userId = await getClientUserId(supa)
+  if (!userId) {
     return { quizScore: null, speakingDone: false, speakingScore: null }
   }
 
   const { data, error } = await supa
     .from("user_scores")
     .select("type, score")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("key", setKey)
     .in("type", ["kal", "speaking_session"])
 
@@ -329,4 +332,5 @@ export async function saveHanziReadProgress(setKey: string, completedIds: number
     )
 
   if (error) throw error
+  emitProgressChanged()
 }

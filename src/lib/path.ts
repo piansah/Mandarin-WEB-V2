@@ -32,8 +32,8 @@ export async function fetchLearningPath(client?: SupabaseClient): Promise<PathSt
   // bersamaan agar halaman peta belajar tidak menunggu dua gelombang query.
   const hskLevels = [1, 2, 3, 4, 5, 6]
   
-  const [userRes, overview, readingSetsRes, decksRes, estafetSetsRes, ...cardCountsRes] = await Promise.all([
-    supa.auth.getUser(),
+  const [sessionRes, overview, readingSetsRes, decksRes, estafetSetsRes, ...cardCountsRes] = await Promise.all([
+    supa.auth.getSession(),
     fetchModulOverview(supa),
     supa.from("cerita_sets").select("key, hsk_level").eq("is_published", true),
     supa.from("flashcard_sets").select("id, hsk_level"),
@@ -46,7 +46,7 @@ export async function fetchLearningPath(client?: SupabaseClient): Promise<PathSt
     )
   ])
 
-  const userId = userRes.data.user?.id
+  const userId = sessionRes.data.session?.user?.id
   const scoresRes = userId
     ? await supa
       .from("user_scores")
