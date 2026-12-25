@@ -5,6 +5,7 @@
    page.tsx -- Modul - Learning Module List */
 
 import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
 import { PageLoader } from "@/components/page-loader"
 import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
@@ -21,27 +22,27 @@ type FilterKey = "active" | "all" | "completed" | "not_started"
 
 export default function ModulPage() {
   const developerMode = useDeveloperMode()
-  const [overview, setOverview] = React.useState<ModulOverview | null>(null)
-  const [loading, setLoading] = React.useState(true)
-  const [error, setError] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<FilterKey>("active")
   const [selectedHsk, setSelectedHsk] = React.useState("all")
   const [showMobileRoadmap, setShowMobileRoadmap] = React.useState(false)
 
-  React.useEffect(() => {
-    fetchModulOverview()
-      .then((data) => {
-        if (!developerMode.enabled) {
-          setOverview(data)
-          return
-        }
-        const modules = data.modules.map((module) => module.status === "locked" ? { ...module, status: "active" as const } : module)
-        setOverview({ ...data, modules, nextStep: modules.find((module) => module.status !== "completed") ?? null })
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setLoading(false))
-  }, [developerMode.enabled])
+  const { data: rawOverview, isLoading: loading, error: queryError } = useQuery({
+    queryKey: ["modul-overview"],
+    queryFn: () => fetchModulOverview(),
+    staleTime: 2 * 60_000,
+    gcTime: 10 * 60_000,
+  })
+  const error = queryError ? (queryError instanceof Error ? queryError.message : String(queryError)) : null
+
+  const overview = React.useMemo<ModulOverview | null>(() => {
+    if (!rawOverview) return null
+    if (!developerMode.enabled) return rawOverview
+    const modules = rawOverview.modules.map((module) =>
+      module.status === "locked" ? { ...module, status: "active" as const } : module,
+    )
+    return { ...rawOverview, modules, nextStep: modules.find((module) => module.status !== "completed") ?? null }
+  }, [rawOverview, developerMode.enabled])
 
   if (loading) return <PageLoader />
 

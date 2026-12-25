@@ -132,6 +132,7 @@ export default function SettingsPage() {
     const result = await updateHanziFont(selectedHanziFont)
     setSaving(false)
     if (!result.error) {
+      window.localStorage.setItem("mandarin:hanzi-font", selectedHanziFont)
       showSaveSuccess()
       loadSettings()
       // Force page reload to apply new font

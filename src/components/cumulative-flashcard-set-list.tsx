@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -39,59 +40,59 @@ export function CumulativeFlashcardSetList({
   const isLevelLocked = !!unlockedHSK && !unlockedHSK.includes(effectiveLevel);
   const visibleSets = sets.filter((set) => set.hsk_level === effectiveLevel);
 
-  const [readCounts, setReadCounts] = React.useState<Record<string, number>>(
-    {},
-  );
-  const [quizScores, setQuizScores] = React.useState<Record<string, number>>({});
+  const { data: quizScores = {} } = useQuery({
+    queryKey: ["user-scores", "quiz"],
+    queryFn: () => getUserScoresByType("quiz"),
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+  });
 
-  React.useEffect(() => {
-    async function loadProgress() {
-      const counts: Record<string, number> = {};
+  const { data: hanziProgress } = useQuery({
+    queryKey: ["hanzi-read-progress"],
+    queryFn: getHanziReadProgressBySet,
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+  });
 
-      // Database menjadi sumber utama saat online. Cache lokal hanya dipakai
-      // jika query tidak bisa dilakukan, agar data yang sengaja dihapus tidak
-      // muncul kembali dari localStorage.
-      const [hanziProgress, quizScoresData] = await Promise.all([
-        getHanziReadProgressBySet(),
-        getUserScoresByType("quiz"),
-      ]);
-
-      setQuizScores(quizScoresData);
-      sets.forEach(set => {
-        let localIds: number[] = [];
+  const readCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    sets.forEach(set => {
+      let localIds: number[] = [];
+      if (typeof window !== "undefined") {
         try {
           const stored = window.localStorage.getItem(`hanzi_read_progress:${set.key}`);
           localIds = stored ? JSON.parse(stored) : [];
         } catch {
           localIds = [];
         }
+      }
 
-        const dbRecord = hanziProgress.bySet[set.key];
-        const progressIds = hanziProgress.synced
-          ? (dbRecord?.readIds ?? [])
-          : localIds;
+      const dbRecord = hanziProgress?.bySet[set.key];
+      const progressIds = hanziProgress?.synced
+        ? (dbRecord?.readIds ?? [])
+        : localIds;
 
-        // Score 100 menandai semua kalimat selesai dibaca.
-        if (hanziProgress.synced && dbRecord?.score === 100 && set.itemCount > 0) {
-          counts[set.key] = set.itemCount;
-        } else {
-          counts[set.key] = progressIds.length;
-        }
+      if (hanziProgress?.synced && dbRecord?.score === 100 && set.itemCount > 0) {
+        counts[set.key] = set.itemCount;
+      } else {
+        counts[set.key] = progressIds.length;
+      }
+    });
+    return counts;
+  }, [sets, hanziProgress]);
 
-        if (hanziProgress.synced) {
-          if (progressIds.length > 0) {
-            window.localStorage.setItem(`hanzi_read_progress:${set.key}`, JSON.stringify(progressIds));
-          } else {
-            window.localStorage.removeItem(`hanzi_read_progress:${set.key}`);
-          }
-        }
-      });
-
-      setReadCounts(counts);
-    }
-
-    loadProgress();
-  }, [sets]);
+  React.useEffect(() => {
+    if (!hanziProgress?.synced) return;
+    sets.forEach(set => {
+      const dbRecord = hanziProgress.bySet[set.key];
+      const progressIds = dbRecord?.readIds ?? [];
+      if (progressIds.length > 0) {
+        window.localStorage.setItem(`hanzi_read_progress:${set.key}`, JSON.stringify(progressIds));
+      } else {
+        window.localStorage.removeItem(`hanzi_read_progress:${set.key}`);
+      }
+    });
+  }, [sets, hanziProgress]);
 
   return (
     <section className="flex flex-col gap-5">

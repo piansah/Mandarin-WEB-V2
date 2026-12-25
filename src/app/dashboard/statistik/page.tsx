@@ -5,6 +5,7 @@
    page.tsx -- Statistik - Learning Analytics and Charts */
 
 import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
 import { PageLoader } from "@/components/page-loader"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -44,22 +45,12 @@ function StatCard({
 }
 
 export default function StatistikPage() {
-  const [data, setData] = React.useState<StatsData | null>(null)
-  const [loading, setLoading] = React.useState(true)
-
-  React.useEffect(() => {
-    async function loadData() {
-      try {
-        const statsData = await fetchStatsData()
-        setData(statsData)
-      } catch (error) {
-        console.error("Failed to load stats:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
-    loadData()
-  }, [])
+  const { data = null, isLoading: loading } = useQuery({
+    queryKey: ["user-stats-page"],
+    queryFn: fetchStatsData,
+    staleTime: 2 * 60_000,
+    gcTime: 10 * 60_000,
+  })
 
   if (loading) {
     return <PageLoader />

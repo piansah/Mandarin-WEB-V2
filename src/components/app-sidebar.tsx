@@ -109,9 +109,11 @@ const adminItems = [
 
 export function AppSidebar({
   user,
+  defaultIsAdmin,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: { name: string; email: string; avatar: string }
+  defaultIsAdmin?: boolean
 }) {
   const pathname = usePathname()
   const activeRoute = [...learningItems, ...adminItems]
@@ -122,7 +124,7 @@ export function AppSidebar({
   const { isMobile, setOpen, setOpenMobile, pinned } = useSidebar()
   const [bugReportOpen, setBugReportOpen] = React.useState(false)
   const [logoutDialogOpen, setLogoutDialogOpen] = React.useState(false)
-  const [isAdminUser, setIsAdminUser] = React.useState(false)
+  const [isAdminUser, setIsAdminUser] = React.useState(defaultIsAdmin ?? false)
   const supabase = useSupabase()
   const closeTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -135,8 +137,9 @@ export function AppSidebar({
     }
   }, [pinned])
 
-  // Check if user is admin
+  // Check if user is admin only when server prop wasn't provided
   React.useEffect(() => {
+    if (defaultIsAdmin !== undefined) return
     async function checkAdmin() {
       try {
         const adminStatus = await isAdmin()
@@ -147,7 +150,7 @@ export function AppSidebar({
       }
     }
     checkAdmin()
-  }, [])
+  }, [defaultIsAdmin])
 
   const clearCloseTimeout = React.useCallback(() => {
     if (closeTimeoutRef.current) {

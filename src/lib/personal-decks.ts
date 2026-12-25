@@ -11,7 +11,7 @@
  * sama): personal_themes, personal_decks, personal_cards, personal_favorites.
  */
 
-import { createClient } from "@/lib/supabase/browser"
+import { createClient, getClientSessionUser } from "@/lib/supabase/browser"
 
 export type PersonalTheme = {
   id: number
@@ -58,6 +58,12 @@ export type FavoriteCard = {
   created_at: string
 }
 
+async function getReadUser() {
+  const supa = createClient()
+  const user = await getClientSessionUser(supa)
+  return { supa, user }
+}
+
 async function requireUser() {
   const supa = createClient()
   const {
@@ -71,7 +77,7 @@ async function requireUser() {
 ══════════════════════════════════════════ */
 
 export async function listThemes(): Promise<PersonalTheme[]> {
-  const { supa, user } = await requireUser()
+  const { supa, user } = await getReadUser()
   if (!user) return []
   const { data, error } = await supa
     .from("personal_themes")
@@ -190,7 +196,7 @@ export async function deleteCard(id: string): Promise<{ error: string | null }> 
 ══════════════════════════════════════════ */
 
 export async function listFavorites(): Promise<FavoriteCard[]> {
-  const { supa, user } = await requireUser()
+  const { supa, user } = await getReadUser()
   if (!user) return []
   const { data, error } = await supa
     .from("personal_favorites")

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PageLoader } from "@/components/page-loader"
 
 import * as React from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
@@ -89,20 +90,19 @@ async function compressAvatarImage(file: File): Promise<File> {
 }
 
 export default function ProfilePage() {
-  const [profile, setProfile] = React.useState<UserProfile | null>(null)
-  const [loading, setLoading] = React.useState(true)
+  const queryClient = useQueryClient()
   const [uploading, setUploading] = React.useState(false)
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null)
   const [selectedBadge, setSelectedBadge] = React.useState<BadgeKey | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const router = useRouter()
 
-  React.useEffect(() => {
-    fetchUserProfile().then((p) => {
-      setProfile(p)
-      setLoading(false)
-    })
-  }, [])
+  const { data: profile = null, isLoading: loading } = useQuery({
+    queryKey: ["user-profile"],
+    queryFn: fetchUserProfile,
+    staleTime: 2 * 60_000,
+    gcTime: 10 * 60_000,
+  })
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click()
@@ -133,8 +133,8 @@ export default function ProfilePage() {
         toast.error("Gagal upload: " + result.error)
         setPreviewUrl(null)
       } else {
-        setProfile((prev) =>
-          prev ? { ...prev, customAvatarUrl: result.url } : prev
+        queryClient.setQueryData<UserProfile | null>(["user-profile"], (prev) =>
+          prev ? { ...prev, customAvatarUrl: result.url } : prev,
         )
       }
     } catch (error) {

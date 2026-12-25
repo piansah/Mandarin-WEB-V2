@@ -66,14 +66,28 @@ export async function proxy(request: NextRequest) {
   // sama seperti di project lama.
   const isPlacementRoute = request.nextUrl.pathname.startsWith("/dashboard/placement")
   if (isDashboard && user && !isPlacementRoute) {
-    const { data: profile } = await supabase
-      .from("user_profile")
-      .select("has_seen_onboarding")
-      .eq("user_id", user.id)
-      .maybeSingle()
+    const onboardingCookie = request.cookies.get("mandarin_onboarding_seen")?.value
+    if (onboardingCookie !== user.id) {
+      const { data: profile } = await supabase
+        .from("user_profile")
+        .select("has_seen_onboarding")
+        .eq("user_id", user.id)
+        .maybeSingle()
 
-    if (profile && profile.has_seen_onboarding === false) {
-      return NextResponse.redirect(new URL("/dashboard/placement", request.url))
+      if (profile && profile.has_seen_onboarding === false) {
+        const redirectResponse = NextResponse.redirect(new URL("/dashboard/placement", request.url))
+        if (onboardingCookie) redirectResponse.cookies.delete("mandarin_onboarding_seen")
+        return redirectResponse
+      }
+
+      if (profile?.has_seen_onboarding === true) {
+        response.cookies.set("mandarin_onboarding_seen", user.id, {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 30,
+        })
+      }
     }
   }
 

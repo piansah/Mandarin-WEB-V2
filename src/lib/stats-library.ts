@@ -9,7 +9,7 @@
  * - Pencapaian (achievements)
  */
 
-import { createClient } from "@/lib/supabase/browser"
+import { createClient, getClientUserId } from "@/lib/supabase/browser"
 import { localDateString, shiftDateString } from "@/lib/local-date"
 import { fetchHskVocabularyProgress, type HskVocabularyProgress } from "@/lib/hsk-vocabulary-progress"
 
@@ -309,10 +309,8 @@ async function fetchAchievements(supa: SupabaseClient, userId: string, totalHskW
  */
 export async function fetchStatsData(): Promise<StatsData | null> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
-  if (!user) return null
+  const userId = await getClientUserId(supa)
+  if (!userId) return null
 
   // Ambil data streak
   const since = (() => {
@@ -323,9 +321,9 @@ export async function fetchStatsData(): Promise<StatsData | null> {
   monthStart.setDate(1)
   const monthStartStr = localDateString(monthStart)
   const [streakRes, studyTimeRes, hskProgressResult] = await Promise.all([
-    supa.from("daily_streaks").select("date").eq("user_id", user.id).gte("date", since),
-    supa.from("user_study_time").select("study_date, active_seconds").eq("user_id", user.id),
-    fetchHskProgress(supa, user.id),
+    supa.from("daily_streaks").select("date").eq("user_id", userId).gte("date", since),
+    supa.from("user_study_time").select("study_date, active_seconds").eq("user_id", userId),
+    fetchHskProgress(supa, userId),
   ])
 
   const streakData = streakRes.data
@@ -346,10 +344,10 @@ export async function fetchStatsData(): Promise<StatsData | null> {
   // Ambil semua data statistik secara paralel
   const [weeklyActivity, accuracyData, difficultWords, achievements] =
     await Promise.all([
-      fetchWeeklyActivity(supa, user.id, hskProgressResult.summary.learned, studyTimeRows),
-      fetchAccuracyData(supa, user.id),
-      fetchDifficultWords(supa, user.id),
-      fetchAchievements(supa, user.id, hskProgressResult.summary.learned),
+      fetchWeeklyActivity(supa, userId, hskProgressResult.summary.learned, studyTimeRows),
+      fetchAccuracyData(supa, userId),
+      fetchDifficultWords(supa, userId),
+      fetchAchievements(supa, userId, hskProgressResult.summary.learned),
     ])
 
   return {

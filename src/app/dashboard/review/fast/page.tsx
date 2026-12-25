@@ -6,6 +6,7 @@
 
 import * as React from "react"
 import { useSupabase } from "@/hooks/use-supabase"
+import { getClientUserId } from "@/lib/supabase/browser"
 import { fetchDueFlashcards, recordSrsReviewBatch, SRS_REVIEW_BATCH_SIZE, type DueFlashcard, type SrsState } from "@/lib/srs"
 import { recordCompletedStudySession } from "@/lib/user-scores"
 import { SwipeFlashcardSession, type SwipeFlashcard } from "@/components/swipe-flashcard-session"
@@ -56,14 +57,15 @@ export default function FastReviewPage() {
     stats: { mudah: number; lupa: number; sulit: number; ingat: number },
     reviews: { cardId: string; quality: 0 | 3 | 4 | 5; state: SrsState }[]
   ) => {
-    const { data: { user } } = await supa.auth.getUser()
-    if (!user) throw new Error("Sesi login berakhir sebelum penilaian tersimpan.")
+    void stats
+    const resolvedUserId = userId ?? await getClientUserId(supa)
+    if (!resolvedUserId) throw new Error("Sesi login berakhir sebelum penilaian tersimpan.")
 
     if (reviews.length > 0) {
-      await recordSrsReviewBatch(supa, user.id, reviews)
-      await recordCompletedStudySession(supa)
+      await recordSrsReviewBatch(supa, resolvedUserId, reviews)
+      void recordCompletedStudySession(supa)
     }
-  }, [supa])
+  }, [supa, userId])
 
   const wordDetailPath = React.useCallback((card: SwipeFlashcard) => {
     if (card.setId == null) return null

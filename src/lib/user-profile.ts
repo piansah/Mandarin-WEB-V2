@@ -12,7 +12,7 @@
  * Badge diberikan berdasarkan pencapaian spesifik (streak, quiz, dll).
  */
 
-import { createClient } from "@/lib/supabase/browser"
+import { createClient, getClientSessionUser } from "@/lib/supabase/browser"
 import { localDateString, shiftDateString } from "@/lib/local-date"
 import { TIER_ORDER, fetchUnlockedTiers, type Tier } from "@/lib/tier-unlock"
 import { fetchHskVocabularyProgress } from "@/lib/hsk-vocabulary-progress"
@@ -300,9 +300,7 @@ async function fetchCompletedModuleBadges(
 
 export async function fetchUserProfile(): Promise<UserProfile | null> {
   const supa = createClient()
-  const {
-    data: { user },
-  } = await supa.auth.getUser()
+  const user = await getClientSessionUser(supa)
   if (!user) return null
 
   const [profileRes, statsRpcRes, streakRes, wordsMastered, hskProgress, quizCountRes, unlockedTiers, deckRes, quizScores, completedModuleBadges] =

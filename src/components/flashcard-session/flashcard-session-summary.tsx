@@ -24,6 +24,7 @@ type Props = {
     remainingCount: number
     onContinue: () => void
     onRetrySave: () => void
+    onAwaitSave?: () => Promise<boolean>
     saveStatus: "idle" | "saving" | "saved" | "error"
   }
 }
@@ -44,6 +45,7 @@ export function FlashcardSessionSummary({
   reviewBatch
 }: Props) {
   const router = useRouter()
+  const [pendingAction, setPendingAction] = React.useState<"finish" | "continue" | null>(null)
   const totalRated = mudah + ingat + sulit + lupa
   const finalAccuracy = totalRated > 0 ? Math.round(((mudah + ingat) / totalRated) * 100) : 0
   const ringColor = finalAccuracy >= 80 ? "#34d399" : finalAccuracy >= 50 ? "#f59e0b" : "#f87171"
@@ -77,9 +79,34 @@ export function FlashcardSessionSummary({
   }
 
   if (reviewBatch) {
-    const { sessionNumber, totalSessions, remainingCount, onContinue, onRetrySave, saveStatus } = reviewBatch
-    const saved = saveStatus === "saved"
+    const { sessionNumber, totalSessions, remainingCount, onContinue, onRetrySave, onAwaitSave, saveStatus } = reviewBatch
+    const isError = saveStatus === "error"
     const hasMore = remainingCount > 0
+
+    async function handleFinishAction() {
+      if (pendingAction) return
+      if (saveStatus === "saved" || !onAwaitSave) {
+        router.replace("/dashboard")
+        return
+      }
+      setPendingAction("finish")
+      const ok = await onAwaitSave()
+      setPendingAction(null)
+      if (ok) router.replace("/dashboard")
+    }
+
+    async function handleContinueAction() {
+      if (pendingAction) return
+      if (saveStatus === "saved" || !onAwaitSave) {
+        onContinue()
+        return
+      }
+      setPendingAction("continue")
+      const ok = await onAwaitSave()
+      setPendingAction(null)
+      if (ok) onContinue()
+    }
+
     return (
       <div className="flashcard-result relative flex flex-col flex-1 items-center justify-center gap-5 sm:gap-7 p-4 sm:p-8 bg-background overflow-y-auto overflow-x-hidden min-h-0">
         <ResultWatermark className="flashcard-result-watermark" />
@@ -88,10 +115,11 @@ export function FlashcardSessionSummary({
           <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Sesi {sessionNumber} dari {totalSessions} selesai</h2>
           <p className="text-sm text-muted-foreground">{totalRated} kosakata dinilai</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {saveStatus === "saving" && "Menyimpan penilaian sesi…"}
-            {saveStatus === "error" && "Penilaian belum tersimpan. Coba simpan ulang."}
-            {saved && hasMore && `${remainingCount} kosakata masih menunggu review.`}
-            {saved && !hasMore && "Sesi review selesai."}
+            {isError
+              ? "Penilaian belum tersimpan. Coba simpan ulang."
+              : hasMore
+                ? `${remainingCount} kosakata masih menunggu review.`
+                : "Sesi review selesai."}
           </p>
         </div>
 
@@ -157,17 +185,21 @@ export function FlashcardSessionSummary({
             💡 {getStudyTip(finalAccuracy, lupa)}
           </div>
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
-          {saveStatus === "error" ? (
+          {isError ? (
             <Button className="h-14 w-full sm:w-auto sm:min-w-[180px] rounded-2xl text-base font-semibold" onClick={onRetrySave}>Coba simpan lagi</Button>
-          ) : saved && hasMore ? (
+          ) : hasMore ? (
             <>
-              <Button variant="outline" className="h-14 flex-1 rounded-2xl text-base font-semibold" onClick={() => router.replace("/dashboard")}>Selesai dulu</Button>
-              <Button className="h-14 flex-1 rounded-2xl text-base font-semibold" onClick={onContinue}>Lanjutkan sesi berikutnya</Button>
+              <Button variant="outline" className="h-14 flex-1 rounded-2xl text-base font-semibold" disabled={pendingAction !== null} onClick={() => void handleFinishAction()}>
+                {pendingAction === "finish" ? "Menyimpan…" : "Selesai dulu"}
+              </Button>
+              <Button className="h-14 flex-1 rounded-2xl text-base font-semibold" disabled={pendingAction !== null} onClick={() => void handleContinueAction()}>
+                {pendingAction === "continue" ? "Menyimpan…" : "Lanjutkan sesi berikutnya"}
+              </Button>
             </>
-          ) : saved ? (
-            <Button className="h-14 w-full sm:w-auto sm:min-w-[180px] rounded-full text-base font-semibold" onClick={() => router.replace("/dashboard")}>Selesai</Button>
           ) : (
-            <Button variant="outline" className="h-14 w-full sm:w-auto sm:min-w-[180px] rounded-2xl text-base font-semibold" disabled>Sedang menyimpan…</Button>
+            <Button className="h-14 w-full sm:w-auto sm:min-w-[180px] rounded-full text-base font-semibold" disabled={pendingAction !== null} onClick={() => void handleFinishAction()}>
+              {pendingAction === "finish" ? "Menyimpan…" : "Selesai"}
+            </Button>
           )}
           </div>
         </div>
