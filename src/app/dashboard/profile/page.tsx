@@ -180,17 +180,18 @@ export default function ProfilePage() {
   return (
     <div className="flex flex-col gap-6 p-6 max-w-6xl mx-auto">
       {/* Profile Card */}
-      <Card className="relative isolate overflow-visible border-white/20 bg-slate-950 text-white">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]">
+      <Card className="relative isolate rounded-2xl border-white/20 bg-slate-950 text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 rounded-2xl overflow-hidden bg-black">
           <Image
             src="/backround%20profile.jpeg"
             alt=""
             fill
             priority
             sizes="(max-width: 768px) 100vw, 1152px"
+            unoptimized
             className="object-cover object-center opacity-65"
           />
-          <div className="absolute inset-0 bg-slate-950/55" />
+          <div className="absolute inset-0 bg-black/20 dark:bg-black/35" />
         </div>
         <CardContent className="relative z-10 p-6 text-white">
           <div className="flex flex-col md:flex-row gap-6 items-center md:items-start text-center md:text-left">

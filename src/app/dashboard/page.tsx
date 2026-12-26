@@ -1047,7 +1047,7 @@ export default function DashboardPage() {
     : null)
 
   const renderSessionCover = (src: string, alt: string, badge: string) => (
-    <div className="relative h-75 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-40">
+    <div className="relative h-70 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-40">
       <Image
         src={src}
         alt={alt}
@@ -1073,7 +1073,7 @@ export default function DashboardPage() {
       {renderSessionCover("/dashboard/modul.jpeg", "Ilustrasi aktivitas Modul", "MODUL")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
-        <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar" : "Materi belajar Mandarin"}</p>
+        <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar pada modul yang tersedia" : "Materi belajar Mandarin"}</p>
         <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard("/dashboard/modul")}>Buka Modul</Button>
       </CardContent>
     </Card>,
@@ -1171,7 +1171,7 @@ export default function DashboardPage() {
           <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/60 bg-card sm:min-h-60 lg:order-none lg:min-h-64">
             <div className="pointer-events-none absolute inset-0 bg-black">
               <Image src="/banner-dashboard.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="100vw" unoptimized className="object-cover object-center opacity-65" />
-              <div className="absolute inset-0 bg-black/35" />
+              <div className="absolute inset-0 bg-black/20 dark:bg-black/35" />
             </div>
             <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:max-w-[52%] sm:gap-3 sm:p-7 lg:min-h-64">
               <div>
