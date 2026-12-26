@@ -22,10 +22,9 @@ import {
 } from "@/components/ui/drawer"
 import { Music, Layers, Edit2, ListChecks, CheckCircle2 } from "lucide-react"
 import { TonePinyin } from "@/components/tone-pinyin"
-import { cancelTtsPrefetch, prefetchTtsBatch, speakMandarin } from "@/lib/tts"
+import { cancelTtsPrefetch, getListVoiceId, prefetchTtsBatch, speakMandarin } from "@/lib/tts"
 import { fetchCharacterDictionary } from "@/lib/character-dictionary"
 import { getTone, isHanzi, IDS_LABELS, decompParts } from "@/lib/hanzi-utils"
-import { useSidebar } from "@/components/ui/sidebar"
 import type { Card, DetailTab, ExampleSentence, CompoundWord, DictionaryEntry, DictionaryMap, DeckMeta } from "./types"
 import { ColorPinyin } from "./components"
 import { HskBadge } from "@/components/hsk-badge"
@@ -59,14 +58,6 @@ export default function FlashcardDeckPage() {
   const searchParams = useSearchParams()
   const developerMode = useDeveloperMode()
   const deckId = Number(params.id)
-  const { pinned, isMobile } = useSidebar()
-
-  // The sidebar floats as an overlay, but when pinned open on desktop it
-  // takes up real layout space — offset the fixed footer to match.
-  // On mobile the sidebar is always an overlay (Sheet), so the persisted
-  // `pinned` cookie must NOT push the footer off-screen there, otherwise
-  // this bar collapses to a thin strip pinned to the right edge.
-  const sidebarOffset = pinned && !isMobile ? '280px' : '0px'
 
   const supa = useSupabase()
   const [deck, setDeck] = React.useState<DeckMeta | null>(null)
@@ -412,7 +403,7 @@ export default function FlashcardDeckPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen pb-28 relative">
+    <div className="flex flex-col min-h-full relative">
       {/* Header sticky */}
       <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-md border-b border-border/40 px-6 py-4">
         <h1 className="text-lg font-bold text-primary truncate">{deck?.title}</h1>
@@ -422,7 +413,7 @@ export default function FlashcardDeckPage() {
       </div>
 
       {/* Card List */}
-      <div ref={listRef} className="mx-auto w-full max-w-6xl px-6 pt-4">
+      <div ref={listRef} className="mx-auto w-full max-w-6xl px-6 pt-4 pb-4">
         <div className="flex flex-col gap-2">
           {cards.length === 0 && (
             <p className="text-center text-muted-foreground text-sm py-12">Tidak ada kosakata ditemukan</p>
@@ -437,7 +428,7 @@ export default function FlashcardDeckPage() {
                 card={card}
                 count={index + 1}
                 isScrolling={isScrolling}
-                onSpeak={() => speakMandarin(card.hanzi)}
+                onSpeak={() => speakMandarin(card.hanzi, { voiceId: getListVoiceId(index) })}
                 onOpen={() => openDetail(card)}
                 onReport={() => setReportCard(card)}
               />
@@ -448,8 +439,8 @@ export default function FlashcardDeckPage() {
 
       {/* Sticky Bottom Bar */}
       <div
-        className="fixed bottom-0 right-0 z-30 bg-background/95 backdrop-blur-md border-t border-border/40 transition-[left] duration-200 ease-linear"
-        style={{ left: sidebarOffset, paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="sticky bottom-0 z-30 mt-auto bg-background/95 backdrop-blur-md border-t border-border/40"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="mx-auto w-full max-w-6xl px-6 py-4">
           <Drawer onOpenChange={(open) => { if (open) refreshScores() }} onOpenChangeComplete={(open) => { if (open) refreshScores() }}>

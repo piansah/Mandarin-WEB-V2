@@ -286,6 +286,20 @@ function getNextVoice(text: string): TtsVoice {
   return selectedVoice?.provider === "edge" ? selectedVoice : edgeNeuralVoices[0]
 }
 
+const listVoiceOrder = [
+  "zh-CN-XiaoxiaoNeural", // P
+  "zh-CN-YunxiNeural",    // L
+  "zh-CN-XiaoyiNeural",   // P
+  "zh-CN-YunyangNeural",  // L
+  "zh-CN-XiaoxuanNeural", // P
+  "zh-CN-YunjianNeural",  // L
+]
+
+export function getListVoiceId(index: number): string | undefined {
+  // Rotasi dimatikan: biarkan speakMandarin memakai suara pilihan.
+  return rotateVoices ? listVoiceOrder[index % listVoiceOrder.length] : undefined
+}
+
 function storedUrl(text: string, voiceId: string, extension: "mp3" | "json") {
   if (!STORAGE_BASE || text.length > MAX_STORED_CHARS) return null
   return `${STORAGE_BASE}/${ttsStorageKey(voiceId, text)}.${extension}`
@@ -812,7 +826,7 @@ function speakWithBrowserTTS(text: string, rate: number, voice?: SpeechSynthesis
   window.speechSynthesis.speak(utterance)
 }
 
-export async function speakMandarin(text: string, options: { silent?: boolean; rate?: number } = {}) {
+export async function speakMandarin(text: string, options: { silent?: boolean; rate?: number; voiceId?: string } = {}) {
   if (!text.trim()) return
 
   pendingParagraph = null
@@ -832,28 +846,31 @@ export async function speakMandarin(text: string, options: { silent?: boolean; r
   if (!options.silent && speed) showSpeedBadge(firstTap ? "🔊 Normal" : speed.label, firstTap)
   const effectiveRate = options.rate ?? speed?.rate ?? 0.9
 
-  const voiceToUse = getNextVoice(text)
+  const voiceId = options.voiceId ?? getNextVoice(text).id
+  const normalized = text.trim()
+  // Kalau suara ditentukan, jangan putar URL cache milik suara lain.
+  const canUseStored = !options.voiceId ||
+    storedAudioUrls.get(`${voiceId}\u0000${normalized}`) === storedUrl(normalized, voiceId, "mp3")
 
-  if (voiceToUse && "provider" in voiceToUse && voiceToUse.provider === "edge") {
-    // Tidak boleh ada await sebelum baris ini (aturan autoplay iOS).
-    if (await playStoredAudio(text.trim(), voiceToUse.id, effectiveRate, undefined, trace)) return
-    if (tapSpeakId !== pendingTapSpeakId) return
+  // Tidak boleh ada await sebelum baris ini (aturan autoplay iOS).
+  if (canUseStored && await playStoredAudio(normalized, voiceId, effectiveRate, undefined, trace)) return
+  if (tapSpeakId !== pendingTapSpeakId) return
 
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        await speakWithEdgeTTS(text, voiceToUse.id, effectiveRate, undefined, trace)
-        currentText = null
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const allowAlternate = options.voiceId === undefined && rotateVoices
+      await speakWithEdgeTTS(text, voiceId, effectiveRate, undefined, trace, allowAlternate)
+      currentText = null
+      return
+    } catch (error) {
+      if (tapSpeakId !== pendingTapSpeakId) return
+      if (attempt === 1) {
+        console.warn("Edge TTS failed after retry:", error)
+        if (!options.silent && firstTap) showSpeedBadge("🔊 Normal · tap lagi", true)
         return
-      } catch (error) {
-        if (tapSpeakId !== pendingTapSpeakId) return
-        if (attempt === 1) {
-          console.warn("Edge TTS failed after retry:", error)
-          if (!options.silent && firstTap) showSpeedBadge("🔊 Normal · tap lagi", true)
-          return
-        }
-        await new Promise(resolve => setTimeout(resolve, 250))
-        if (tapSpeakId !== pendingTapSpeakId) return
       }
+      await new Promise(resolve => setTimeout(resolve, 250))
+      if (tapSpeakId !== pendingTapSpeakId) return
     }
   }
 }
