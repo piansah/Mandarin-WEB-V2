@@ -165,7 +165,7 @@ export default function SettingsPage() {
   async function handleSignOut() {
     if (!confirm("Yakin ingin keluar?")) return
     await signOut()
-    router.push("/login")
+    router.push("/")
     router.refresh()
   }
 

@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ServiceWorkerProvider } from "@/components/service-worker-provider"
 import { HanziFontProvider } from "@/components/hanzi-font-provider";
 import { ReactQueryProvider } from "@/components/query-provider";
+import { GuestProvider } from "@/contexts/guest-context";
 import Script from "next/script";
 
 export const metadata: Metadata = {
@@ -55,16 +56,18 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <ReactQueryProvider>
-            <HanziFontProvider>
-              <TooltipProvider>
-                <ServiceWorkerProvider>
-                  {children}
-                </ServiceWorkerProvider>
-              </TooltipProvider>
-            </HanziFontProvider>
-          </ReactQueryProvider>
-          <Toaster />
+          <GuestProvider>
+            <ReactQueryProvider>
+              <HanziFontProvider>
+                <TooltipProvider>
+                  <ServiceWorkerProvider>
+                    {children}
+                  </ServiceWorkerProvider>
+                </TooltipProvider>
+              </HanziFontProvider>
+            </ReactQueryProvider>
+            <Toaster />
+          </GuestProvider>
         </ThemeProvider>
       </body>
     </html>

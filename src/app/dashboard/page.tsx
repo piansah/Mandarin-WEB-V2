@@ -50,6 +50,7 @@ import { fetchLearningPath, type PathStep } from "@/lib/path"
 import { getCeritaProgress } from "@/lib/cerita-progress"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { useGuest } from "@/contexts/guest-context"
 import {
   getSrsStatsDirtyVersion,
   readSrsStatsCache,
@@ -239,6 +240,7 @@ function DashboardImageCard({
 export default function DashboardPage() {
   const supa = useSupabase()
   const developerMode = useDeveloperMode()
+  const { isGuest, promptLogin } = useGuest()
   const queryClient = useQueryClient()
   const nextContentQueryKey = React.useMemo(
     () => ["dashboard-next-content", developerMode.enabled] as const,
@@ -282,6 +284,7 @@ export default function DashboardPage() {
   }, [supa])
 
   const loadSrsStats = React.useCallback(async (forceRefresh = false) => {
+    if (isGuest) return // Skip for guest users
     const loadId = ++srsStatsLoadIdRef.current
     try {
       const { data: { session } } = await supa.auth.getSession()
@@ -408,9 +411,10 @@ export default function DashboardPage() {
     } catch (e) {
       // Silent error handling
     }
-  }, [supa])
+  }, [supa, isGuest])
 
   const loadNextContent = React.useCallback(async () => {
+    if (isGuest) return // Skip for guest users
     nextContentFetchedRef.current = true
     try {
       const { data: { session } } = await supa.auth.getSession()
@@ -856,19 +860,21 @@ export default function DashboardPage() {
     } finally {
       setNextContentLoading(false)
     }
-  }, [supa, developerMode.enabled, queryClient])
+  }, [supa, developerMode.enabled, queryClient, isGuest])
 
   const { data: stats = null, isLoading: statsLoading } = useQuery({
     queryKey: ["dashboard-stats"],
     queryFn: () => fetchDashboardStats(),
     staleTime: 60_000,
     gcTime: 10 * 60_000,
+    enabled: !isGuest, // Disable query for guest users
   })
   const { data: learningPath = [] } = useQuery({
     queryKey: ["dashboard-learning-path"],
     queryFn: () => fetchLearningPath(),
     staleTime: 60_000,
     gcTime: 10 * 60_000,
+    enabled: !isGuest, // Disable query for guest users
   })
 
   React.useEffect(() => {
@@ -876,6 +882,7 @@ export default function DashboardPage() {
   }, [statsLoading])
 
   React.useEffect(() => {
+    if (isGuest) return // Skip database calls for guest users
     loadSrsStats()
     const cached = queryClient.getQueryData<NextContentSnapshot>(nextContentQueryKey)
     const state = queryClient.getQueryState(nextContentQueryKey)
@@ -904,7 +911,7 @@ export default function DashboardPage() {
       nextContentFetchedRef.current = false
       void loadNextContent()
     }
-  }, [loadSrsStats, loadNextContent, queryClient, nextContentQueryKey])
+  }, [isGuest, loadNextContent, queryClient, nextContentQueryKey])
 
   React.useEffect(() => {
     if (!nextContentFetchedRef.current || nextContentLoading || nextContentError) return
@@ -1029,7 +1036,7 @@ export default function DashboardPage() {
     return <PageLoader />
   }
 
-  if (!stats) {
+  if (!stats && !isGuest) {
     return (
       <div className="mx-auto w-full max-w-6xl px-6 py-6">
         <p className="text-sm text-muted-foreground">Data dashboard belum dapat dimuat. Periksa koneksi lalu segarkan halaman.</p>
@@ -1150,17 +1157,17 @@ export default function DashboardPage() {
         </div>
         <h1 className="text-3xl sm:text-4xl font-normal tracking-tight">
           <span className="text-foreground/90">Halo, </span>
-          <span className="font-medium text-foreground capitalize">{stats.displayName.toLowerCase()}</span>
+          <span className="font-medium text-foreground capitalize">{stats?.displayName?.toLowerCase() || "Sahabat Mandarin"}</span>
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground mt-0.5">
           Ayo lanjutkan perjalanan belajar Mandarinmu!
         </p>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="text-primary border-primary/30 bg-primary/5">
-            {stats.tierLabel}
+            {stats?.tierLabel || "Pemula"}
           </Badge>
           <Badge variant="outline" className="border-muted-foreground/30">
-            {stats.tierHsk}
+            {stats?.tierHsk || "HSK 1"}
           </Badge>
         </div>
       </div>
@@ -1175,8 +1182,8 @@ export default function DashboardPage() {
             </div>
             <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:max-w-[52%] sm:gap-3 sm:p-7 lg:min-h-64">
               <div>
-                <h2 className="text-lg font-bold leading-tight tracking-tight text-white sm:text-2xl lg:text-3xl">Tingkatkan dirimu setiap hari<span className="mt-1 block text-primary">Terus maju!</span></h2>
-                <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-white/80 sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats.displayName}.</p>
+                <h2 className="text-lg font-bold leading-tight tracking-tight text-white sm:text-2xl lg:text-3xl"><span className="whitespace-nowrap">Tingkatkan dirimu setiap hari</span> <span className="text-primary block">Terus maju!</span></h2>
+                <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-white/80 sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats?.displayName || "Sahabat Mandarin"}.</p>
               </div>
               <Button className="dashboard-cta w-fit rounded-full whitespace-nowrap px-3 text-[10px] leading-tight sm:px-4 sm:text-sm" onClick={() => router.push("/dashboard/path")}>
                 MULAI BELAJAR <ArrowRight className="size-3 sm:size-4" aria-hidden="true" />
@@ -1228,7 +1235,7 @@ export default function DashboardPage() {
                 <div>
                   <div className="mb-3 flex w-full items-center justify-between">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-bold text-foreground sm:text-3xl">{stats.streak}</span>
+                      <span className="text-2xl font-bold text-foreground sm:text-3xl">{stats?.streak ?? 0}</span>
                       <span className="text-xs text-muted-foreground">hari beruntun</span>
                     </div>
                     <Flame className="h-5 w-5 text-primary drop-shadow-md" />
@@ -1237,7 +1244,7 @@ export default function DashboardPage() {
 
                 <div className="flex w-full justify-center px-1">
                   <div className="relative z-10 grid grid-cols-7 gap-4">
-                    {stats.weekDots.map((dot, i) => (
+                    {(stats?.weekDots || Array.from({ length: 7 }, (_, i) => ({ day: ['S', 'S', 'R', 'K', 'J', 'S', 'M'][i], active: false, isToday: i === 6 }))).map((dot, i) => (
                       <div
                         key={i}
                         className="flex flex-col items-center gap-1.5"
@@ -1266,11 +1273,11 @@ export default function DashboardPage() {
 
                 <div className="mt-3 grid w-full grid-cols-2 gap-2">
                   <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
-                    <div className="text-lg font-bold leading-tight text-foreground">{stats.bestStreak}</div>
+                    <div className="text-lg font-bold leading-tight text-foreground">{stats?.bestStreak ?? 0}</div>
                     <div className="mt-1 text-[10px] text-muted-foreground">Streak terbaik</div>
                   </div>
                   <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
-                    <div className="text-lg font-bold leading-tight text-foreground">{stats.consistency}%</div>
+                    <div className="text-lg font-bold leading-tight text-foreground">{stats?.consistency ?? 0}%</div>
                     <div className="mt-1 text-[10px] text-muted-foreground">Konsistensi</div>
                   </div>
                 </div>
@@ -1298,7 +1305,7 @@ export default function DashboardPage() {
                         </div>
 
                         {/* HSK Filter Pill Dropdown */}
-                        {srsStats?.hskLevels && srsStats.hskLevels.length > 0 && (
+                        {(srsStats?.hskLevels && srsStats.hskLevels.length > 0) ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger data-bottom-accent="off" className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 hover:bg-muted/70 text-xs font-semibold text-foreground transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0">
                               <span>HSK {activeLevel}</span>
@@ -1316,13 +1323,25 @@ export default function DashboardPage() {
                               ))}
                             </DropdownMenuContent>
                           </DropdownMenu>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 text-xs font-semibold text-foreground shrink-0">
+                            HSK {activeLevel}
+                          </span>
                         )}
                       </div>
                     </CardHeader>
                     <div className="mx-6 h-px bg-border/50" />
                     <CardContent className="pt-3 px-3.5 sm:px-4">
-                      {srsStats ? (() => {
-                        const activeData = activeSrsData ?? srsStats
+                      {(() => {
+                        const activeData = activeSrsData ?? srsStats ?? {
+                          mudah: 0,
+                          ingat: 0,
+                          sulit: 0,
+                          lupa: 0,
+                          notStarted: 0,
+                          totalCards: 0,
+                          due: 0,
+                        }
 
                         const { mudah, ingat, sulit, lupa, notStarted, totalCards, due } = activeData
                         const reviewed = mudah + ingat + sulit + lupa
@@ -1337,6 +1356,9 @@ export default function DashboardPage() {
                           { value: lupa, color: "#ef4444", label: "Lupa" },
                           { value: notStarted, color: "#374151", label: "Belum" },
                         ].filter(s => s.value > 0)
+
+                        // If no data, show empty gray circle
+                        const hasData = segments.length > 0
 
                         const total = totalCards || 1
                         const R = 52, cx = 64, cy = 64, strokeW = 16
@@ -1370,7 +1392,7 @@ export default function DashboardPage() {
                                   {/* track */}
                                   <circle cx={cx} cy={cy} r={R} fill="none" stroke="currentColor"
                                     strokeWidth={strokeW} className="text-muted/30" />
-                                  {arcs.map((arc, i) => (
+                                  {hasData && arcs.map((arc, i) => (
                                     <circle key={i} cx={cx} cy={cy} r={R} fill="none"
                                       stroke={arc.color} strokeWidth={strokeW}
                                       strokeDasharray={`${arc.dash} ${arc.gap}`}
@@ -1389,7 +1411,7 @@ export default function DashboardPage() {
                                     className="text-foreground"
                                     style={{ fontSize: "24px", fontWeight: 700 }}
                                   >
-                                    {pctDikuasai}%
+                                    {hasData ? pctDikuasai : 0}%
                                   </text>
                                   <text
                                     x="64"
@@ -1422,7 +1444,7 @@ export default function DashboardPage() {
                                   </div>
                                 ))}
                                 <p className="text-xs text-muted-foreground text-center pt-1">
-                                  {mudah + ingat} dari {totalCards} kosakata dikuasai
+                                  {hasData ? `${mudah + ingat} dari ${totalCards} kosakata dikuasai` : "Belum ada kosakata dipelajari"}
                                 </p>
                               </div>
                             </div>
@@ -1445,11 +1467,7 @@ export default function DashboardPage() {
                             ) : null}
                           </div>
                         )
-                      })() : (
-                        <div className="flex items-center justify-center py-12 text-muted-foreground">
-                          <span className="text-sm">Memuat statistik...</span>
-                        </div>
-                      )}
+                      })()}
                     </CardContent>
                   </>
                 )
@@ -1475,7 +1493,7 @@ export default function DashboardPage() {
               </CardHeader>
               <div className="mx-6 h-px bg-border/50" />
               <CardContent className="pt-2">
-                {stats.recentActivity.length === 0 ? (
+                {(stats?.recentActivity?.length ?? 0) === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
                       <ClipboardList className="h-6 w-6" />
@@ -1484,7 +1502,7 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <div className="flex flex-col gap-1">
-                    {stats.recentActivity.map((act, i) => (
+                    {(stats?.recentActivity ?? []).map((act, i) => (
                       <div
                         key={i}
                         className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-muted/50 transition-colors"

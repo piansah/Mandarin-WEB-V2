@@ -83,7 +83,7 @@ export function FlashcardCard({
           setNoteExpanded(expanded)
           onNoteExpandedChange(expanded)
         }}
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-primary/80 transition-colors hover:bg-primary/10 hover:text-primary"
+        className="flex h-6 w-6 shrink-0 appearance-none items-center justify-center rounded-md !border-0 !shadow-none !outline-none !ring-0 text-primary/80 transition-colors hover:text-primary focus-visible:bg-primary/15 [-webkit-tap-highlight-color:transparent]"
       >
         {noteExpanded
           ? <ChevronUp className="h-4 w-4" aria-hidden="true" />
@@ -98,7 +98,7 @@ export function FlashcardCard({
         <div
           aria-hidden="true"
           className="absolute -right-8 -bottom-10 select-none pointer-events-none font-hanzi text-foreground/[0.07] dark:text-foreground/[0.1] whitespace-nowrap"
-          style={{ fontSize: watermarkFontSize, lineHeight: 1, transform: "scaleX(-1) rotate(-8deg)" }}
+          style={{ fontSize: watermarkFontSize, lineHeight: 1, transform: "rotate(-8deg)" }}
         >
           {card.hanzi}
         </div>
@@ -194,7 +194,7 @@ export function FlashcardCard({
                 </div>
               ) : (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-8 bg-gradient-to-br from-card to-card/80 rounded-3xl overflow-hidden">
-                  <div aria-hidden="true" className="absolute -right-8 -bottom-10 select-none pointer-events-none font-hanzi text-foreground/[0.07] dark:text-foreground/[0.1] whitespace-nowrap" style={{ fontSize: watermarkFontSize, lineHeight: 1, transform: "scaleX(-1) rotate(-8deg)" }}>
+                  <div aria-hidden="true" className="absolute -right-8 -bottom-10 select-none pointer-events-none font-hanzi text-foreground/[0.07] dark:text-foreground/[0.1] whitespace-nowrap" style={{ fontSize: watermarkFontSize, lineHeight: 1, transform: "rotate(-8deg)" }}>
                     {card.hanzi}
                   </div>
                   <CardTopBar card={card} />
@@ -205,7 +205,7 @@ export function FlashcardCard({
             </div>
 
             <div className="absolute inset-0 backface-hidden flex flex-col items-center justify-center p-8 bg-gradient-to-br from-card to-card/80 rounded-3xl rotate-y-180 overflow-hidden" style={{ visibility: flip !== 1 ? "hidden" : "visible" }}>
-              <div aria-hidden="true" className="absolute -right-8 -bottom-10 select-none pointer-events-none font-hanzi text-foreground/[0.07] dark:text-foreground/[0.1] whitespace-nowrap" style={{ fontSize: watermarkFontSize, lineHeight: 1, transform: "scaleX(-1) rotate(-8deg)" }}>
+              <div aria-hidden="true" className="absolute -right-8 -bottom-10 select-none pointer-events-none font-hanzi text-foreground/[0.07] dark:text-foreground/[0.1] whitespace-nowrap" style={{ fontSize: watermarkFontSize, lineHeight: 1, transform: "rotate(-8deg)" }}>
                 {card.hanzi}
               </div>
               <CardTopBar card={card} />

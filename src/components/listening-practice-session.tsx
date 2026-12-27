@@ -4,7 +4,7 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X, Zap } from "lucide-react"
+import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X, Zap, LogIn } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -15,6 +15,7 @@ import { getListeningCharacterProfile, getMentionedListeningCharacters } from "@
 import { playErrorSound, playQuizCorrectSound } from "@/lib/audio-fx"
 import { cancelTTS, speakParagraph } from "@/lib/tts"
 import { saveUserScore } from "@/lib/user-scores"
+import { useGuest } from "@/contexts/guest-context"
 
 type VoiceCode = "A" | "B" | "C" | "D" | "E" | "F"
 type Speaker = { id: string; label: string; pinyin: string; voice_code: VoiceCode; avatar: string }
@@ -233,6 +234,7 @@ function renderProfileText(text: string): React.ReactNode {
 export function ListeningPracticeSession() {
   const params = useParams<{ id: string }>()
   const setId = params.id
+  const { isGuest } = useGuest()
   const [data, setData] = React.useState<SessionData | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -765,6 +767,27 @@ export function ListeningPracticeSession() {
 
   if (finished) {
     const score = Math.round(correctCount / total * 100)
+
+    // Guest mode: show login prompt instead of result
+    if (isGuest) {
+      return (
+        <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 p-4 sm:p-6">
+          <Card><CardContent className="flex flex-col items-center gap-4 py-12 text-center">
+            <div className="text-6xl">🎉</div>
+            <h1 className="text-2xl font-bold">Latihan selesai!</h1>
+            <p className="text-muted-foreground">Ingin simpan progres belajarmu?</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <Link href="/dashboard/latihan-mendengar" className={buttonVariants({ variant: "outline" })}>Kembali</Link>
+              <Button onClick={() => window.location.href = "/login"}>
+                <LogIn className="size-4 mr-2" />
+                Masuk
+              </Button>
+            </div>
+          </CardContent></Card>
+        </main>
+      )
+    }
+
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 p-4 sm:p-6">
         <Card><CardContent className="flex flex-col items-center gap-4 py-12 text-center">

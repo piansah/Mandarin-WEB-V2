@@ -31,7 +31,7 @@ export function CardTopBar({ card }: Props) {
               onPointerDown={e => e.stopPropagation()}
               onClick={e => { e.stopPropagation(); setExpanded(v => !v) }}
               aria-label={expanded ? "Sembunyikan kelas kata lainnya" : "Tampilkan kelas kata lainnya"}
-              className="inline-flex items-center rounded-full border border-border/50 bg-background/50 px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-foreground shadow-sm backdrop-blur-sm cursor-pointer"
+              className="inline-flex items-center appearance-none rounded-full !border-0 !shadow-none !outline-none !ring-0 bg-background/50 px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-foreground shadow-sm backdrop-blur-sm cursor-pointer hover:text-primary focus-visible:bg-primary/15 [-webkit-tap-highlight-color:transparent]"
             >
               {expanded ? "Tutup" : `+${labels.length - 1}`}
             </button>

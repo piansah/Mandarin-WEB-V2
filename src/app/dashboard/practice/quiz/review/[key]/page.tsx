@@ -6,7 +6,7 @@
 
 import * as React from "react"
 import { useParams, useRouter } from "next/navigation"
-import { CheckCircle2, RotateCcw, SkipForward, Volume2 } from "lucide-react"
+import { CheckCircle2, RotateCcw, SkipForward, Volume2, LogIn } from "lucide-react"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { deleteUserScore, saveUserScore } from "@/lib/user-scores"
@@ -27,6 +27,7 @@ import {
 import styles from "../../[key]/page.module.css"
 import { toast } from "sonner"
 import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
+import { useGuest } from "@/contexts/guest-context"
 
 type HanziItem = {
   id: number
@@ -197,6 +198,7 @@ export default function CumulativeQuizPracticePage() {
   const { key } = useParams<{ key: string }>()
   const router = useRouter()
   const supa = useSupabase()
+  const { isGuest } = useGuest()
 
   const [loading, setLoading] = React.useState(true)
   const [quizTitle, setQuizTitle] = React.useState("")
@@ -530,6 +532,32 @@ export default function CumulativeQuizPracticePage() {
       : totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0
     const { msg } = getGrade(pct, quizTitle)
     const pctColor = pct >= 80 ? "#4ade80" : pct >= 60 ? "#e8d23e" : "#f87171"
+
+    // Guest mode: show login prompt instead of result
+    if (isGuest && totalAnswered > 0) {
+      return (
+        <div className={styles.page}>
+          <ResultSequence className="flashcard-result relative flex flex-col flex-1 items-center justify-center gap-6 p-8 bg-background overflow-hidden min-h-0">
+            <ResultWatermark />
+            <div className="text-6xl">🎉</div>
+            <div className="flex flex-col items-center gap-1 relative z-10 text-center px-2">
+              <h2 className="text-2xl sm:text-3xl font-bold text-foreground text-center">Latihan selesai!</h2>
+              <p className="mt-3 text-sm text-muted-foreground text-center">Ingin simpan progres belajarmu?</p>
+            </div>
+            <div className="relative z-10 w-full max-w-xs">
+              <div className="flex gap-3 result-action-pair">
+                <button className="flex-1 h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={() => router.back()}>Kembali</button>
+                <Button className="h-11 flex-1" onClick={() => router.push("/login")}>
+                  <LogIn className="h-4 w-4 mr-2" />
+                  Masuk
+                </Button>
+              </div>
+            </div>
+          </ResultSequence>
+        </div>
+      )
+    }
+
     return (
       <div className={styles.page}>
         <ResultSequence className="flashcard-result relative flex flex-col flex-1 items-center justify-center gap-7 p-8 bg-background overflow-hidden min-h-0">

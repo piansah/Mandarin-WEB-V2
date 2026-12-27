@@ -11,6 +11,7 @@ import { PWAInstall } from "@/components/pwa-install"
 import { ActiveStudyTimeTracker } from "@/components/active-study-time-tracker"
 import { StreakCelebration } from "@/components/streak-celebration"
 import { DeveloperModeProvider } from "@/components/developer-mode-provider"
+import { useGuest } from "@/contexts/guest-context"
 // Registrasi window.openBugReportModal — HARUS di-import dari sini (Client
 // Component), bukan dari dashboard/layout.tsx (Server Component), supaya
 // beneran jalan di browser. Lihat komentar di lib/global-bug-report.ts.
@@ -18,7 +19,7 @@ import "@/lib/global-bug-report"
 
 type DashboardLayoutClientProps = {
   children: React.ReactNode
-  sidebarUser: { name: string; email: string; avatar: string }
+  sidebarUser: { name: string; email: string; avatar: string } | null
   defaultPinned: boolean
   isAdmin?: boolean
 }
@@ -48,6 +49,14 @@ export function DashboardLayoutClient({
   isAdmin = false,
 }: DashboardLayoutClientProps) {
   const pathname = usePathname()
+  const { setIsGuest, promptLogin } = useGuest()
+  const isGuest = !sidebarUser
+
+  // Set guest mode based on authentication state
+  React.useEffect(() => {
+    setIsGuest(isGuest)
+  }, [isGuest, setIsGuest])
+
   const isChromeLess = CHROME_LESS_ROUTES.some((route) => pathname?.startsWith(route))
   const hideMobileBottomNav = isMobileBottomNavHidden(pathname)
   const hideDashboardHeader = Boolean(pathname && (
@@ -71,15 +80,23 @@ export function DashboardLayoutClient({
     )
   }
 
+  // Guest user fallback sidebar data
+  const guestSidebarUser = sidebarUser || {
+    name: "Tamu",
+    email: "",
+    avatar: "",
+  }
+
   return (
     <DeveloperModeProvider>
       <SidebarProvider defaultOpen={true} defaultPinned={defaultPinned}>
-        <ActiveStudyTimeTracker pathname={pathname} />
-        <StreakCelebration />
+        {/* Disable these trackers for guest users */}
+        {!isGuest && <ActiveStudyTimeTracker pathname={pathname} />}
+        {!isGuest && <StreakCelebration />}
         <SidebarHoverTrigger />
-        <AppSidebar user={sidebarUser} defaultIsAdmin={isAdmin} />
+        <AppSidebar user={guestSidebarUser} defaultIsAdmin={isAdmin} isGuest={isGuest} />
         <SidebarInset className="flex h-svh flex-col overflow-hidden">
-          {!hideDashboardHeader && <DashboardHeader />}
+          {!hideDashboardHeader && <DashboardHeader isGuest={isGuest} />}
 
           <div className={`flex-1 min-h-0 overflow-auto ${dashboardDesktopGutter} ${hideMobileBottomNav
             ? ""

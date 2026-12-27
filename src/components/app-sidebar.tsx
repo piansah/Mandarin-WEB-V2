@@ -110,10 +110,12 @@ const adminItems = [
 export function AppSidebar({
   user,
   defaultIsAdmin,
+  isGuest = false,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   user: { name: string; email: string; avatar: string }
   defaultIsAdmin?: boolean
+  isGuest?: boolean
 }) {
   const pathname = usePathname()
   const activeRoute = [...learningItems, ...adminItems]
@@ -185,7 +187,7 @@ export function AppSidebar({
 
   async function handleLogout() {
     await supabase.auth.signOut()
-    router.push("/login")
+    router.push("/")
     router.refresh()
   }
 
@@ -287,6 +289,15 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter className="px-2.5 pb-3">
+        {isGuest ? (
+          <Link
+            href="/login"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm font-medium text-primary hover:bg-primary/20 transition-colors"
+          >
+            <UserRound className="h-4 w-4" />
+            Masuk untuk Simpan Progres
+          </Link>
+        ) : (
         <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-1.5">
           <SidebarMenu>
             <SidebarMenuItem>
@@ -341,6 +352,7 @@ export function AppSidebar({
             </SidebarMenuItem>
           </SidebarMenu>
         </div>
+        )}
       </SidebarFooter>
       <BugReportDialog open={bugReportOpen} onOpenChange={setBugReportOpen} />
 

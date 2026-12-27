@@ -49,19 +49,27 @@ export async function proxy(request: NextRequest) {
   // request on its route; the dashboard layout will show a retry state.
   if (isDashboard && !user && isTransientAuthError(authError)) return response
 
-  if (isDashboard && !user) {
-    const loginUrl = new URL("/login", request.url)
-    loginUrl.searchParams.set("next", request.nextUrl.pathname)
-    return NextResponse.redirect(loginUrl)
-  }
+  // Guest mode: allow unauthenticated access to /dashboard
+  // The dashboard layout will handle guest mode (show login CTA, skip DB operations)
+  // No redirect here - let the component handle it
 
-  // Sudah login tapi masih buka /login → lempar ke dashboard.
-  if (request.nextUrl.pathname === "/login" && user) {
+  // Sudah login tapi masih buka / → lempar ke dashboard (atau placement jika onboarding belum selesai).
+  if (request.nextUrl.pathname === "/" && user) {
+    const { data: profile } = await supabase
+      .from("user_profile")
+      .select("has_seen_onboarding")
+      .eq("user_id", user.id)
+      .maybeSingle()
+
+    if (profile && profile.has_seen_onboarding === false) {
+      return NextResponse.redirect(new URL("/dashboard/placement", request.url))
+    }
     return NextResponse.redirect(new URL("/dashboard", request.url))
   }
 
   // Placement test (pemicu unlock tier awal) belum dikerjakan → paksa ke
   // /dashboard/placement dulu sebelum bisa akses halaman dashboard lain.
+  // Skip for guest users (no user profile).
   // `has_seen_onboarding` dipakai sebagai penanda "setup awal selesai",
   // sama seperti di project lama.
   const isPlacementRoute = request.nextUrl.pathname.startsWith("/dashboard/placement")

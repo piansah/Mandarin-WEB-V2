@@ -1,9 +1,10 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Zap, Brain, Lightbulb, HelpCircle, RotateCcw } from "lucide-react"
+import { Zap, Brain, Lightbulb, HelpCircle, RotateCcw, LogIn } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ResultWatermark } from "@/components/result-watermark"
 import { getStudyTip } from "./utils"
+import { useGuest } from "@/contexts/guest-context"
 
 type Props = {
   isEmpty: boolean
@@ -45,12 +46,33 @@ export function FlashcardSessionSummary({
   reviewBatch
 }: Props) {
   const router = useRouter()
+  const { isGuest } = useGuest()
   const [pendingAction, setPendingAction] = React.useState<"finish" | "continue" | null>(null)
   const totalRated = mudah + ingat + sulit + lupa
   const finalAccuracy = totalRated > 0 ? Math.round(((mudah + ingat) / totalRated) * 100) : 0
   const ringColor = finalAccuracy >= 80 ? "#34d399" : finalAccuracy >= 50 ? "#f59e0b" : "#f87171"
   const circumference = 2 * Math.PI * 54
   const ringOffset = circumference - (resultRingValue / 100) * circumference
+
+  // Guest mode: show login prompt instead of result
+  if (isGuest && !isEmpty && !studyOnly && !reviewBatch) {
+    return (
+      <div className="flashcard-result relative flex flex-col flex-1 items-center justify-center gap-6 p-8 bg-background overflow-hidden min-h-0">
+        <div className="text-6xl">🎉</div>
+        <div className="relative z-10 text-center">
+          <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan selesai!</h2>
+          <p className="mt-3 text-sm text-muted-foreground">Ingin simpan progres belajarmu?</p>
+        </div>
+        <div className="relative z-10 flex w-full max-w-xs gap-3 result-action-pair">
+          <Button variant="outline" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
+          <Button className="h-11 flex-1" onClick={() => router.push("/login")}>
+            <LogIn className="h-4 w-4 mr-2" />
+            Masuk
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   if (isEmpty) {
     return (
