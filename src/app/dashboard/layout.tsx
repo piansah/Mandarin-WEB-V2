@@ -19,26 +19,32 @@ export default async function DashboardLayout({
   // request before every dashboard page renders.
   const { data: { session } } = await supabase.auth.getSession()
   const user: AuthUser | null = session?.user ?? null
-  if (!user) redirect("/login")
 
-  const { data: profile } = await supabase
-    .from("user_profile")
-    .select("display_name, custom_avatar_url, role")
-    .eq("user_id", user.id)
-    .maybeSingle()
+  // Guest mode: allow unauthenticated access to dashboard
+  // sidebarUser will be null for guests, handled by DashboardLayoutClient
+  let sidebarUser: { name: string; email: string; avatar: string } | null = null
+  let isAdmin = false
 
-  const sidebarUser = {
-    name:
-      profile?.display_name ||
-      user.user_metadata?.full_name ||
-      user.user_metadata?.name ||
-      user.email?.split("@")[0] ||
-      "Pelajar",
-    email: user.email ?? "",
-    // Prioritas: foto custom upload → Google OAuth avatar
-    avatar: profile?.custom_avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "",
+  if (user) {
+    const { data: profile } = await supabase
+      .from("user_profile")
+      .select("display_name, custom_avatar_url, role")
+      .eq("user_id", user.id)
+      .maybeSingle()
+
+    sidebarUser = {
+      name:
+        profile?.display_name ||
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        user.email?.split("@")[0] ||
+        "Pelajar",
+      email: user.email ?? "",
+      // Prioritas: foto custom upload → Google OAuth avatar
+      avatar: profile?.custom_avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "",
+    }
+    isAdmin = profile?.role === "admin" || profile?.role === "superadmin"
   }
-  const isAdmin = profile?.role === "admin" || profile?.role === "superadmin"
 
   const cookieStore = await cookies()
   // The sidebar is pinned open (and stays open) if the user previously

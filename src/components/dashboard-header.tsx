@@ -42,7 +42,7 @@ const menuItems: SearchResult[] = [
   { type: 'page', title: 'Settings', description: 'Pengaturan aplikasi', url: '/dashboard/settings', icon: <Settings className="h-4 w-4" /> },
 ]
 
-export function DashboardHeader() {
+export function DashboardHeader({ isGuest = false }: { isGuest?: boolean } = {}) {
   const { pinned, togglePinned, isMobile, setOpenMobile } = useSidebar()
   const router = useRouter()
   const supabase = useSupabase()
@@ -390,6 +390,17 @@ export function DashboardHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
             <DashboardThemeToggle />
+            {isGuest && (
+              <Button
+                type="button"
+                size="sm"
+                data-bottom-accent="off"
+                onClick={() => router.push("/login")}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              >
+                Masuk
+              </Button>
+            )}
           </div>
         )}
 

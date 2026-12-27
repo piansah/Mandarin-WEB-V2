@@ -23,6 +23,7 @@ import {
   CheckCircle2,
   XCircle,
   Lock,
+  LogIn,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -38,6 +39,7 @@ import { PracticeHeader } from "@/components/practice-header"
 import { initGlobalSearchCache, segmentText, type SegmentedWord } from "@/lib/hanzi-segmentation"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { useGuest } from "@/contexts/guest-context"
 import styles from "./page.module.css"
 
 type QuizQuestion = {
@@ -115,6 +117,7 @@ export default function CeritaReadPage() {
   const key = params.key
   const supa = useSupabase()
   const developerMode = useDeveloperMode()
+  const { isGuest } = useGuest()
 
   const [data, setData] = React.useState<CeritaDetail | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -137,6 +140,9 @@ export default function CeritaReadPage() {
 
   // Load quiz state from localStorage and Supabase
   React.useEffect(() => {
+    // Skip for guest users - don't load any saved state
+    if (isGuest) return
+
     const quizStateKey = `cerita_quiz_${key}`
     const saved = localStorage.getItem(quizStateKey)
     if (saved) {
@@ -180,10 +186,13 @@ export default function CeritaReadPage() {
     }
 
     loadFromSupabase().catch(console.error)
-  }, [key, supa])
+  }, [key, supa, isGuest])
 
   // Save quiz state to localStorage and Supabase
   React.useEffect(() => {
+    // Skip for guest users - don't save anything
+    if (isGuest) return
+
     if (!quizOpen) {
       localStorage.removeItem(`cerita_quiz_${key}`)
       // Also clear from Supabase
@@ -235,7 +244,7 @@ export default function CeritaReadPage() {
         })
     }
     saveToSupabase().catch(console.error)
-  }, [quizOpen, quizItems, quizIdx, quizCorrect, quizDone, key, supa])
+  }, [quizOpen, quizItems, quizIdx, quizCorrect, quizDone, key, supa, isGuest])
 
   /* ── Autoplay (baca otomatis berurutan) ── */
   const [autoplayOn, setAutoplayOn] = React.useState(false)
@@ -271,12 +280,13 @@ export default function CeritaReadPage() {
   const readingCompletionSavedRef = React.useRef<string | null>(null)
 
   const saveReadingCompletion = React.useCallback(() => {
+    if (isGuest) return // Skip for guest users
     if (readingCompletionSavedRef.current === key) return
     readingCompletionSavedRef.current = key
     void saveUserScore("cerita", key, 100).catch(() => {
       if (readingCompletionSavedRef.current === key) readingCompletionSavedRef.current = null
     })
-  }, [key])
+  }, [key, isGuest])
 
   // Target level highlight: story ber-badge "HSK 1" -> hanya kosakata
   // hsk_level === 1 yang di-highlight/klik. Kata di luar level itu (termasuk
@@ -564,7 +574,9 @@ export default function CeritaReadPage() {
           const next = Math.max(prev, calculatedPct)
           if (next !== lastSavedPctRef.current) {
             lastSavedPctRef.current = next
-            setCeritaProgress(key, next)
+            if (!isGuest) {
+              setCeritaProgress(key, next)
+            }
           }
           return next
         })
@@ -588,8 +600,10 @@ export default function CeritaReadPage() {
       // Selesai membaca semua paragraf sampai akhir
       setPct(100)
       lastSavedPctRef.current = 100
-      setCeritaProgress(key, 100)
-      saveReadingCompletion()
+      if (!isGuest) {
+        setCeritaProgress(key, 100)
+        saveReadingCompletion()
+      }
     }
   }, [data, storySegments, key, saveReadingCompletion])
 
@@ -763,11 +777,14 @@ export default function CeritaReadPage() {
     const nextIdx = quizIdx + 1
     if (nextIdx >= quizItems.length) {
       setQuizDone(true)
-      const scorePct = Math.round((quizCorrect / quizItems.length) * 100)
-      saveUserScore("cerita_quiz", key, scorePct).catch(() => {
-        // gagal simpan (mis. offline) — tidak mengganggu UX, user tetap lihat hasil kuis
-      })
-      saveReadingCompletion()
+      // Only save if not guest
+      if (!isGuest) {
+        const scorePct = Math.round((quizCorrect / quizItems.length) * 100)
+        saveUserScore("cerita_quiz", key, scorePct).catch(() => {
+          // gagal simpan (mis. offline) — tidak mengganggu UX, user tetap lihat hasil kuis
+        })
+        saveReadingCompletion()
+      }
       return
     }
     setQuizIdx(nextIdx)
@@ -983,6 +1000,7 @@ export default function CeritaReadPage() {
                 total={quizItems.length}
                 onRetry={startQuiz}
                 onClose={() => setQuizOpen(false)}
+                isGuest={isGuest}
               />
             ) : (
               <Card className="rounded-2xl border border-border/60 bg-card/50 p-5">
@@ -1157,12 +1175,39 @@ function QuizResult({
   total,
   onRetry,
   onClose,
+  isGuest,
 }: {
   correct: number
   total: number
   onRetry: () => void
   onClose: () => void
+  isGuest: boolean
 }) {
+  // Guest mode: show login prompt instead of result
+  if (isGuest) {
+    return (
+      <Card className="w-full border-border/50 bg-card/50 backdrop-blur-sm shadow-lg mb-6">
+        <CardContent className="relative overflow-hidden p-0">
+          <ResultSequence className="flex flex-col items-center gap-6 p-8">
+            <ResultWatermark />
+            <div className="text-6xl">🎉</div>
+            <div className="flex flex-col items-center gap-1 relative z-10 text-center">
+              <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan selesai!</h2>
+              <p className="mt-3 text-sm text-muted-foreground">Ingin simpan progres belajarmu?</p>
+            </div>
+            <div className="flex gap-3 w-full max-w-xs relative z-10">
+              <Button variant="outline" className="flex-1 rounded-2xl h-11" onClick={onClose}>Kembali</Button>
+              <Button className="flex-1 rounded-2xl h-11" onClick={() => window.location.href = "/login"}>
+                <LogIn className="h-4 w-4 mr-2" />
+                Masuk
+              </Button>
+            </div>
+          </ResultSequence>
+        </CardContent>
+      </Card>
+    )
+  }
+
   const pct = Math.round((correct / total) * 100)
   const wrong = total - correct
   const emoji = pct >= 80 ? "🎉" : pct >= 60 ? "💪" : "📚"

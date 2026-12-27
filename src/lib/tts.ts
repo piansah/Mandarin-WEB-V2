@@ -470,8 +470,19 @@ export function prefetchTts(text: string) {
 
 /** Ask the server to fill Storage for a small set of visible content. */
 export function prefetchTtsBatch(texts: string[]) {
-  void texts
-  return
+  if (typeof window === "undefined" || !texts.length) return
+  const uniqueTexts = [...new Set(texts.map(t => t.trim()).filter(t => t && t.length <= MAX_STORED_CHARS))]
+  if (uniqueTexts.length === 0) return
+
+  activePrefetchController?.abort()
+  activePrefetchController = new AbortController()
+
+  fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ batch: true, texts: uniqueTexts }),
+    signal: activePrefetchController.signal,
+  }).catch(() => undefined)
 }
 
 export function cancelTtsPrefetch() {

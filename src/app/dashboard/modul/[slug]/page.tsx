@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import * as React from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, CheckCircle2, Mic, RotateCcw, Volume2, XCircle } from "lucide-react"
+import { ArrowLeft, CheckCircle2, Mic, RotateCcw, Volume2, XCircle, LogIn } from "lucide-react"
 import { PageLoader } from "@/components/page-loader"
 import { PracticeHeader } from "@/components/practice-header"
 import { ResultWatermark } from "@/components/result-watermark"
@@ -19,6 +19,7 @@ import { fetchModuleQuiz, fetchSavedModuleQuizResult, saveQuizResult, type Modul
 import { speakMandarin } from "@/lib/tts"
 import { scorePronunciation } from "@/lib/pronunciation-scoring"
 import { shuffle } from "@/lib/array-utils"
+import { useGuest } from "@/contexts/guest-context"
 
 type SavedQuizState = {
   answers?: Record<string, string>
@@ -116,6 +117,7 @@ function readQuizState(): Record<string, SavedQuizState> {
 export default function ModulKuisPage() {
   const params = useParams<{ slug: string }>()
   const router = useRouter()
+  const { isGuest } = useGuest()
   const [quiz, setQuiz] = React.useState<ModulQuiz | null>(null)
   const [savedQuizResult, setSavedQuizResult] = React.useState<ModulQuizResult | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -476,6 +478,27 @@ export default function ModulKuisPage() {
   }
 
   if (finished) {
+    // Guest mode: show login prompt instead of result
+    if (isGuest) {
+      return (
+        <ResultSequence className="relative flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center gap-6 overflow-hidden p-5 text-foreground sm:p-8">
+          <ResultWatermark />
+          <div className="text-6xl">🎉</div>
+          <div className="relative z-10 text-center">
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan selesai!</h2>
+            <p className="mt-3 text-sm text-muted-foreground">Ingin simpan progres belajarmu?</p>
+          </div>
+          <div className="relative z-10 flex w-full max-w-xs gap-3 result-action-pair">
+            <button type="button" className="h-12 flex-1 border border-border/60 bg-background transition-colors hover:bg-muted/50" onClick={() => router.push(`/dashboard/modul/${params.slug}`)}>Kembali</button>
+            <Button className="h-11 flex-1" onClick={() => router.push("/login")}>
+              <LogIn className="h-4 w-4 mr-2" />
+              Masuk
+            </Button>
+          </div>
+        </ResultSequence>
+      )
+    }
+
     const scoreColor = passed ? "#34d399" : "#f87171"
     return (
       <ResultSequence className="relative flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center gap-7 overflow-hidden p-5 text-foreground sm:p-8">

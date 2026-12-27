@@ -389,7 +389,7 @@ export function SwipeFlashcardSession({
                   <h3 id="word-class-guide-title" className="text-xs font-semibold text-muted-foreground">Kelas kata:</h3>
                   <button
                     type="button"
-                    className="rounded-md p-1.5 text-muted-foreground hover:bg-muted/40"
+                    className="appearance-none !border-0 !bg-transparent !shadow-none !outline-none !ring-0 rounded-md p-1.5 text-muted-foreground hover:text-primary focus-visible:bg-primary/15 [-webkit-tap-highlight-color:transparent]"
                     aria-label={wordClassGuideOpen ? "Tutup penjelasan kelas kata" : "Buka penjelasan kelas kata"}
                     aria-expanded={wordClassGuideOpen}
                     aria-controls="word-class-guide-list"
@@ -411,6 +411,9 @@ export function SwipeFlashcardSession({
                   </div>
                 )}
                 <div id="word-class-guide-list" className={`${wordClassGuideOpen ? "grid" : "hidden"} grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2`}>
+                  {wordClassGuideOpen && (
+                    <h4 className="col-span-full text-xs font-semibold text-muted-foreground">Kelas kata lainnya:</h4>
+                  )}
                   {WORD_CLASS_EXPLANATIONS.filter(wordClass => !activeWordClassNames.includes(wordClass.name)).map((wordClass) => (
                     <article key={wordClass.name} className="rounded-lg border border-border/30 bg-background/30 px-2 py-2.5 text-left sm:px-2.5">
                       <h4 className="text-xs font-semibold">
