@@ -406,7 +406,7 @@ export default function DashboardPage() {
       writeSrsStatsCache(user.id, freshStats, dirtyVersion)
       setSrsStats(freshStats)
     } catch (e) {
-      console.error(e)
+      // Silent error handling
     }
   }, [supa])
 
