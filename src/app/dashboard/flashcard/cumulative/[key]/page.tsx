@@ -332,10 +332,10 @@ export default function CumulativeFlashcardSessionPage() {
             onClick={() => { if (quizKey) navigateToQuiz() }}
             aria-disabled={!quizKey}
             className={`flex flex-col items-center justify-center gap-3 p-4 rounded-xl border transition-colors relative ${!quizKey
-                ? "border-border/30 bg-card/40 opacity-55 cursor-not-allowed"
-                : quizScore !== null
-                  ? "border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10 shadow-sm cursor-pointer"
-                  : "border-border/50 bg-card hover:bg-muted/50 hover:border-primary/50 cursor-pointer"
+              ? "border-border/30 bg-card/40 opacity-55 cursor-not-allowed"
+              : quizScore !== null
+                ? "border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10 shadow-sm cursor-pointer"
+                : "border-border/50 bg-card hover:bg-muted/50 hover:border-primary/50 cursor-pointer"
               }`}
           >
             {quizScore !== null && typeof quizScore === "number" && (
@@ -348,7 +348,7 @@ export default function CumulativeFlashcardSessionPage() {
             <div className="h-11 w-11 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
               <ListChecks className="h-5 w-5" />
             </div>
-            <span className="text-xs font-semibold text-center leading-tight">Quiz Membaca</span>
+            <span className="text-xs font-semibold text-center leading-tight">Quiz Kalimat</span>
             {!quizKey && (
               <span className="text-[10px] text-muted-foreground text-center leading-tight">Belum Tersedia</span>
             )}
@@ -358,8 +358,8 @@ export default function CumulativeFlashcardSessionPage() {
             type="button"
             onClick={navigateToSpeakingPractice}
             className={`flex flex-col items-center justify-center gap-3 p-4 rounded-xl border transition-colors relative cursor-pointer ${speakingDone
-                ? "border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10 shadow-sm"
-                : "border-border/50 bg-card hover:bg-muted/50 hover:border-primary/50"
+              ? "border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10 shadow-sm"
+              : "border-border/50 bg-card hover:bg-muted/50 hover:border-primary/50"
               }`}
           >
             {speakingDone && (
@@ -370,7 +370,7 @@ export default function CumulativeFlashcardSessionPage() {
             <div className="h-11 w-11 rounded-full bg-violet-500/10 flex items-center justify-center text-violet-500">
               <Mic className="h-5 w-5" />
             </div>
-            <span className="text-xs font-semibold text-center leading-tight">Latihan Speaking</span>
+            <span className="text-xs font-semibold text-center leading-tight">Latihan Berbicara</span>
           </button>
         </div>
         <DrawerFooter>
@@ -420,9 +420,9 @@ export default function CumulativeFlashcardSessionPage() {
                             <div className="font-hanzi text-2xl leading-relaxed text-foreground">
                               {segments.length > 0
                                 ? segments.map((segment, segmentIndex) => {
-                                    const active = !segment.isPunct && activePlayback?.itemId === item.id && activePlayback.segmentIndex === segmentIndex
-                                    return <span key={`${segment.hanzi}-${segmentIndex}`} className={`rounded-sm transition-colors duration-150 ${active ? "bg-primary/25 text-primary font-semibold shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]" : ""}`}>{segment.hanzi}</span>
-                                  })
+                                  const active = !segment.isPunct && activePlayback?.itemId === item.id && activePlayback.segmentIndex === segmentIndex
+                                  return <span key={`${segment.hanzi}-${segmentIndex}`} className={`rounded-sm transition-colors duration-150 ${active ? "bg-primary/25 text-primary font-semibold shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]" : ""}`}>{segment.hanzi}</span>
+                                })
                                 : item.hanzi}
                             </div>
                             <div className="flex items-center gap-2">
@@ -446,58 +446,59 @@ export default function CumulativeFlashcardSessionPage() {
           ))}
           {completedCount === items.length && items.length > 0 && (
             <div className="grid gap-3 md:grid-cols-2">
-              <Card className="w-full border-border/50 bg-card/50 backdrop-blur-sm shadow-lg md:col-span-2">
+              <Card className="mx-auto w-full max-w-md rounded-2xl border-border/60 bg-card/95 backdrop-blur-sm shadow-2xl md:col-span-2">
                 <CardContent className="relative overflow-hidden p-0">
-                <ResultSequence className="flex flex-col items-center gap-6 p-8">
-                  {/*
+                  <ResultSequence className="flex flex-col items-center gap-6 p-8">
+                    {/*
                     Signature: watermark emoji besar di belakang ring, gaya
                     sama persis dengan watermark yang muncul di flashcard session.
                   */}
-                  <ResultWatermark />
+                    <ResultWatermark />
 
-                  <div className="flex flex-col items-center gap-1 relative z-10 text-center">
-                    <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Semua kalimat telah dibaca!</h2>
-                    <p className="text-sm text-muted-foreground">{completedCount} dari {items.length} kalimat selesai</p>
-                  </div>
-
-                  {/* Ring akurasi */}
-                  <ResultScoreRing value={100} color="#34d399" />
-
-                  {/* Rincian penilaian */}
-                  <div className="flex flex-wrap justify-center gap-2 relative z-10">
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-emerald-500 tabular-nums">{completedCount}</span>
-                      <span className="text-xs text-muted-foreground">Selesai</span>
+                    <div className="flex flex-col items-center gap-1 relative z-10 text-center">
+                      <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Semua kalimat telah dibaca!</h2>
+                      <p className="text-sm text-muted-foreground">{completedCount} dari {items.length} kalimat selesai</p>
                     </div>
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Star className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-blue-500 tabular-nums">{items.length}</span>
-                      <span className="text-xs text-muted-foreground">Total</span>
+
+                    {/* Ring akurasi */}
+                    <ResultScoreRing value={100} color="#34d399" />
+
+                    {/* Rincian penilaian */}
+                    <div className="flex flex-wrap justify-center gap-2 relative z-10">
+                      <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
+                        <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                        <span className="text-sm font-semibold text-emerald-500 tabular-nums">{completedCount}</span>
+                        <span className="text-xs text-muted-foreground">Selesai</span>
+                      </div>
+                      <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25">
+                        <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Star className="h-3.5 w-3.5" /></span>
+                        <span className="text-sm font-semibold text-blue-500 tabular-nums">{items.length}</span>
+                        <span className="text-xs text-muted-foreground">Total</span>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="flex flex-col gap-2.5 w-full max-w-xs relative z-10">
-                    <Button
-                      variant="outline"
-                      className="w-full rounded-2xl h-11 cursor-pointer"
-                      onClick={resetProgress}
-                      disabled={resettingProgress}
-                    >
-                      <RotateCcw className="h-4 w-4 mr-2" />
-                      {resettingProgress ? "Mengulang..." : "Ulangi dari awal"}
-                    </Button>
+                    <div className="flex flex-col gap-2.5 w-full max-w-xs relative z-10">
+                      <Button
+                        variant="outline"
+                        data-bottom-accent-tone="surface"
+                        className="w-full !rounded-full h-11 cursor-pointer"
+                        onClick={resetProgress}
+                        disabled={resettingProgress}
+                      >
+                        <RotateCcw className="h-4 w-4 mr-2" />
+                        {resettingProgress ? "Mengulang..." : "Ulangi dari awal"}
+                      </Button>
 
-                    <Drawer>
-                      <DrawerTrigger render={
-                        <Button className="w-full whitespace-nowrap px-1.5 text-xs">
-                          Mulai Latihan
-                        </Button>
-                      } />
-                      {practiceDrawerContent}
-                    </Drawer>
-                  </div>
-                </ResultSequence>
+                      <Drawer>
+                        <DrawerTrigger render={
+                          <Button className="w-full !rounded-full h-11 whitespace-nowrap px-4">
+                            Mulai Latihan
+                          </Button>
+                        } />
+                        {practiceDrawerContent}
+                      </Drawer>
+                    </div>
+                  </ResultSequence>
                 </CardContent>
               </Card>
             </div>

@@ -6,8 +6,8 @@ type ResultWatermarkProps = {
 }
 
 const DEFAULT_PATTERN = ["完", "学", "習", "語", "字"]
-const MOBILE_WATERMARK_COUNT = 12
-const DESKTOP_WATERMARK_COUNT = 24
+const MOBILE_WATERMARK_COUNT = 9
+const DESKTOP_WATERMARK_COUNT = 9
 const DESKTOP_OFFSETS = [
   "lg:-translate-x-4 lg:-translate-y-3",
   "lg:translate-x-5 lg:translate-y-4",
@@ -24,7 +24,7 @@ export function ResultWatermark({ pattern = DEFAULT_PATTERN, className = "" }: R
     <div
       aria-hidden="true"
       data-result-watermark
-      className={`absolute inset-0 grid grid-cols-3 grid-rows-4 lg:grid-cols-6 lg:grid-rows-4 place-items-center overflow-hidden select-none pointer-events-none font-hanzi text-foreground/[0.055] dark:text-foreground/[0.075] ${className}`}
+      className={`absolute inset-0 grid grid-cols-3 grid-rows-3 place-items-center overflow-hidden select-none pointer-events-none font-hanzi text-foreground/[0.045] dark:text-foreground/[0.06] ${className}`}
     >
       {Array.from({ length: DESKTOP_WATERMARK_COUNT }, (_, index) => (
         <span

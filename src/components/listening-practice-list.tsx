@@ -96,8 +96,8 @@ export function ListeningPracticeList() {
                     <CardContent className="flex h-full flex-col gap-4 p-5">
                       <div className="flex min-h-7 items-center justify-between gap-2">
                         {set.hsk_level !== null && <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">HSK {set.hsk_level}</Badge>}
-                        {set.is_completed && set.best_score != null && (
-                          <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                        {set.best_score != null && (
+                          <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary tabular-nums">
                             {Math.round(set.best_score)}%
                           </Badge>
                         )}

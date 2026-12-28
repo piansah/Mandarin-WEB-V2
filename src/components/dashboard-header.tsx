@@ -36,7 +36,6 @@ const menuItems: SearchResult[] = [
   { type: 'page', title: 'Tulis Hanzi', description: 'Buat lembar latihan menulis Hanzi kustom', url: '/dashboard/tulis-hanzi', icon: <PenLine className="h-4 w-4" /> },
   { type: 'page', title: 'Mini Games', description: 'Permainan untuk belajar Mandarin', url: '/dashboard/games', icon: <Gamepad2 className="h-4 w-4" /> },
   { type: 'page', title: 'Kalimat', description: 'Kumpulan kalimat dari deck kumulatif', url: '/dashboard/estafet', icon: <BookText className="h-4 w-4" /> },
-  { type: 'page', title: 'Membaca', description: 'Baca cerita Mandarin', url: '/dashboard/cerita', icon: <BookOpen className="h-4 w-4" /> },
   { type: 'page', title: 'Favorit', description: 'Kata favorit kamu', url: '/dashboard/favorit', icon: <Star className="h-4 w-4" /> },
   { type: 'page', title: 'Profile', description: 'Profil pengguna', url: '/dashboard/profile', icon: <User className="h-4 w-4" /> },
   { type: 'page', title: 'Settings', description: 'Pengaturan aplikasi', url: '/dashboard/settings', icon: <Settings className="h-4 w-4" /> },
@@ -252,7 +251,7 @@ export function DashboardHeader({ isGuest = false }: { isGuest?: boolean } = {})
   }
 
   return (
-    <header className="flex shrink-0 items-center justify-between gap-4 border-b px-4 py-3 relative">
+    <header className="flex shrink-0 items-center justify-between gap-4 px-4 py-3 relative">
       {!mobileSearchActive && (
         <Button
           type="button"

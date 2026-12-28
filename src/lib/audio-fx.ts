@@ -37,6 +37,19 @@ export function playSuccessSound() {
 
 // Bright, upbeat fanfare for checked quiz answers. Pair matching keeps its short ping.
 export function playQuizCorrectSound() {
+  if (typeof window === "undefined") return
+  try {
+    const sfx = new Audio("/sfx/dragon-studio-correct.mp3")
+    sfx.volume = 0.7
+    void sfx.play().catch(() => {
+      // Fallback to synthesized chime if autoplay or audio file fails.
+    })
+  } catch (e) {
+    console.error("Audio playback failed", e)
+  }
+}
+
+export function playQuizCorrectSoundSynth() {
   try {
     const AudioContext = window.AudioContext || (window as WindowWithWebkit).webkitAudioContext
     if (!AudioContext) return

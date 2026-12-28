@@ -497,45 +497,35 @@ export default function NadaPracticePage() {
                 <Button variant="outline" className="rounded-2xl px-8" onClick={() => router.back()}>Kembali</Button>
               </>
             ) : (
-              <>
-                {/*
-                  Watermark 调 (nada) — versi identitas halaman ini sendiri
-                  dari pattern watermark 完 yang dipakai flashcard, biar
-                  nggak sekadar niru mentah-mentah.
-                */}
+              <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
                 <ResultWatermark pattern={["调", "音", "声", "調", "学"]} className="nada-result-watermark" />
-
-                <div className="nada-result-title flex flex-col items-center gap-1 relative z-10">
-                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan Selesai!</h2>
-                  <p className="text-sm text-muted-foreground">{total} soal dijawab</p>
-                </div>
-
-                <div className="nada-result-ring" data-result-score-ring><ResultScoreRing value={pct} color={ringColor} /></div>
-
-                {/*
-                  Sengaja cuma 2 kategori (Benar/Salah), bukan 4 kayak
-                  flashcard — nada practice ini biner (jawaban benar atau
-                  salah), bukan skala kesulitan subjektif kayak rating
-                  Mudah/Ingat/Sulit/Lupa di flashcard.
-                */}
-                <div className="nada-result-stats flex flex-wrap justify-center gap-2 relative z-10">
-                  <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold text-emerald-500 tabular-nums">{correct}</span>
-                    <span className="text-xs text-muted-foreground">Benar</span>
+                <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
+                  <div className="nada-result-title flex flex-col items-center gap-1">
+                    <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan Selesai!</h2>
+                    <p className="text-sm text-muted-foreground">{total} soal dijawab</p>
                   </div>
-                  <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-red-500/15 text-red-500"><XCircle className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold text-red-500 tabular-nums">{wrong}</span>
-                    <span className="text-xs text-muted-foreground">Salah</span>
+
+                  <div className="nada-result-ring" data-result-score-ring><ResultScoreRing value={pct} color={ringColor} /></div>
+
+                  <div className="nada-result-stats flex flex-wrap justify-center gap-2">
+                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
+                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                      <span className="text-sm font-semibold text-emerald-500 tabular-nums">{correct}</span>
+                      <span className="text-xs text-muted-foreground">Benar</span>
+                    </div>
+                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25">
+                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-red-500/15 text-red-500"><XCircle className="h-3.5 w-3.5" /></span>
+                      <span className="text-sm font-semibold text-red-500 tabular-nums">{wrong}</span>
+                      <span className="text-xs text-muted-foreground">Salah</span>
+                    </div>
+                  </div>
+
+                  <div className="nada-result-actions flex gap-3 w-full result-action-pair">
+                    <Button variant="outline" data-bottom-accent-tone="surface" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
+                    <Button className="h-11 flex-1" onClick={restart}>Ulangi</Button>
                   </div>
                 </div>
-
-                <div className="nada-result-actions flex gap-3 w-full max-w-xs relative z-10 mb-6 result-action-pair">
-                  <Button variant="outline" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
-                  <Button className="h-11 flex-1" onClick={restart}>Ulangi</Button>
-                </div>
-              </>
+              </div>
             )}
           </ResultSequence>
 

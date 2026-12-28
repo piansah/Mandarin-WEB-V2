@@ -83,9 +83,10 @@ export async function GET() {
 
   const bestScoreBySet = new Map<string, number>()
   for (const row of listeningScores ?? []) {
-    const prev = bestScoreBySet.get(row.key) ?? -1
+    const normalizedKey = row.key.startsWith("set:") ? row.key.slice(4) : row.key
+    const prev = bestScoreBySet.get(normalizedKey) ?? -1
     if (typeof row.score === "number" && row.score > prev) {
-      bestScoreBySet.set(row.key, row.score)
+      bestScoreBySet.set(normalizedKey, row.score)
     }
   }
 

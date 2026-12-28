@@ -480,46 +480,35 @@ export default function TulisHanziPage() {
                 <Button variant="outline" className="rounded-2xl px-8" onClick={() => router.back()}>Kembali</Button>
               </>
             ) : (
-              <>
-                {/*
-                  Watermark 写 ("menulis") — versi identitas halaman Tulis
-                  sendiri, sejalan dengan pattern watermark 完 (Flashcard)
-                  dan 调 (Nada), biar konsisten tanpa niru mentah-mentah.
-                */}
+              <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
                 <ResultWatermark pattern={["写", "字", "筆", "写", "学"]} className="tulis-result-watermark" />
-
-                <div className="tulis-result-title flex flex-col items-center gap-1 relative z-10">
-                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan Selesai!</h2>
-                  <p className="text-sm text-muted-foreground">{total} kosakata ditulis</p>
-                </div>
-
-                <div className="tulis-result-ring" data-result-score-ring><ResultScoreRing value={pct} color={ringColor} label="Akurasi Bersih" /></div>
-
-                {/*
-                  "Bersih" (selesai dalam batas toleransi kesalahan, lihat
-                  WORD_MISTAKE_TOLERANCE) vs "Ada Salah" (kesalahan
-                  melebihi toleransi itu) — biner yang lebih relevan buat
-                  latihan menulis dibanding cuma "total selesai", sama
-                  semangatnya dengan Benar/Salah di Nada.
-                */}
-                <div className="tulis-result-stats flex flex-wrap justify-center gap-2 relative z-10">
-                  <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold text-emerald-500 tabular-nums">{cleanCount}</span>
-                    <span className="text-xs text-muted-foreground">Bersih</span>
+                <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
+                  <div className="tulis-result-title flex flex-col items-center gap-1">
+                    <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan Selesai!</h2>
+                    <p className="text-sm text-muted-foreground">{total} kosakata ditulis</p>
                   </div>
-                  <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-400"><XCircle className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold text-amber-400 tabular-nums">{withMistakes}</span>
-                    <span className="text-xs text-muted-foreground">Ada Salah</span>
+
+                  <div className="tulis-result-ring" data-result-score-ring><ResultScoreRing value={pct} color={ringColor} label="Akurasi Bersih" /></div>
+
+                  <div className="tulis-result-stats flex flex-wrap justify-center gap-2">
+                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
+                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                      <span className="text-sm font-semibold text-emerald-500 tabular-nums">{cleanCount}</span>
+                      <span className="text-xs text-muted-foreground">Bersih</span>
+                    </div>
+                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25">
+                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-400"><XCircle className="h-3.5 w-3.5" /></span>
+                      <span className="text-sm font-semibold text-amber-400 tabular-nums">{withMistakes}</span>
+                      <span className="text-xs text-muted-foreground">Ada Salah</span>
+                    </div>
+                  </div>
+
+                  <div className="tulis-result-actions flex gap-3 w-full result-action-pair">
+                    <Button variant="outline" data-bottom-accent-tone="surface" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
+                    <Button className="h-11 flex-1" onClick={restart}>Ulangi</Button>
                   </div>
                 </div>
-
-                <div className="tulis-result-actions flex gap-3 w-full max-w-xs relative z-10 mb-6 result-action-pair">
-                  <Button variant="outline" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
-                  <Button className="h-11 flex-1" onClick={restart}>Ulangi</Button>
-                </div>
-              </>
+              </div>
             )}
           </ResultSequence>
 

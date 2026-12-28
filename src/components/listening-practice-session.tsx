@@ -10,6 +10,9 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { PracticeHeader } from "@/components/practice-header"
+import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
+import { ResultWatermark } from "@/components/result-watermark"
+import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { getListeningCharacterProfile, getMentionedListeningCharacters } from "@/lib/listening-characters"
@@ -138,6 +141,25 @@ function playPreparedAudio(audio: HTMLAudioElement, signal: AbortSignal): Promis
       finish(error instanceof Error ? error : new Error("Audio percakapan gagal diputar."))
     })
   })
+}
+
+// Buang hening di awal/akhir klip Edge TTS supaya jeda antar pembicara pendek.
+function trimSilence(context: AudioContext, clip: AudioBuffer) {
+  const threshold = 0.008
+  const padding = Math.round(clip.sampleRate * 0.04) // sisakan 40 ms
+  const data = clip.getChannelData(0)
+  let start = 0
+  let end = data.length - 1
+  while (start < end && Math.abs(data[start]) < threshold) start++
+  while (end > start && Math.abs(data[end]) < threshold) end--
+  start = Math.max(0, start - padding)
+  end = Math.min(data.length, end + padding + 1)
+
+  const trimmed = context.createBuffer(clip.numberOfChannels, end - start, clip.sampleRate)
+  for (let channel = 0; channel < clip.numberOfChannels; channel++) {
+    trimmed.getChannelData(channel).set(clip.getChannelData(channel).subarray(start, end))
+  }
+  return trimmed
 }
 
 function getDialogueAudioLines(question: ListeningQuestion): DialogueAudioLine[] {
@@ -317,6 +339,7 @@ export function ListeningPracticeSession() {
       active = false
       playbackRun.current += 1
       playbackAbortRef.current?.abort()
+      dialogueWarmupAbortRef.current?.abort()
       audioRef.current?.pause()
       audioRef.current = null
       for (const cachedAudio of dialogueAudioCacheRef.current.values()) URL.revokeObjectURL(cachedAudio.url)
@@ -408,26 +431,43 @@ export function ListeningPracticeSession() {
 
     // Preload each turn with its assigned speaker voice and assemble one cached
     // audio file so playback can start immediately after the user taps play.
+    // Jeda antar request hanya perlu kalau audio sebelumnya disintesis Edge.
+    let needsGap = false
     const prepareLine = async (line: DialogueAudioLine, lineIndex: number) => {
-      const response = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: line.text,
-          voice: line.voice,
-          clientId: `listening-${setId}-${questionToPrepare.id}-warm-${lineIndex}-${Date.now()}`,
-          requestId: 1,
-          progressive: false,
-          allowAlternateVoice: false,
-        }),
-        signal,
-      })
-      if (!response.ok || response.status === 204) {
-        const result = await response.json().catch(() => null)
-        throw new Error(result?.error ?? "Audio percakapan gagal disiapkan.")
+      let retryAfterMs = 0
+      const maxAttempts = 4
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        if (attempt > 0) {
+          await waitForAudioPause(Math.min(Math.max(2500 * attempt, retryAfterMs), 15_000), signal)
+        } else if (lineIndex > 0 && needsGap) {
+          await new Promise(resolve => setTimeout(resolve, 250))
+        }
+        const response = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: line.text,
+            voice: line.voice,
+            clientId: `listening-${setId}-${questionToPrepare.id}-warm-${lineIndex}-${Date.now()}`,
+            requestId: 1,
+            progressive: false,
+            allowAlternateVoice: false,
+          }),
+          signal,
+        })
+        if (response.status === 429 && attempt < maxAttempts - 1) {
+          retryAfterMs = Number(response.headers.get("Retry-After") ?? 0) * 1000
+          continue
+        }
+        if (!response.ok || response.status === 204) {
+          const result = await response.json().catch(() => null)
+          throw new Error(result?.error ?? "Audio percakapan gagal disiapkan.")
+        }
+        needsGap = response.headers.get("X-TTS-Source") !== "storage"
+        const encoded = await response.arrayBuffer()
+        return trimSilence(context, await context.decodeAudioData(encoded))
       }
-      const encoded = await response.arrayBuffer()
-      return context.decodeAudioData(encoded)
+      throw new Error("Audio percakapan gagal disiapkan.")
     }
     // The TTS service synthesizes one voice at a time. Keep the first line at
     // the head of that queue so the user hears speech as soon as it is ready.
@@ -470,9 +510,15 @@ export function ListeningPracticeSession() {
 
     const preparation = prepareDialogueAudio(questionToPrepare, context, signal)
     dialoguePreparationRef.current.set(questionToPrepare.id, preparation)
+    const clipEntry = dialogueClipPreparationRef.current.get(questionToPrepare.id)
     void preparation.then(cachedAudio => {
       cacheDialogueAudio(questionToPrepare.id, cachedAudio)
-    }).catch(() => { }).finally(() => {
+    }).catch(() => {
+      // Buang persiapan yang gagal supaya tombol play bisa mencoba lagi.
+      if (dialogueClipPreparationRef.current.get(questionToPrepare.id) === clipEntry) {
+        dialogueClipPreparationRef.current.delete(questionToPrepare.id)
+      }
+    }).finally(() => {
       if (dialoguePreparationRef.current.get(questionToPrepare.id) === preparation) {
         dialoguePreparationRef.current.delete(questionToPrepare.id)
       }
@@ -513,7 +559,7 @@ export function ListeningPracticeSession() {
   async function playDialogue() {
     if (!question) return
     if (isSpeaking) {
-      stopDialoguePlayback()
+      stopDialoguePlayback(true)
       return
     }
     const run = ++playbackRun.current
@@ -541,8 +587,9 @@ export function ListeningPracticeSession() {
         // soon as turn one is ready instead of waiting for the stitched file.
         let preparation = dialogueClipPreparationRef.current.get(question.id)
         if (!preparation) {
-          dialogueWarmupAbortRef.current = controller
-          void getPreparedDialogueAudio(question, context, controller.signal).catch(() => { })
+          const warmup = new AbortController()
+          dialogueWarmupAbortRef.current = warmup
+          void getPreparedDialogueAudio(question, context, warmup.signal).catch(() => { })
           preparation = dialogueClipPreparationRef.current.get(question.id)
         }
         if (!preparation) throw new Error("Audio percakapan belum dapat disiapkan.")
@@ -631,7 +678,7 @@ export function ListeningPracticeSession() {
   async function checkAnswer() {
     const answerSessionToken = data?.answer_session_token
     if (!question || !choice || !answerSessionToken || checked || checking) return
-    stopDialoguePlayback()
+    stopDialoguePlayback(true)
     cancelPendingAnswerSpeech()
     cancelTTS()
     setChecking(true)
@@ -766,50 +813,79 @@ export function ListeningPracticeSession() {
     </main>
   )
 
-  if (finished) {
-    const score = Math.round(correctCount / total * 100)
-
-    // Guest mode: show login prompt instead of result
-    if (isGuest) {
-      return <GuestLoginPrompt backHref="/dashboard/latihan-mendengar" />
-    }
-
-    return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 p-4 sm:p-6">
-        <Card><CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-          <div className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary"><Check className="size-7" /></div>
-          <Badge variant="secondary">Sesi selesai</Badge>
-          <h1 className="text-2xl font-bold">{data.set.title}</h1>
-          <p className="text-muted-foreground">Jawaban benar</p>
-          <p className="text-5xl font-bold tabular-nums">{correctCount}<span className="text-2xl text-muted-foreground">/{total}</span></p>
-          <p className="text-sm text-muted-foreground">Skor {score}%{savingScore ? " · menyimpan…" : ""}</p>
-          {typeof xpEarned === "number" && (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-1.5 text-sm font-semibold text-yellow-400">
-              <Zap className="size-4" />
-              <span>+{xpEarned} XP</span>
-            </div>
-          )}
-          {scoreError && <p className="text-sm text-destructive">{scoreError}</p>}
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <Button type="button" onClick={restartSession}><RotateCcw className="size-4" /> Ulangi sesi</Button>
-            <Link href="/dashboard/latihan-mendengar" className={buttonVariants({ variant: "outline" })}>Kembali ke paket</Link>
-          </div>
-        </CardContent></Card>
-      </main>
-    )
+  if (finished && isGuest) {
+    return <GuestLoginPrompt backHref="/dashboard/latihan-mendengar" />
   }
 
   if (!question) return null
+  const score = Math.round(correctCount / total * 100)
+  const wrongCount = Math.max(0, total - correctCount)
+  const scoreColor = score >= 80 ? "#34d399" : score >= 60 ? "#f59e0b" : "#f87171"
   const speakers = new Map(question.question_json.speakers.map((speaker, speakerIndex) => [speaker.id, { ...speaker, speakerIndex }]))
   const dialogueSpeakers = question.question_json.speakers.filter(speaker => question.question_json.dialogue.some(line => line.speaker_id === speaker.id))
 
   return (
-    <div className="flex min-h-full w-full flex-col">
+    <div className="relative flex min-h-full w-full flex-col">
+      {finished && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm sm:p-6">
+          <ResultSequence className="relative flex w-full max-w-md flex-col items-center justify-center">
+            <Card className="relative w-full overflow-hidden rounded-2xl border-border/60 bg-card/95 shadow-2xl">
+              <ResultWatermark />
+              <CardContent className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
+                <div className="flex flex-col items-center gap-1">
+                  <h1 className="text-2xl font-bold sm:text-3xl">{score >= 80 ? "Sesi Selesai!" : score >= 60 ? "Lumayan!" : "Terus Berlatih!"}</h1>
+                  <p className="text-sm text-muted-foreground">{data.set.title} · {total} soal dijawab{savingScore ? " · menyimpan…" : ""}</p>
+                </div>
+
+                <ResultScoreRing value={score} color={scoreColor} />
+
+                <div className="flex flex-wrap justify-center gap-2">
+                  <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-1.5 pl-2 pr-3">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"><Check className="h-3.5 w-3.5" /></span>
+                    <span className="text-sm font-semibold tabular-nums text-emerald-400">{correctCount}</span>
+                    <span className="text-xs text-emerald-300">Benar</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 py-1.5 pl-2 pr-3">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-400"><X className="h-3.5 w-3.5" /></span>
+                    <span className="text-sm font-semibold tabular-nums text-red-400">{wrongCount}</span>
+                    <span className="text-xs text-red-300">Salah</span>
+                  </div>
+                  {typeof xpEarned === "number" && (
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1.5 text-sm font-semibold text-yellow-400">
+                      <Zap className="size-3.5" />
+                      <span>+{xpEarned} XP</span>
+                    </div>
+                  )}
+                </div>
+
+                {scoreError && <p className="max-w-sm text-sm text-destructive">{scoreError}</p>}
+
+                <div className="flex w-full gap-3 result-action-pair">
+                  <Link href="/dashboard/latihan-mendengar" data-bottom-accent-tone="surface" className={buttonVariants({ variant: "outline", className: "flex-1 h-11 rounded-full" })}>Kembali</Link>
+                  <Button type="button" className="flex-1 h-11" onClick={restartSession}><RotateCcw className="size-4 mr-2" /> Ulangi</Button>
+                </div>
+              </CardContent>
+            </Card>
+          </ResultSequence>
+        </div>
+      )}
       <PracticeHeader
         title={data.set.title}
         subtitle={data.set.level ? `${data.set.level} · Soal ${index + 1} dari ${total}` : `Soal ${index + 1} dari ${total}`}
-        progress={(index + 1) / total * 100}
+        progress={total > 0 ? Object.values(answersByQuestion).filter(a => a.checked).length / total * 100 : 0}
         rightContent={`${correctCount}/${index + 1}`}
+        streakCount={(() => {
+          let streak = 0
+          for (let i = index; i >= 0; i--) {
+            const q = data.questions[i]
+            const ans = q ? answersByQuestion[q.id]?.checked : undefined
+            if (!ans) continue
+            if (ans.correct) streak += 1
+            else break
+          }
+          return streak
+        })()}
+        lastAnswerResult={checked ? (checked.correct ? "correct" : "wrong") : null}
         showStats={false}
       />
 
@@ -819,10 +895,10 @@ export function ListeningPracticeSession() {
             <Card>
               <CardContent className="flex min-h-[300px] flex-col gap-5 p-4 sm:p-6">
                 <div>
-                  <Badge variant="secondary">MENYIMAK</Badge>
-                  <p className="mt-2 text-sm text-muted-foreground">Dengarkan audio, lalu pilih jawaban.</p>
+                  <Badge variant="secondary" className="font-medium">Menyimak</Badge>
+                  <p className="mt-2 text-sm text-muted-foreground">Dengarkan audio, lalu pilih jawaban</p>
                 </div>
-                <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-2xl border bg-muted/20 p-5">
+                <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-xl border border-border/50 bg-muted/15 p-5">
                   <div className="flex items-center gap-2">
                     <Button type="button" size="icon" aria-label={isSpeaking ? "Hentikan audio" : "Putar percakapan dan pertanyaan"} onClick={() => void playDialogue()} className="size-16 !rounded-full">
                       {isPreparingAudio ? <LoaderCircle className="size-6 animate-spin" /> : isSpeaking ? <Square className="size-5 fill-current" /> : <Play className="size-6" />}
@@ -873,7 +949,7 @@ export function ListeningPracticeSession() {
                     </div>
                   )}
                   <div className="space-y-1 text-center text-xs text-muted-foreground">
-                    <p>{isPreparingAudio ? "Menyiapkan suara tiap pembicara…" : "Kecepatan audio dapat dipilih kapan saja."}</p>
+                    <p>{isPreparingAudio ? "Menyiapkan suara tiap pembicara…" : "Kecepatan audio dapat dipilih kapan saja"}</p>
                     {audioError && <p role="alert" className="text-destructive">{audioError}</p>}
                   </div>
                 </div>
@@ -888,8 +964,8 @@ export function ListeningPracticeSession() {
                   aria-label="Pertanyaan, ketuk untuk memutar audio"
                   title="Ketuk untuk memutar audio pertanyaan"
                 >
-                  <p className="mb-2 whitespace-nowrap text-[11px] text-muted-foreground sm:text-sm">Dengarkan percakapan, lalu jawab pertanyaan.</p>
-                  <p className="mt-2 text-lg font-normal leading-relaxed">{question.question_json.prompt.hanzi}</p>
+                  <p className="text-xs font-medium text-muted-foreground">Pertanyaan</p>
+                  <p className="mt-1.5 text-lg font-normal leading-relaxed">{question.question_json.prompt.hanzi}</p>
                   {showPinyin && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
                   {showMeaning && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
                 </section>
@@ -907,12 +983,20 @@ export function ListeningPracticeSession() {
                         title={item.hanzi ? `Pilih jawaban ${item.key} dan putar audio` : `Pilih jawaban ${item.key}`}
                         aria-invalid={isWrongSelection}
                         className={`min-h-16 rounded-xl border bg-card px-3 py-3 text-left font-normal transition-colors ${selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "hover:border-primary/50"} ${isCorrectChoice && !isWrongSelection ? "border-emerald-500 bg-emerald-500/10" : ""} ${isWrongSelection ? "!border-destructive !bg-destructive/10 ring-2 ring-destructive/20" : ""}`}>
-                        <span className="flex items-start gap-3">
-                          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{item.key}</span>
+                        <span className="flex items-center gap-3">
+                          <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors ${
+                            isWrongSelection
+                              ? "bg-destructive text-destructive-foreground"
+                              : isCorrectChoice
+                                ? "bg-emerald-500 text-white"
+                                : selected
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-muted text-foreground"
+                          }`}>{item.key}</span>
                           <span className="min-w-0 flex-1">
                             {item.hanzi && <span className="block text-base font-normal leading-relaxed">{item.hanzi}</span>}
                             {showPinyin && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
-                            {showMeaning && item.translation_id && <span className="mt-0.5 block text-sm text-muted-foreground">{item.translation_id}</span>}
+                            {showMeaning && item.translation_id && <span className="mt-0.5 block text-sm font-normal text-muted-foreground">{item.translation_id}</span>}
                             {!item.hanzi && item.translation_id && <span className="block text-sm">{item.translation_id}</span>}
                             {!item.hanzi && !item.translation_id && <span className="block text-sm">—</span>}
                           </span>
@@ -924,13 +1008,13 @@ export function ListeningPracticeSession() {
                 </fieldset>
 
                 {checked && <div className={`rounded-xl border px-3 py-3 text-sm ${checked.correct ? "border-emerald-500/40 bg-emerald-500/10" : "border-destructive/40 bg-destructive/5"}`}>
-                  <p className="font-semibold">{checked.correct ? "Benar!" : "Belum tepat."}</p>
+                  <p className="font-medium">{checked.correct ? "Benar" : "Belum tepat"}</p>
                   {checked.explanation && <p className="mt-1 text-muted-foreground">{checked.explanation}</p>}
                 </div>}
                 {scoreError && <p role="alert" className="text-sm text-destructive">{scoreError}</p>}
 
                 <div className="flex items-center justify-between gap-3">
-                  <Button type="button" variant="outline" disabled={index === 0 || checking} onClick={previousQuestion}>
+                  <Button type="button" variant="outline" data-bottom-accent-tone="surface" disabled={index === 0 || checking} onClick={previousQuestion}>
                     <ArrowLeft className="size-4" /> Sebelumnya
                   </Button>
                   {checked ? (
@@ -951,7 +1035,7 @@ export function ListeningPracticeSession() {
               <div className="flex min-h-10 flex-nowrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold">Percakapan</h2>
-                  <p className="text-xs text-muted-foreground">Buka setelah mencoba memahami audio.</p>
+                  <p className="text-xs text-muted-foreground">Buka setelah mencoba memahami audio</p>
                 </div>
                 {transcriptVisible && (
                   <div className="flex shrink-0 items-center gap-1">

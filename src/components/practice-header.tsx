@@ -1,5 +1,8 @@
+"use client"
+
 import * as React from "react"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, Zap, ZapOff } from "lucide-react"
+import { LightningProgressBar } from "@/components/ui/lightning-progress-bar"
 
 /**
  * Satu cell statistik di dalam header. Dulu bentuk statistik ini di-hardcode
@@ -33,6 +36,14 @@ type PracticeHeaderProps = {
   collapsibleStats?: boolean
   defaultExpanded?: boolean
   /**
+   * Opsional: jumlah jawaban benar beruntun untuk eskalasi animasi petir.
+   */
+  streakCount?: number
+  /**
+   * Opsional: hasil jawaban terakhir untuk membedakan animasi benar vs salah.
+   */
+  lastAnswerResult?: "correct" | "wrong" | null
+  /**
    * Opsional: kontrol ringkas (tombol/ikon) yang muncul di pojok kanan,
    * sejajar dengan title/subtitle — bukan di bawah progress bar. Beda dari
    * `rightContent` yang khusus teks skor kecil ("8/10"); ini buat konten
@@ -47,6 +58,36 @@ type PracticeHeaderProps = {
   children?: React.ReactNode
 }
 
+function playStreakChime() {
+  if (typeof window === "undefined") return
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext
+  if (!AudioCtx) return
+  try {
+    const ctx = new AudioCtx()
+    const now = ctx.currentTime
+    const notes = [880, 1174.66] // A5 -> D6
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = "triangle"
+      osc.frequency.setValueAtTime(freq, now + i * 0.06)
+      gain.gain.setValueAtTime(0.001, now + i * 0.06)
+      gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.06 + 0.015)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.22)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now + i * 0.06)
+      osc.stop(now + i * 0.06 + 0.24)
+    })
+    window.setTimeout(() => void ctx.close().catch(() => { }), 400)
+  } catch {
+    // Ignore autoplay/audio context errors silently.
+  }
+}
+
 export function PracticeHeader({
   title,
   subtitle,
@@ -57,10 +98,52 @@ export function PracticeHeader({
   collapsibleStats = false,
   defaultExpanded = false,
   headerActions,
+  streakCount = 0,
+  lastAnswerResult = null,
   children,
 }: PracticeHeaderProps) {
   const isCollapsible = Boolean(collapsibleStats && stats && stats.length > 2)
   const [isExpanded, setIsExpanded] = React.useState(defaultExpanded)
+  const [popKey, setPopKey] = React.useState(0)
+  const prevRightRef = React.useRef<React.ReactNode>(rightContent)
+  const prevResultRef = React.useRef<"correct" | "wrong" | null>(lastAnswerResult)
+
+  React.useEffect(() => {
+    const prev = prevRightRef.current
+    const prevResult = prevResultRef.current
+    prevRightRef.current = rightContent
+    prevResultRef.current = lastAnswerResult
+
+    if (lastAnswerResult && lastAnswerResult !== prevResult) {
+      setPopKey((k) => k + 1)
+      return
+    }
+    if (
+      prev !== undefined &&
+      rightContent !== undefined &&
+      String(prev) !== String(rightContent)
+    ) {
+      setPopKey((k) => k + 1)
+      if (!lastAnswerResult) playStreakChime()
+    }
+  }, [rightContent, lastAnswerResult])
+
+  const isWrong = lastAnswerResult === "wrong"
+  const isHotStreak = !isWrong && streakCount >= 3
+  const isBlazingStreak = !isWrong && streakCount >= 5
+  const badgeToneClass = isWrong
+    ? "bg-destructive/15 text-destructive"
+    : isBlazingStreak
+      ? "bg-orange-500/20 text-orange-400 ring-1 ring-orange-400/40 shadow-[0_0_12px_rgba(251,146,60,0.35)]"
+      : isHotStreak
+        ? "bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/35"
+        : "bg-amber-400/15 text-amber-400"
+  const badgeAnimClass =
+    popKey === 0
+      ? ""
+      : isWrong
+        ? "animate-[lpb-shake_380ms_ease-in-out]"
+        : "animate-[lpb-badge-pop_360ms_cubic-bezier(0.34,1.56,0.64,1)]"
 
   const desktopGridColsClass =
     !stats || stats.length <= 1
@@ -96,38 +179,46 @@ export function PracticeHeader({
             <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                style={{ width: `${Math.max(0, Math.min(100, stat.progressPercent))}%` }}
+                style={{
+                  width: `${Math.max(0, Math.min(100, stat.progressPercent))}%`,
+                }}
               />
             </div>
-            <span className="text-xs font-semibold text-foreground">{stat.value}</span>
+            <span className="text-xs font-semibold text-foreground">
+              {stat.value}
+            </span>
           </div>
         ) : (
-          <div className="text-sm font-semibold text-foreground">{stat.value}</div>
+          <div className="text-sm font-semibold text-foreground">
+            {stat.value}
+          </div>
         )}
       </div>
     )
   }
 
   return (
-    <div className="border-b border-border/60 bg-card/50 backdrop-blur-sm px-4 py-2 shrink-0 sticky top-0 z-20">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+    <div className="bg-background/85 backdrop-blur-md px-4 py-3 shrink-0 sticky top-0 z-20">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           {title && (
-            <h1 className="text-lg font-bold text-foreground truncate pr-16">{title}</h1>
+            <h1 className="text-sm sm:text-base font-semibold text-foreground truncate">
+              {title}
+            </h1>
           )}
           {subtitle && (
             <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
           )}
         </div>
-        {headerActions && (
-          <div className="flex-shrink-0">{headerActions}</div>
-        )}
+        {headerActions && <div className="flex-shrink-0">{headerActions}</div>}
       </div>
 
       {showStats && stats && stats.length > 0 && (
         <>
           {/* Tampilan Desktop (md ke atas): selalu normal, 1 baris semua point nilai */}
-          <div className={`hidden md:grid ${desktopGridColsClass} gap-3 mt-2 p-3 rounded-xl bg-muted/30 border border-border/40`}>
+          <div
+            className={`hidden md:grid ${desktopGridColsClass} gap-3 mt-2 p-3 rounded-xl bg-muted/30 border border-border/40`}
+          >
             {stats.map((stat, i) => renderStatItem(stat, i))}
           </div>
 
@@ -139,8 +230,16 @@ export function PracticeHeader({
                 data-bottom-accent="off"
                 tabIndex={0}
                 aria-expanded={isExpanded}
-                aria-label={isExpanded ? "Perkecil tampilan statistik" : "Tampilkan semua statistik"}
-                title={isExpanded ? "Klik untuk memperingkas statistik" : "Klik untuk menampilkan semua statistik"}
+                aria-label={
+                  isExpanded
+                    ? "Perkecil tampilan statistik"
+                    : "Tampilkan semua statistik"
+                }
+                title={
+                  isExpanded
+                    ? "Klik untuk memperingkas statistik"
+                    : "Klik untuk menampilkan semua statistik"
+                }
                 onClick={() => setIsExpanded((prev) => !prev)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -157,15 +256,16 @@ export function PracticeHeader({
 
                 {/* Stat tambahan yang expandable (memanjang ke bawah saat diklik) */}
                 <div
-                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-                    isExpanded
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${isExpanded
                       ? "grid-rows-[1fr] opacity-100 mt-2.5 pt-2.5 border-t border-border/30"
                       : "grid-rows-[0fr] opacity-0"
-                  }`}
+                    }`}
                 >
                   <div className="overflow-hidden">
                     <div className="grid grid-cols-2 gap-3">
-                      {stats.slice(2).map((stat, i) => renderStatItem(stat, i + 2))}
+                      {stats
+                        .slice(2)
+                        .map((stat, i) => renderStatItem(stat, i + 2))}
                     </div>
                   </div>
                 </div>
@@ -173,14 +273,15 @@ export function PracticeHeader({
                 {/* Indikator chevron untuk klik/expand */}
                 <div className="flex items-center justify-center pt-1.5 -mb-0.5 text-muted-foreground/50 group-hover:text-muted-foreground transition-colors">
                   <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform duration-300 ${
-                      isExpanded ? "rotate-180" : ""
-                    }`}
+                    className={`h-3.5 w-3.5 transition-transform duration-300 ${isExpanded ? "rotate-180" : ""
+                      }`}
                   />
                 </div>
               </div>
             ) : (
-              <div className={`grid ${mobileGridColsClass} gap-3 mt-2 p-3 rounded-xl bg-muted/30 border border-border/40`}>
+              <div
+                className={`grid ${mobileGridColsClass} gap-3 mt-2 p-3 rounded-xl bg-muted/30 border border-border/40`}
+              >
                 {stats.map((stat, i) => renderStatItem(stat, i))}
               </div>
             )}
@@ -189,17 +290,28 @@ export function PracticeHeader({
       )}
 
       {progress !== undefined && !showStats && (
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border/40">
-          <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-400 ease-out"
-            style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+        <div className="mt-2.5">
+          <LightningProgressBar
+            progress={progress}
+            streak={streakCount}
+            lastAnswerResult={lastAnswerResult}
+            badgeContent={rightContent}
+            animKey={popKey}
           />
         </div>
       )}
 
-      {rightContent && !showStats && (
-        <div className="absolute top-4 right-4 flex-shrink-0 min-w-[38px] text-right text-[13px] font-bold text-emerald-500 pl-6">
-          {rightContent}
+      {rightContent && !showStats && progress === undefined && (
+        <div
+          key={`standalone-badge-${popKey}`}
+          className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums transition-colors ${badgeToneClass} ${badgeAnimClass}`}
+        >
+          {isWrong ? (
+            <ZapOff className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Zap className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+          )}
+          <span>{rightContent}</span>
         </div>
       )}
 

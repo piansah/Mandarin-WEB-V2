@@ -28,10 +28,13 @@ let edgeSlotBusy = false
 const edgeWaiters: EdgeWaiter[] = []
 
 // Setelah Edge menolak dengan 429, jangan kirim request baru selama jeda ini.
-const RATE_LIMIT_COOLDOWN_MS = 30_000
+const RATE_LIMIT_COOLDOWN_MS = 15_000
 let edgeBlockedUntil = 0
 const isRateLimit = (error: unknown) => error instanceof Error && /429|too many requests/i.test(error.message)
-const rateLimitResponse = () => Response.json({ error: "Edge TTS rate limited" }, { status: 429 })
+const rateLimitResponse = () => Response.json(
+  { error: "Edge TTS rate limited" },
+  { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((edgeBlockedUntil - Date.now()) / 1000))) } },
+)
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseSecret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -66,6 +69,14 @@ async function isKnownText(text: string) {
   // than a standalone content table. Cache only text stored with a question.
   const listeningAdmin = createListeningAdminClient()
   if (!listeningAdmin) return false
+
+  // Teks pilihan jawaban juga boleh disimpan ke Storage.
+  const choiceResult = await listeningAdmin.from("listening_questions")
+    .select("set_id")
+    .contains("choices", JSON.stringify([{ hanzi: text }]))
+    .limit(1)
+  if (choiceResult.error) console.warn("TTS choice lookup failed:", choiceResult.error.message)
+  else if (choiceResult.data?.length) return true
 
   const [dialogueResult, promptResult] = await Promise.all([
     listeningAdmin.from("listening_questions")

@@ -11,6 +11,7 @@ import Image from "next/image"
 import { PageLoader } from "@/components/page-loader"
 import {
   RotateCcw,
+  BookA,
   CheckCircle2,
   Search,
   Flame,
@@ -24,7 +25,10 @@ import {
   Sunrise,
   Sunset,
   ChevronDown,
+  ChevronRight,
   ArrowRight,
+  ArrowUpRight,
+  Megaphone,
   Network,
   Type,
   Map as MapIcon,
@@ -47,7 +51,6 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { useRouter } from "next/navigation"
 import { getHanziReadProgressBySet, PROGRESS_CHANGED_EVENT } from "@/lib/user-scores"
 import { fetchLearningPath, type PathStep } from "@/lib/path"
-import { getCeritaProgress } from "@/lib/cerita-progress"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
 import { useGuest } from "@/contexts/guest-context"
@@ -102,14 +105,12 @@ type ActiveDeckHero = {
   isCompletedToday: boolean
 }
 
-type CurrentStory = { key: string; title: string; isResuming: boolean }
 type CurrentListeningSet = { id: string; title: string; isResuming: boolean }
 type NextContentSnapshot = {
   nextDeck: { id: number; title: string; hsk_level: number } | null
   activeDeckHero: ActiveDeckHero | null
   nextModule: { slug: string; title: string } | null
   nextEstafet: { key: string; title: string } | null
-  nextStory: CurrentStory | null
   nextListeningSet: CurrentListeningSet | null
   deckQuotaMet: boolean
   runningDeckHsk: number | null
@@ -262,8 +263,17 @@ export default function DashboardPage() {
   const [nextContentError, setNextContentError] = React.useState(false)
   const [nextModule, setNextModule] = React.useState<{ slug: string; title: string } | null>(() => initialNextContent?.nextModule ?? null)
   const [nextEstafet, setNextEstafet] = React.useState<{ key: string; title: string } | null>(() => initialNextContent?.nextEstafet ?? null)
-  const [nextStory, setNextStory] = React.useState<CurrentStory | null>(() => initialNextContent?.nextStory ?? null)
   const [nextListeningSet, setNextListeningSet] = React.useState<CurrentListeningSet | null>(() => initialNextContent?.nextListeningSet ?? null)
+  const desktopSessionsRef = React.useRef<HTMLDivElement | null>(null)
+  const dragStateRef = React.useRef({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    lastX: 0,
+    velocity: 0,
+    moved: false,
+    rafId: 0,
+  })
   const [lastOpenedEstafet, setLastOpenedEstafet] = React.useState<{ key: string; title: string } | null>(null)
   const [deckQuotaMet, setDeckQuotaMet] = React.useState(() => initialNextContent?.deckQuotaMet ?? false)
   const [runningDeckHsk, setRunningDeckHsk] = React.useState<number | null>(() => {
@@ -500,46 +510,6 @@ export default function DashboardPage() {
       const allQuizScores = allQuizScoresResult.data
 
       const [storySetsResult, storyQuizScoresResult, storyReadScoresResult, listeningScoresResult, listeningSets] = await currentStudyContentPromise
-
-      const storySets = storySetsResult.data ?? []
-      if (storySetsResult.error) {
-        setNextStory(null)
-      } else {
-        const readProgress = getCeritaProgress()
-        const locallyCompletedStoryKeys = storySets
-          .filter((set) => (readProgress[set.key] ?? 0) >= 95)
-          .map((set) => set.key)
-        const storyUnlockResult = await getListeningUnlockStatuses(supa, user.id, storySets.map((set) => ({
-          id: String(set.id),
-          title: set.title,
-          hsk_level: set.hsk_level,
-          sort_order: set.sort_order ?? 0,
-          session_key: set.key,
-        })), "reading", locallyCompletedStoryKeys, developerMode.enabled)
-        if (storyUnlockResult.data) {
-          const completedStoryKeys = new Set([
-            ...(storyReadScoresResult.data ?? []).filter((score) => score.score >= 95).map((score) => score.key),
-            ...(storyQuizScoresResult.data ?? []).filter((score) => score.score > 0).map((score) => score.key),
-          ])
-          const unlockedStories = storySets.filter((set) => storyUnlockResult.data?.get(String(set.id))?.is_unlocked)
-          const unfinishedStory = (set: typeof storySets[number]) => {
-            const pct = readProgress[set.key]
-            return !(pct !== undefined && pct >= 95) && !completedStoryKeys.has(set.key)
-          }
-          const resumableStory = unlockedStories.find((set) => {
-            const pct = readProgress[set.key]
-            return pct !== undefined && pct > 0 && pct < 95 && !completedStoryKeys.has(set.key)
-          })
-          const currentStory = resumableStory ?? unlockedStories.find(unfinishedStory) ?? unlockedStories[0]
-          setNextStory(currentStory ? {
-            key: currentStory.key,
-            title: currentStory.title,
-            isResuming: currentStory.key === resumableStory?.key,
-          } : null)
-        } else {
-          setNextStory(null)
-        }
-      }
 
       const readyListeningSets = [...listeningSets]
         .filter((set) => set.is_unlocked && set.question_count >= 10)
@@ -897,7 +867,6 @@ export default function DashboardPage() {
       setActiveDeckHero(cached.activeDeckHero)
       setNextModule(cached.nextModule)
       setNextEstafet(cached.nextEstafet)
-      setNextStory(cached.nextStory)
       setNextListeningSet(cached.nextListeningSet)
       setDeckQuotaMet(cached.deckQuotaMet)
       if (cached.runningDeckHsk !== null) {
@@ -920,7 +889,6 @@ export default function DashboardPage() {
       activeDeckHero,
       nextModule,
       nextEstafet,
-      nextStory,
       nextListeningSet,
       deckQuotaMet,
       runningDeckHsk,
@@ -932,7 +900,6 @@ export default function DashboardPage() {
     activeDeckHero,
     nextModule,
     nextEstafet,
-    nextStory,
     nextListeningSet,
     deckQuotaMet,
     runningDeckHsk,
@@ -1054,7 +1021,7 @@ export default function DashboardPage() {
     : null)
 
   const renderSessionCover = (src: string, alt: string, badge: string) => (
-    <div className="relative h-72 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-40">
+    <div className="relative h-72 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-64">
       <Image
         src={src}
         alt={alt}
@@ -1088,7 +1055,7 @@ export default function DashboardPage() {
       {renderSessionCover("/dashboard/flashcard.jpeg", "Ilustrasi aktivitas Flashcard", "FLASHCARD")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
-        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : "Kosakata dan latihan Flashcard"}</p>
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : "Daftar Kosakata dan latihan Flashcard"}</p>
         <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(activeDeckHero?.actionUrl || "/dashboard/flashcard")}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
       </CardContent>
     </Card>,
@@ -1100,16 +1067,6 @@ export default function DashboardPage() {
         <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Kalimat</Button>
       </CardContent>
     </Card>,
-    <Link key="membaca" draggable={false} href={nextStory ? `/dashboard/cerita/${nextStory.key}` : "/dashboard/cerita"} className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <Card className={sessionCardClass}>
-        {renderSessionCover("/dashboard/membaca.jpeg", "Ilustrasi aktivitas Membaca", "MEMBACA")}
-        <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
-          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextStory?.title ?? "Membaca"}</h2>
-          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextStory?.isResuming ? "Lanjutkan cerita yang sedang berjalan" : "Cerita berikutnya yang tersedia"}</p>
-          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>{nextStory?.isResuming ? "Lanjutkan Membaca" : nextStory ? "Mulai Membaca" : "Buka Membaca"}</span>
-        </CardContent>
-      </Card>
-    </Link>,
     <Link key="mendengarkan" draggable={false} href={nextListeningSet ? `/dashboard/latihan-mendengar/${nextListeningSet.id}` : "/dashboard/latihan-mendengar"} className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
         {renderSessionCover("/dashboard/mendengarkan.jpeg", "Ilustrasi aktivitas Mendengarkan", "MENDENGARKAN")}
@@ -1175,7 +1132,7 @@ export default function DashboardPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(280px,0.8fr)] lg:gap-6">
         {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
         <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-          <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/60 bg-card sm:min-h-60 lg:order-none lg:min-h-64">
+          <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/50 bg-card/60 sm:min-h-60 lg:order-none lg:min-h-64">
             <div className="pointer-events-none absolute inset-0 bg-black">
               <Image src="/banner-dashboard.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="100vw" unoptimized className="object-cover object-center opacity-65" />
               <div className="absolute inset-0 bg-black/20 dark:bg-black/35" />
@@ -1198,7 +1155,59 @@ export default function DashboardPage() {
             <SnapCarousel label="Sesi hari ini" peek={52} gap={12} className="-mx-3 w-auto sm:-mx-4 md:hidden">
               {todaySessionCards}
             </SnapCarousel>
-            <div className="hidden md:grid md:min-w-0 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
+            <div
+              ref={desktopSessionsRef}
+              onMouseDown={(e) => {
+                const el = desktopSessionsRef.current
+                if (!el) return
+                cancelAnimationFrame(dragStateRef.current.rafId)
+                dragStateRef.current = {
+                  isDown: true,
+                  startX: e.pageX - el.offsetLeft,
+                  scrollLeft: el.scrollLeft,
+                  lastX: e.pageX,
+                  velocity: 0,
+                  moved: false,
+                  rafId: 0,
+                }
+              }}
+              onMouseMove={(e) => {
+                const el = desktopSessionsRef.current
+                if (!el || !dragStateRef.current.isDown) return
+                const x = e.pageX - el.offsetLeft
+                const walk = x - dragStateRef.current.startX
+                dragStateRef.current.velocity = e.pageX - dragStateRef.current.lastX
+                dragStateRef.current.lastX = e.pageX
+                if (Math.abs(walk) > 4) dragStateRef.current.moved = true
+                el.scrollLeft = dragStateRef.current.scrollLeft - walk
+              }}
+              onMouseUp={() => {
+                const el = desktopSessionsRef.current
+                dragStateRef.current.isDown = false
+                if (!el) return
+                let vel = dragStateRef.current.velocity
+                const glide = () => {
+                  if (Math.abs(vel) < 0.5) return
+                  el.scrollLeft -= vel
+                  vel *= 0.92
+                  dragStateRef.current.rafId = requestAnimationFrame(glide)
+                }
+                dragStateRef.current.rafId = requestAnimationFrame(glide)
+              }}
+              onMouseLeave={() => {
+                if (dragStateRef.current.isDown) {
+                  dragStateRef.current.isDown = false
+                }
+              }}
+              onClickCapture={(e) => {
+                if (dragStateRef.current.moved) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  dragStateRef.current.moved = false
+                }
+              }}
+              className="hidden md:flex md:items-stretch md:gap-4 md:overflow-x-auto md:select-none md:cursor-grab active:md:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:md:w-[calc((100%-6rem)/3)] [&>*]:md:shrink-0 [&>*]:md:h-auto"
+            >
               {todaySessionCards}
             </div>
           </section>
@@ -1207,18 +1216,30 @@ export default function DashboardPage() {
               <h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2>
               <p className="text-xs text-muted-foreground sm:text-sm">Gunakan alat tambahan untuk mendukung belajar Mandarinmu.</p>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3">
               {[
-                { title: "Cari Kosakata", href: "/dashboard/flashcard?tab=search", icon: Search },
-                { title: "Tulis Hanzi", href: "/dashboard/tulis-hanzi", icon: PenLine },
-                { title: "Peta Hanzi", href: "/dashboard/peta-hanzi", icon: Network },
-                { title: "Radikal Kangxi", href: "/dashboard/radikal", icon: Shapes },
-                { title: "Hanzi ke Pinyin", href: "/dashboard/teks-pinyin", icon: Type },
-              ].map(({ title, href, icon: Icon }) => {
-                const content = <><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary sm:h-14 sm:w-14 sm:rounded-2xl"><Icon className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true" /></span><span className="line-clamp-2 text-[10px] font-medium leading-tight text-foreground sm:text-sm">{title}</span></>
-                const className = "relative flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-border/60 bg-card/50 px-2 py-3 text-center transition-colors hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[132px] sm:gap-2.5 sm:rounded-2xl sm:px-2 sm:py-4"
-                return href ? <Link key={title} href={href} data-bottom-accent="off" className={className}>{content}</Link> : <div key={title} aria-disabled="true" className={className}>{content}</div>
-              })}
+                { title: "Kamus HSK", desc: "Cari kosakata, pinyin & arti", href: "/dashboard/flashcard?tab=search", icon: BookA },
+                { title: "Tulis Hanzi", desc: "Latihan urutan goresan", href: "/dashboard/tulis-hanzi", icon: PenLine },
+                { title: "Peta Hanzi", desc: "Koneksi antar karakter", href: "/dashboard/peta-hanzi", icon: Network },
+                { title: "Radikal Kangxi", desc: "Daftar 214 radikal dasar", href: "/dashboard/radikal", icon: Shapes },
+                { title: "Hanzi ke Pinyin", desc: "Konversi teks Mandarin", href: "/dashboard/teks-pinyin", icon: Type },
+              ].map(({ title, desc, href, icon: Icon }) => (
+                <Link
+                  key={title}
+                  href={href}
+                  data-bottom-accent="off"
+                  className="group flex items-center gap-3.5 rounded-xl border border-border/50 bg-card/60 p-3.5 transition-colors hover:border-primary/40 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+                    <p className="truncate text-xs text-muted-foreground">{desc}</p>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-primary" aria-hidden="true" />
+                </Link>
+              ))}
             </div>
           </section>
         </div>
@@ -1226,303 +1247,343 @@ export default function DashboardPage() {
 
           <section className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
             {/* Streak Widget */}
-            <Card className="order-1 w-full border-border/30 bg-card/40 backdrop-blur-md shadow-sm overflow-hidden relative group lg:order-none">
-              <div className="absolute top-0 right-0 p-6 opacity-15 pointer-events-none group-hover:opacity-20 transition-opacity duration-500">
-                <Flame className="w-24 h-24 text-primary" />
+            <div className="order-1 space-y-2.5 lg:order-none">
+              <div className="px-1">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">Streak Belajar</h2>
+                <p className="text-xs text-muted-foreground">Konsistensi belajar harianmu</p>
               </div>
-
-              <CardContent className="px-4 pt-4 pb-2 sm:px-5 sm:pt-5 sm:pb-2 relative z-10 flex flex-col justify-between">
-                <div>
-                  <div className="mb-3 flex w-full items-center justify-between">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-bold text-foreground sm:text-3xl">{stats?.streak ?? 0}</span>
-                      <span className="text-xs text-muted-foreground">hari beruntun</span>
-                    </div>
-                    <Flame className="h-5 w-5 text-primary drop-shadow-md" />
-                  </div>
+              <Card className="w-full border-border/50 bg-card/60 backdrop-blur-md shadow-sm overflow-hidden relative group">
+                <div className="absolute top-0 right-0 p-6 opacity-15 pointer-events-none group-hover:opacity-20 transition-opacity duration-500">
+                  <Flame className="w-24 h-24 text-primary" />
                 </div>
 
-                <div className="flex w-full justify-center px-1">
-                  <div className="relative z-10 grid grid-cols-7 gap-4">
-                    {(stats?.weekDots || Array.from({ length: 7 }, (_, i) => ({ day: ['S', 'S', 'R', 'K', 'J', 'S', 'M'][i], active: false, isToday: i === 6 }))).map((dot, i) => (
-                      <div
-                        key={i}
-                        className="flex flex-col items-center gap-1.5"
-                      >
-                        <div
-                          aria-label={`${dot.day}${dot.active ? ", aktivitas selesai" : dot.isToday ? ", hari ini" : ", belum aktif"}`}
-                          className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${dot.active
-                            ? "border-primary bg-primary text-white shadow-sm shadow-primary/20"
-                            : dot.isToday
-                              ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/20"
-                              : "border-border/50 bg-muted/30 text-muted-foreground"
-                            }`}
-                        >
-                          {dot.active ? (
-                            <Flame
-                              className="h-5 w-5 fill-current drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] animate-flame-pop"
-                              style={{ animationDelay: `${i * 75}ms` }}
-                            />
-                          ) : null}
-                        </div>
-                        <div className="text-[9px] font-medium uppercase tracking-wider text-muted-foreground">{dot.day}</div>
+                <CardContent className="px-4 pt-4 pb-2 sm:px-5 sm:pt-5 sm:pb-2 relative z-10 flex flex-col justify-between">
+                  <div>
+                    <div className="mb-3 flex w-full items-center justify-between">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-2xl font-bold text-foreground sm:text-3xl">{stats?.streak ?? 0}</span>
+                        <span className="text-xs text-muted-foreground">hari beruntun</span>
                       </div>
-                    ))}
+                      <Flame className="h-5 w-5 text-primary drop-shadow-md" />
+                    </div>
                   </div>
-                </div>
 
-                <div className="mt-3 grid w-full grid-cols-2 gap-2">
-                  <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
-                    <div className="text-lg font-bold leading-tight text-foreground">{stats?.bestStreak ?? 0}</div>
-                    <div className="mt-1 text-[10px] text-muted-foreground">Streak terbaik</div>
+                  <div className="flex w-full justify-center px-1">
+                    <div className="relative z-10 grid grid-cols-7 gap-4">
+                      {(stats?.weekDots || Array.from({ length: 7 }, (_, i) => ({ day: ['S', 'S', 'R', 'K', 'J', 'S', 'M'][i], active: false, isToday: i === 6 }))).map((dot, i) => (
+                        <div
+                          key={i}
+                          className="flex flex-col items-center gap-1.5"
+                        >
+                          <div
+                            aria-label={`${dot.day}${dot.active ? ", aktivitas selesai" : dot.isToday ? ", hari ini" : ", belum aktif"}`}
+                            className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${dot.active
+                              ? "border-primary bg-primary text-white shadow-sm shadow-primary/20"
+                              : dot.isToday
+                                ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/20"
+                                : "border-border/50 bg-muted/30 text-muted-foreground"
+                              }`}
+                          >
+                            {dot.active ? (
+                              <Flame
+                                className="h-5 w-5 fill-current drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] animate-flame-pop"
+                                style={{ animationDelay: `${i * 75}ms` }}
+                              />
+                            ) : null}
+                          </div>
+                          <div className="text-[9px] font-medium uppercase tracking-wider text-muted-foreground">{dot.day}</div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
-                    <div className="text-lg font-bold leading-tight text-foreground">{stats?.consistency ?? 0}%</div>
-                    <div className="mt-1 text-[10px] text-muted-foreground">Konsistensi</div>
+
+                  <div className="mt-3 grid w-full grid-cols-2 gap-2">
+                    <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
+                      <div className="text-lg font-bold leading-tight text-foreground">{stats?.bestStreak ?? 0}</div>
+                      <div className="mt-1 text-[10px] text-muted-foreground">Streak terbaik</div>
+                    </div>
+                    <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2 text-center">
+                      <div className="text-lg font-bold leading-tight text-foreground">{stats?.consistency ?? 0}%</div>
+                      <div className="mt-1 text-[10px] text-muted-foreground">Konsistensi</div>
+                    </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </div>
             {/* Review Kosakata (SRS) — placed under streak in the same column */}
-            <Card className="order-3 border-border/30 bg-card/40 backdrop-blur-md shadow-sm gap-0 lg:order-none">
+            <div className="order-3 space-y-2.5 lg:order-none">
               {(() => {
                 const activeLevel = activeSrsLevel
 
                 return (
                   <>
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-500">
-                            <SquareStack className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <h2 className="text-base font-semibold tracking-tight">Kosakata HSK</h2>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                              Kondisi hafalanmu
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* HSK Filter Pill Dropdown */}
-                        {(srsStats?.hskLevels && srsStats.hskLevels.length > 0) ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger data-bottom-accent="off" className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 hover:bg-muted/70 text-xs font-semibold text-foreground transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0">
-                              <span>HSK {activeLevel}</span>
-                              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="min-w-32 rounded-xl border border-border/50 bg-popover/95 backdrop-blur-md p-1 shadow-md">
-                              {srsStats.hskLevels.map((lvl) => (
-                                <DropdownMenuItem
-                                  key={lvl}
-                                  onClick={() => setHskFilterLevel(lvl)}
-                                  className={`rounded-lg text-xs cursor-pointer py-1.5 px-2.5 font-medium ${activeLevel === lvl ? "bg-accent font-bold" : ""}`}
-                                >
-                                  HSK {lvl}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 text-xs font-semibold text-foreground shrink-0">
-                            HSK {activeLevel}
-                          </span>
-                        )}
+                    <div className="flex items-center justify-between gap-4 px-1">
+                      <div>
+                        <h2 className="text-base font-semibold tracking-tight text-foreground">Kosakata HSK</h2>
+                        <p className="text-xs text-muted-foreground">Status penguasaan kosakatamu</p>
                       </div>
-                    </CardHeader>
-                    <div className="mx-6 h-px bg-border/50" />
-                    <CardContent className="pt-3 px-3.5 sm:px-4">
-                      {(() => {
-                        const activeData = activeSrsData ?? srsStats ?? {
-                          mudah: 0,
-                          ingat: 0,
-                          sulit: 0,
-                          lupa: 0,
-                          notStarted: 0,
-                          totalCards: 0,
-                          due: 0,
-                        }
+                      {/* HSK Filter Pill Dropdown */}
+                      {(srsStats?.hskLevels && srsStats.hskLevels.length > 0) ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger data-bottom-accent="off" className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 hover:bg-muted/70 text-xs font-semibold text-foreground transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0">
+                            <span>HSK {activeLevel}</span>
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="min-w-32 rounded-xl border border-border/50 bg-popover/95 backdrop-blur-md p-1 shadow-md">
+                            {srsStats.hskLevels.map((lvl) => (
+                              <DropdownMenuItem
+                                key={lvl}
+                                onClick={() => setHskFilterLevel(lvl)}
+                                className={`rounded-lg text-xs cursor-pointer py-1.5 px-2.5 font-medium ${activeLevel === lvl ? "bg-accent font-bold" : ""}`}
+                              >
+                                HSK {lvl}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 text-xs font-semibold text-foreground shrink-0">
+                          HSK {activeLevel}
+                        </span>
+                      )}
+                    </div>
+                    <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm gap-0">
+                      <CardContent className="pt-4 px-3.5 sm:px-4">
+                        {(() => {
+                          const activeData = activeSrsData ?? srsStats ?? {
+                            mudah: 0,
+                            ingat: 0,
+                            sulit: 0,
+                            lupa: 0,
+                            notStarted: 0,
+                            totalCards: 0,
+                            due: 0,
+                          }
 
-                        const { mudah, ingat, sulit, lupa, notStarted, totalCards, due } = activeData
-                        const reviewed = mudah + ingat + sulit + lupa
-                        const pctDikuasai = totalCards > 0 ? Math.round(((mudah + ingat) / totalCards) * 100) : 0
-                        const countToReview = due ?? 0
+                          const { mudah, ingat, sulit, lupa, notStarted, totalCards, due } = activeData
+                          const reviewed = mudah + ingat + sulit + lupa
+                          const pctDikuasai = totalCards > 0 ? Math.round(((mudah + ingat) / totalCards) * 100) : 0
+                          const countToReview = due ?? 0
 
-                        // Donut chart data
-                        const segments = [
-                          { value: mudah, color: "#22c55e", label: "Mudah" },
-                          { value: ingat, color: "#3b82f6", label: "Ingat" },
-                          { value: sulit, color: "#eab308", label: "Sulit" },
-                          { value: lupa, color: "#ef4444", label: "Lupa" },
-                          { value: notStarted, color: "#374151", label: "Belum" },
-                        ].filter(s => s.value > 0)
+                          // Donut chart data
+                          const segments = [
+                            { value: mudah, color: "#22c55e", label: "Mudah" },
+                            { value: ingat, color: "#3b82f6", label: "Ingat" },
+                            { value: sulit, color: "#eab308", label: "Sulit" },
+                            { value: lupa, color: "#ef4444", label: "Lupa" },
+                            { value: notStarted, color: "#374151", label: "Belum" },
+                          ].filter(s => s.value > 0)
 
-                        // If no data, show empty gray circle
-                        const hasData = segments.length > 0
+                          // If no data, show empty gray circle
+                          const hasData = segments.length > 0
 
-                        const total = totalCards || 1
-                        const R = 52, cx = 64, cy = 64, strokeW = 16
-                        const circumference = 2 * Math.PI * R
+                          const total = totalCards || 1
+                          const R = 52, cx = 64, cy = 64, strokeW = 16
+                          const circumference = 2 * Math.PI * R
 
-                        let offset = 0
-                        const arcs = segments.map(seg => {
-                          const fraction = seg.value / total
-                          const dash = fraction * circumference
-                          const arc = { ...seg, dash, gap: circumference - dash, offset }
-                          offset += dash
-                          return arc
-                        })
+                          let offset = 0
+                          const arcs = segments.map(seg => {
+                            const fraction = seg.value / total
+                            const dash = fraction * circumference
+                            const arc = { ...seg, dash, gap: circumference - dash, offset }
+                            offset += dash
+                            return arc
+                          })
 
-                        const legendItems = [
-                          { label: "Mudah", value: mudah, color: "#22c55e", border: "border-emerald-500/40", bg: "bg-emerald-500/5", text: "text-emerald-500 dark:text-emerald-400" },
-                          { label: "Ingat", value: ingat, color: "#3b82f6", border: "border-blue-500/40", bg: "bg-blue-500/5", text: "text-blue-500 dark:text-blue-400" },
-                          { label: "Sulit", value: sulit, color: "#eab308", border: "border-amber-500/40", bg: "bg-amber-500/5", text: "text-amber-500 dark:text-amber-400" },
-                          { label: "Lupa", value: lupa, color: "#ef4444", border: "border-red-500/40", bg: "bg-red-500/5", text: "text-red-500 dark:text-red-400" },
-                        ]
+                          const legendItems = [
+                            { label: "Mudah", value: mudah, color: "#22c55e", border: "border-emerald-500/40", bg: "bg-emerald-500/5", text: "text-emerald-500 dark:text-emerald-400" },
+                            { label: "Ingat", value: ingat, color: "#3b82f6", border: "border-blue-500/40", bg: "bg-blue-500/5", text: "text-blue-500 dark:text-blue-400" },
+                            { label: "Sulit", value: sulit, color: "#eab308", border: "border-amber-500/40", bg: "bg-amber-500/5", text: "text-amber-500 dark:text-amber-400" },
+                            { label: "Lupa", value: lupa, color: "#ef4444", border: "border-red-500/40", bg: "bg-red-500/5", text: "text-red-500 dark:text-red-400" },
+                          ]
 
-                        return (
-                          <div className={countToReview === 0 && reviewed > 0
-                            ? "flex min-h-56 flex-col justify-center gap-4"
-                            : "space-y-4"}>
-                            {/* Chart + Legend: mobile stacked (chart on top), desktop row */}
-                            <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3 xl:gap-4">
-                              {/* Donut SVG - Dynamic vector scaling: both ring and text scale perfectly in sync */}
-                              <div className="relative mx-auto sm:mx-0 my-1 sm:my-0 aspect-square w-24 sm:w-[clamp(92px,28%,120px)] max-w-[124px] min-w-[92px] shrink-0 flex items-center justify-center">
-                                <svg viewBox="0 0 128 128" className="w-full h-full select-none">
-                                  {/* track */}
-                                  <circle cx={cx} cy={cy} r={R} fill="none" stroke="currentColor"
-                                    strokeWidth={strokeW} className="text-muted/30" />
-                                  {hasData && arcs.map((arc, i) => (
-                                    <circle key={i} cx={cx} cy={cy} r={R} fill="none"
-                                      stroke={arc.color} strokeWidth={strokeW}
-                                      strokeDasharray={`${arc.dash} ${arc.gap}`}
-                                      strokeDashoffset={-arc.offset}
-                                      strokeLinecap="butt"
-                                      style={{ transform: "rotate(-90deg)", transformOrigin: "64px 64px" }}
-                                    />
+                          return (
+                            <div className={countToReview === 0 && reviewed > 0
+                              ? "flex min-h-56 flex-col justify-center gap-4"
+                              : "space-y-4"}>
+                              {/* Chart + Legend: mobile stacked (chart on top), desktop row */}
+                              <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3 xl:gap-4">
+                                {/* Donut SVG - Dynamic vector scaling: both ring and text scale perfectly in sync */}
+                                <div className="relative mx-auto sm:mx-0 my-1 sm:my-0 aspect-square w-24 sm:w-[clamp(92px,28%,120px)] max-w-[124px] min-w-[92px] shrink-0 flex items-center justify-center">
+                                  <svg viewBox="0 0 128 128" className="w-full h-full select-none">
+                                    {/* track */}
+                                    <circle cx={cx} cy={cy} r={R} fill="none" stroke="currentColor"
+                                      strokeWidth={strokeW} className="text-muted/30" />
+                                    {hasData && arcs.map((arc, i) => (
+                                      <circle key={i} cx={cx} cy={cy} r={R} fill="none"
+                                        stroke={arc.color} strokeWidth={strokeW}
+                                        strokeDasharray={`${arc.dash} ${arc.gap}`}
+                                        strokeDashoffset={-arc.offset}
+                                        strokeLinecap="butt"
+                                        style={{ transform: "rotate(-90deg)", transformOrigin: "64px 64px" }}
+                                      />
+                                    ))}
+                                    {/* Center text rendered in SVG so it scales vectorially 1:1 with the ring */}
+                                    <text
+                                      x="64"
+                                      y="58"
+                                      textAnchor="middle"
+                                      dominantBaseline="central"
+                                      fill="currentColor"
+                                      className="text-foreground"
+                                      style={{ fontSize: "24px", fontWeight: 700 }}
+                                    >
+                                      {hasData ? pctDikuasai : 0}%
+                                    </text>
+                                    <text
+                                      x="64"
+                                      y="75"
+                                      textAnchor="middle"
+                                      dominantBaseline="central"
+                                      fill="currentColor"
+                                      className="text-muted-foreground"
+                                      style={{ fontSize: "11px", fontWeight: 400 }}
+                                    >
+                                      dikuasai
+                                    </text>
+                                  </svg>
+                                </div>
+
+                                {/* Legend */}
+                                <div className="w-full flex-1 space-y-1.5 sm:space-y-2 min-w-0">
+                                  {legendItems.map(item => (
+                                    <div key={item.label}
+                                      className={`flex items-center gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-2.5 py-1.5 border ${item.border} ${item.bg}`}
+                                    >
+                                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: item.color }} />
+                                      <span className={`text-xs sm:text-sm font-medium flex-1 min-w-0 ${item.text}`}>
+                                        {item.label}
+                                      </span>
+                                      <span className="text-[11px] sm:text-xs text-muted-foreground whitespace-nowrap shrink-0">{item.value} kata</span>
+                                      <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground w-7 sm:w-8 text-right whitespace-nowrap shrink-0">
+                                        {totalCards > 0 ? Math.round((item.value / totalCards) * 100) : 0}%
+                                      </span>
+                                    </div>
                                   ))}
-                                  {/* Center text rendered in SVG so it scales vectorially 1:1 with the ring */}
-                                  <text
-                                    x="64"
-                                    y="58"
-                                    textAnchor="middle"
-                                    dominantBaseline="central"
-                                    fill="currentColor"
-                                    className="text-foreground"
-                                    style={{ fontSize: "24px", fontWeight: 700 }}
-                                  >
-                                    {hasData ? pctDikuasai : 0}%
-                                  </text>
-                                  <text
-                                    x="64"
-                                    y="75"
-                                    textAnchor="middle"
-                                    dominantBaseline="central"
-                                    fill="currentColor"
-                                    className="text-muted-foreground"
-                                    style={{ fontSize: "11px", fontWeight: 400 }}
-                                  >
-                                    dikuasai
-                                  </text>
-                                </svg>
+                                  <p className="text-xs text-muted-foreground text-center pt-1">
+                                    {hasData ? `${mudah + ingat} dari ${totalCards} kosakata dikuasai` : "Belum ada kosakata dipelajari"}
+                                  </p>
+                                </div>
                               </div>
 
-                              {/* Legend */}
-                              <div className="w-full flex-1 space-y-1.5 sm:space-y-2 min-w-0">
-                                {legendItems.map(item => (
-                                  <div key={item.label}
-                                    className={`flex items-center gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-2.5 py-1.5 border ${item.border} ${item.bg}`}
-                                  >
-                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: item.color }} />
-                                    <span className={`text-xs sm:text-sm font-medium flex-1 min-w-0 ${item.text}`}>
-                                      {item.label}
-                                    </span>
-                                    <span className="text-[11px] sm:text-xs text-muted-foreground whitespace-nowrap shrink-0">{item.value} kata</span>
-                                    <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground w-7 sm:w-8 text-right whitespace-nowrap shrink-0">
-                                      {totalCards > 0 ? Math.round((item.value / totalCards) * 100) : 0}%
-                                    </span>
-                                  </div>
-                                ))}
-                                <p className="text-xs text-muted-foreground text-center pt-1">
-                                  {hasData ? `${mudah + ingat} dari ${totalCards} kosakata dikuasai` : "Belum ada kosakata dipelajari"}
-                                </p>
-                              </div>
+                              {/* CTA */}
+                              {countToReview > 0 ? (
+                                <Button
+                                  className="dashboard-cta w-full rounded-full"
+                                  onClick={() => router.push(`/dashboard/review?hsk=${activeSrsLevel}`)}
+                                >
+                                  Review Kosakata · {countToReview} kata
+                                </Button>
+                              ) : reviewed === 0 && lupa === 0 ? (
+                                <Button
+                                  className="dashboard-cta w-full rounded-full"
+                                  onClick={() => router.push('/dashboard/flashcard')}
+                                >
+                                  Mulai belajar kosakata
+                                </Button>
+                              ) : null}
                             </div>
-
-                            {/* CTA */}
-                            {countToReview > 0 ? (
-                              <Button
-                                className="dashboard-cta w-full rounded-full"
-                                onClick={() => router.push(`/dashboard/review?hsk=${activeSrsLevel}`)}
-                              >
-                                Review Kosakata · {countToReview} kata
-                              </Button>
-                            ) : reviewed === 0 && lupa === 0 ? (
-                              <Button
-                                className="dashboard-cta w-full rounded-full"
-                                onClick={() => router.push('/dashboard/flashcard')}
-                              >
-                                Mulai belajar kosakata
-                              </Button>
-                            ) : null}
-                          </div>
-                        )
-                      })()}
-                    </CardContent>
+                          )
+                        })()}
+                      </CardContent>
+                    </Card>
                   </>
                 )
               })()}
-            </Card>
+            </div>
 
           </section>
 
           {/* Aktivitas terbaru */}
           <div className="order-5 grid gap-6 lg:order-none lg:min-w-0 lg:grid-cols-1">
             {/* Aktivitas Terbaru */}
-            <Card className="border-border/30 bg-card/40 backdrop-blur-md shadow-sm gap-0">
-              <CardHeader className="pb-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-purple-500">
-                    <ClipboardList className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-semibold tracking-tight">Aktivitas Terbaru</h2>
-                    <p className="text-xs text-muted-foreground mt-0.5">Rekap sesi belajar terakhirmu</p>
-                  </div>
-                </div>
-              </CardHeader>
-              <div className="mx-6 h-px bg-border/50" />
-              <CardContent className="pt-2">
-                {(stats?.recentActivity?.length ?? 0) === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                      <ClipboardList className="h-6 w-6" />
-                    </div>
-                    <p className="text-sm">Belum ada aktivitas. Mulai belajar sekarang!</p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    {(stats?.recentActivity ?? []).map((act, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-muted/50 transition-colors"
-                      >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">
-                          {act.xp !== null ? `+${act.xp}` : act.score}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{act.key}</p>
-                          <p className="text-xs text-muted-foreground">{act.typeLabel} · {act.timeAgo}</p>
-                        </div>
-                        <Badge variant="outline" className="text-xs shrink-0">
-                          {act.xp !== null ? `${act.xp} XP` : `Score: ${act.score}`}
-                        </Badge>
+            <div className="space-y-2.5">
+              <div className="px-1">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">Aktivitas Terbaru</h2>
+                <p className="text-xs text-muted-foreground">Rekap sesi belajar terakhirmu</p>
+              </div>
+              <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm gap-0">
+                <CardContent className="pt-4">
+                  {(stats?.recentActivity?.length ?? 0) === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
+                        <ClipboardList className="h-6 w-6" />
                       </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      <p className="text-sm">Belum ada aktivitas. Mulai belajar sekarang!</p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1">
+                      {(stats?.recentActivity ?? []).filter((act) => act.xp !== 0).map((act, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-muted/50 transition-colors"
+                        >
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">
+                            {act.xp !== null ? `+${act.xp}` : act.score}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{act.key}</p>
+                            <p className="text-xs text-muted-foreground">{act.typeLabel} · {act.timeAgo}</p>
+                          </div>
+                          <Badge variant="outline" className="text-xs shrink-0">
+                            {act.xp !== null ? `${act.xp} XP` : `Score: ${act.score}`}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Kabar Terbaru (dummy) */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight text-foreground">Kabar terbaru</h2>
+                  <p className="text-xs text-muted-foreground">Info & pembaruan fitur</p>
+                </div>
+                <Link
+                  href="/dashboard"
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Lihat semua
+                </Link>
+              </div>
+              <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm overflow-hidden">
+                <CardContent className="p-0 divide-y divide-border/50">
+                  {[
+                    {
+                      title: "Baru: Latihan Mendengar & Transkrip Interaktif",
+                      date: "23 Des",
+                    },
+                    {
+                      title: "Update besar: Beranda baru, SRS, dan mode gelap",
+                      date: "26 Nov",
+                    },
+                  ].map((item) => (
+                    <Link
+                      key={item.title}
+                      href="/dashboard"
+                      className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-muted/50"
+                    >
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <Megaphone className="h-4 w-4" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium leading-snug text-foreground line-clamp-2">
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Pengumuman · {item.date}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
       </div>
