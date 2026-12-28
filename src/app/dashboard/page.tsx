@@ -1077,6 +1077,16 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
     </Link>,
+    <Link key="membaca" draggable={false} href="/dashboard/cerita" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Card className={sessionCardClass}>
+        {renderSessionCover("/dashboard/membaca.jpeg", "Ilustrasi aktivitas Membaca", "MEMBACA")}
+        <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
+          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Membaca</h2>
+          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Baca cerita Mandarin dan pelajari kosakatanya</p>
+          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>Mulai Membaca</span>
+        </CardContent>
+      </Card>
+    </Link>,
     <Link key="video" draggable={false} href="/dashboard/video" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
         {renderSessionCover("/dashboard/nonton_video.jpeg", "Ilustrasi aktivitas Belajar lewat video", "VIDEO")}
