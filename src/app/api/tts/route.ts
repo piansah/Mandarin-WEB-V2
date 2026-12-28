@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { after } from "next/server"
 import { EdgeTTS } from "node-edge-tts"
-import { MAX_STORED_CHARS, TTS_BUCKET, ttsStorageKey } from "@/lib/tts-key"
+import { MAX_STORED_CHARS, TTS_BUCKET, sanitizeTtsGroup, ttsStorageKey } from "@/lib/tts-key"
 import { createListeningAdminClient } from "@/lib/listening-practice-server"
 
 export const runtime = "nodejs"
@@ -28,7 +28,7 @@ let edgeSlotBusy = false
 const edgeWaiters: EdgeWaiter[] = []
 
 // Setelah Edge menolak dengan 429, jangan kirim request baru selama jeda ini.
-const RATE_LIMIT_COOLDOWN_MS = 15_000
+const RATE_LIMIT_COOLDOWN_MS = 4_000
 let edgeBlockedUntil = 0
 const isRateLimit = (error: unknown) => error instanceof Error && /429|too many requests/i.test(error.message)
 const rateLimitResponse = () => Response.json(
@@ -43,7 +43,7 @@ const storageAdmin = supabaseUrl && supabaseSecret
   : null
 const savedToStorage = new Set<string>()
 // Hanya teks yang ada di tabel ini yang disimpan (mencegah Storage diisi teks sembarang).
-const TEXT_TABLES = ["flashcard_cards", "word_compounds", "word_examples", "hanzi_items"]
+const TEXT_TABLES = ["flashcard_cards", "word_compounds", "word_examples", "hanzi_items", "story_sentences"]
 
 const PREVIEW_TEXTS = new Set([
   "我今天要去学校，放学后和朋友一起吃饭。",
@@ -104,9 +104,9 @@ async function isKnownText(text: string) {
   return Boolean(publishedSets?.length)
 }
 
-async function storedFiles(voice: string, text: string) {
+async function storedFiles(voice: string, text: string, group?: string) {
   if (!storageAdmin) return { audio: false, boundaries: false }
-  const base = ttsStorageKey(voice, text)
+  const base = ttsStorageKey(voice, text, group)
   const folder = base.slice(0, base.lastIndexOf("/"))
   const objectName = base.slice(base.lastIndexOf("/") + 1)
   const { data, error } = await storageAdmin.storage.from(TTS_BUCKET).list(folder, { search: objectName, limit: 10 })
@@ -120,33 +120,46 @@ async function storedFiles(voice: string, text: string) {
   }
 }
 
-async function isStored(voice: string, text: string) {
-  return (await storedFiles(voice, text)).audio
+async function isStored(voice: string, text: string, group?: string) {
+  return (await storedFiles(voice, text, group)).audio
 }
 
-async function readStoredSpeech(voice: string, text: string) {
-  if (!storageAdmin || text.length > MAX_STORED_CHARS) return null
+async function readStoredSpeech(voice: string, text: string, group?: string) {
+  if (!supabaseUrl || text.length > MAX_STORED_CHARS) return null
+  const base = ttsStorageKey(voice, text, group)
   try {
-    const bucket = storageAdmin.storage.from(TTS_BUCKET)
-    const base = ttsStorageKey(voice, text)
-    const { data: audio, error } = await bucket.download(`${base}.mp3`)
-    if (error || !audio) return null
-    const { data: boundaries } = await bucket.download(`${base}.json`)
-    const words = boundaries ? await boundaries.text().catch(() => "[]") : "[]"
+    if (storageAdmin) {
+      const bucket = storageAdmin.storage.from(TTS_BUCKET)
+      const { data: audio, error } = await bucket.download(`${base}.mp3`)
+      if (!error && audio) {
+        const { data: boundaries } = await bucket.download(`${base}.json`)
+        const words = boundaries ? await boundaries.text().catch(() => "[]") : "[]"
+        return { audio, words, voice }
+      }
+    }
+    const publicRes = await fetch(`${supabaseUrl}/storage/v1/object/public/${TTS_BUCKET}/${base}.mp3`, {
+      cache: "no-store",
+    })
+    if (!publicRes.ok) return null
+    const audio = await publicRes.blob()
+    const boundaryRes = await fetch(`${supabaseUrl}/storage/v1/object/public/${TTS_BUCKET}/${base}.json`, {
+      cache: "no-store",
+    }).catch(() => null)
+    const words = boundaryRes?.ok ? await boundaryRes.text().catch(() => "[]") : "[]"
     return { audio, words, voice }
   } catch {
     return null
   }
 }
 
-async function readAvailableSpeech(voice: string, text: string, allowAlternate: boolean) {
-  const preferred = await readStoredSpeech(voice, text)
+async function readAvailableSpeech(voice: string, text: string, allowAlternate: boolean, group?: string) {
+  const preferred = await readStoredSpeech(voice, text, group)
   if (preferred || !allowAlternate || !storageAdmin || text.length > MAX_STORED_CHARS) return preferred
 
   const alternatives = [...allowedVoices].filter(id => id !== voice && !id.includes("liaoning") && !id.includes("shaanxi"))
   try {
     return await Promise.any(alternatives.map(async id => {
-      const speech = await readStoredSpeech(id, text)
+      const speech = await readStoredSpeech(id, text, group)
       if (!speech) throw new Error("Recording unavailable")
       return speech
     }))
@@ -155,14 +168,14 @@ async function readAvailableSpeech(voice: string, text: string, allowAlternate: 
   }
 }
 
-async function saveToStorage(voice: string, text: string, speech: SynthesizedSpeech) {
+async function saveToStorage(voice: string, text: string, speech: SynthesizedSpeech, group?: string) {
   if (!storageAdmin || text.length > MAX_STORED_CHARS) return
-  const base = ttsStorageKey(voice, text)
+  const base = ttsStorageKey(voice, text, group)
   if (savedToStorage.has(base)) return
   savedToStorage.add(base)
 
   try {
-    if (await isStored(voice, text)) return
+    if (await isStored(voice, text, group)) return
     if (!await isKnownText(text)) {
       console.warn("TTS storage skipped: text is not registered in content tables", { text, voice })
       savedToStorage.delete(base)
@@ -359,7 +372,7 @@ async function synthesizeAndStore(text: string, voice: string, signal: AbortSign
 }
 
 export async function POST(request: Request) {
-  let body: { text?: unknown; voice?: unknown; clientId?: unknown; requestId?: unknown; progressive?: unknown; batch?: unknown; texts?: unknown; allowAlternateVoice?: unknown; lookup?: unknown; entries?: unknown }
+  let body: { text?: unknown; voice?: unknown; group?: unknown; clientId?: unknown; requestId?: unknown; progressive?: unknown; batch?: unknown; texts?: unknown; allowAlternateVoice?: unknown; lookup?: unknown; lookupGroup?: unknown; entries?: unknown }
 
   try {
     body = await request.json()
@@ -396,6 +409,24 @@ export async function POST(request: Request) {
     return Response.json({ results })
   }
 
+  if (body.lookupGroup === true) {
+    const voice = typeof body.voice === "string" && allowedVoices.has(body.voice) ? body.voice : ""
+    const safeGroup = typeof body.group === "string" ? sanitizeTtsGroup(body.group) : ""
+    if (!voice || !safeGroup || !storageAdmin) {
+      return Response.json({ exists: false, hashes: [] })
+    }
+    const { data, error } = await storageAdmin.storage
+      .from(TTS_BUCKET)
+      .list(`${voice}/${safeGroup}`, { limit: 1000 })
+    if (error || !data) {
+      return Response.json({ exists: false, hashes: [] })
+    }
+    const hashes = data
+      .filter(file => file.name.endsWith(".mp3"))
+      .map(file => file.name.slice(0, -4))
+    return Response.json({ exists: hashes.length > 0, hashes })
+  }
+
   if (body.batch === true) {
     if (!Array.isArray(body.texts) || body.texts.length > 30 || !body.texts.every(text => typeof text === "string")) {
       return Response.json({ error: "texts must contain at most 30 strings" }, { status: 400 })
@@ -422,6 +453,7 @@ export async function POST(request: Request) {
   const voice = typeof body.voice === "string" && allowedVoices.has(body.voice)
     ? body.voice
     : "zh-CN-XiaoxiaoNeural"
+  const group = typeof body.group === "string" ? body.group : undefined
 
   if (!text || text.length > 2000) {
     return Response.json({ error: "Text must be between 1 and 2000 characters" }, { status: 400 })
@@ -443,7 +475,7 @@ export async function POST(request: Request) {
 
   // Serve an existing recording before starting Edge synthesis, including when
   // the bucket is private or the browser could not access its public URL.
-  const stored = await readAvailableSpeech(voice, text, body.allowAlternateVoice === true)
+  const stored = await readAvailableSpeech(voice, text, body.allowAlternateVoice === true, group)
   if (!isLatestRequest()) return new Response(null, { status: 204 })
   if (stored) {
     return new Response(stored.audio, {
@@ -463,7 +495,7 @@ export async function POST(request: Request) {
     const key = `${voice}\u0000${text}`
     const cached = synthesisCache.get(key)
     if (cached) {
-      after(() => saveToStorage(voice, text, cached))
+      after(() => saveToStorage(voice, text, cached, group))
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           for (const boundary of cached.boundaries) {
@@ -553,7 +585,7 @@ export async function POST(request: Request) {
     const completedSpeech = new Promise<SynthesizedSpeech | null>(resolve => { settleSpeech = resolve })
     after(async () => {
       const speech = await completedSpeech
-      if (speech) await saveToStorage(voice, text, speech)
+      if (speech) await saveToStorage(voice, text, speech, group)
     })
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -622,7 +654,7 @@ export async function POST(request: Request) {
 
   try {
     const audio = await getOrSynthesize(text, voice, isLatestRequest, request.signal)
-    after(() => saveToStorage(voice, text, audio))
+    after(() => saveToStorage(voice, text, audio, group))
     if (!isLatestRequest()) return new Response(null, { status: 204 })
     const encodedBoundaries = Buffer.from(JSON.stringify(audio.boundaries), "utf8").toString("base64url")
     return new Response(new Uint8Array(audio.audio), {
