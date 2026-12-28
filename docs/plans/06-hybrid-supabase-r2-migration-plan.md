@@ -36,6 +36,7 @@ Jawaban singkat: **sangat worth untuk jangka menengah saat skala konten media be
 | --- | --- | --- | --- |
 | **Audio TTS (MP3 + JSON)** | Bucket Supabase Storage `tts`, key `<voice>/<hash64>.mp3` & `.json` | `src/lib/tts-key.ts`, `src/app/api/tts/route.ts`, `src/lib/tts.ts` | Prefix `tts/` di bucket publik R2 + Edge Cache |
 | **Avatar User** | Upload langsung via `supa.storage.from("avatars")`, URL disimpan di `user_profile.custom_avatar_url` | `src/lib/user-profile.ts`, `src/app/dashboard/profile/page.tsx`, `src/app/dashboard/layout.tsx` | Prefix `avatars/` di bucket publik R2 via Presigned PUT URL terautentikasi |
+| **Sampul Buku Cerita** | Kolom `stories.cover_url` (rencana `04-membaca-cerita-plan.md`), gambar disimpan di bucket (Supabase Storage `story-covers` sementara) | `supabase/migrations/20261228154300_create_stories_tables.sql` | Prefix `story-covers/` di bucket publik R2 + Edge Cache |
 | **Gambar & Video Statis (`public/`)** | 60 item (~101,6 MB): `public/badge/*`, `public/char/*`, `banner-dashboard.jpeg`, `backround profile.jpeg`, `image-a.jpg`, `loading-animasi.mp4` | `src/lib/user-profile.ts`, `src/lib/tier-unlock.ts`, `src/lib/listening-characters.ts`, `src/app/dashboard/page.tsx` | Kompres ke WebP lalu pindahkan ke prefix `static/` di bucket publik R2 |
 | **Video, PDF, & File Dinamis** | Skema `modul_videos.video_url` ada di `src/lib/database.types.ts`; `bug_reports` (`src/lib/bug-report.ts`) belum punya lampiran; `next.config.ts` baru whitelist domain Supabase | `src/lib/database.types.ts`, `src/lib/bug-report.ts`, `next.config.ts`, `public/sw.js` | Prefix `videos/`, `pdfs/`, `files/` (publik via CDN atau privat via Signed GET URL) |
 
@@ -52,7 +53,7 @@ Prinsip utama: **tidak ada secret R2 di client** dan **Supabase tetap menjadi sa
 
 2. **Pembagian 2 Bucket R2 (Dalam 1 Akun Free Tier)**:
    - **`mandarin-public`** (terhubung ke Custom Domain Cloudflare, mis. `https://cdn.<domain>`):
-     - Isi: `tts/*`, `avatars/*`, `static/badge/*`, `static/char/*`, `videos/public/*`, `pdfs/public/*`, `files/public/*`.
+     - Isi: `tts/*`, `avatars/*`, `story-covers/*`, `static/badge/*`, `static/char/*`, `videos/public/*`, `pdfs/public/*`, `files/public/*`.
      - Mendapat Cloudflare Edge Cache (menghemat kuota Class B `GET`) serta HTTP `Range` request otomatis untuk scrubbing video/audio.
    - **`mandarin-private`** (tanpa akses publik):
      - Isi: `videos/private/*`, `pdfs/private/*`, `reports/<user_id>/*`, file khusus admin/tier tertentu.
@@ -68,6 +69,7 @@ Prinsip utama: **tidak ada secret R2 di client** dan **Supabase tetap menjadi sa
 - **Konvensi Object Key di R2**:
   - Audio TTS: `tts/<voiceId>/<hash64>.mp3` dan `tts/<voiceId>/<hash64>.json`
   - Avatar User: `avatars/<userId>/profile-<timestamp>.<ext>`
+  - Sampul Buku Cerita: `story-covers/<storySlug>.<ext>`
   - Aset Statis: `static/badge/...`, `static/char/...`, `static/media/...`
   - Video: `videos/<lessonIdOrSlug>/<filename>.mp4`
   - PDF: `pdfs/<category>/<slug>.pdf`

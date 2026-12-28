@@ -1139,7 +1139,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(280px,0.8fr)] lg:gap-6">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(280px,0.8fr)] lg:gap-6">
         {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
         <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/50 bg-card/60 sm:min-h-60 lg:order-none lg:min-h-64">
@@ -1257,7 +1257,7 @@ export default function DashboardPage() {
 
           <section className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
             {/* Streak Widget */}
-            <div className="order-1 space-y-2.5 lg:order-none">
+            <div className="order-1 min-w-0 space-y-2.5 lg:order-none">
               <div className="px-1">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">Streak Belajar</h2>
                 <p className="text-xs text-muted-foreground">Konsistensi belajar harianmu</p>
@@ -1278,16 +1278,16 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <div className="flex w-full justify-center px-1">
-                    <div className="relative z-10 grid grid-cols-7 gap-4">
+                  <div className="flex w-full justify-center">
+                    <div className="relative z-10 grid w-full max-w-full grid-cols-7 gap-1.5 sm:gap-3">
                       {(stats?.weekDots || Array.from({ length: 7 }, (_, i) => ({ day: ['S', 'S', 'R', 'K', 'J', 'S', 'M'][i], active: false, isToday: i === 6 }))).map((dot, i) => (
                         <div
                           key={i}
-                          className="flex flex-col items-center gap-1.5"
+                          className="flex min-w-0 flex-col items-center gap-1.5"
                         >
                           <div
                             aria-label={`${dot.day}${dot.active ? ", aktivitas selesai" : dot.isToday ? ", hari ini" : ", belum aktif"}`}
-                            className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${dot.active
+                            className={`flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition-colors ${dot.active
                               ? "border-primary bg-primary text-white shadow-sm shadow-primary/20"
                               : dot.isToday
                                 ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/20"
@@ -1296,7 +1296,7 @@ export default function DashboardPage() {
                           >
                             {dot.active ? (
                               <Flame
-                                className="h-5 w-5 fill-current drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] animate-flame-pop"
+                                className="h-4 w-4 sm:h-5 sm:w-5 fill-current drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] animate-flame-pop"
                                 style={{ animationDelay: `${i * 75}ms` }}
                               />
                             ) : null}
@@ -1321,7 +1321,7 @@ export default function DashboardPage() {
               </Card>
             </div>
             {/* Review Kosakata (SRS) — placed under streak in the same column */}
-            <div className="order-3 space-y-2.5 lg:order-none">
+            <div className="order-3 min-w-0 space-y-2.5 lg:order-none">
               {(() => {
                 const activeLevel = activeSrsLevel
 
@@ -1505,14 +1505,14 @@ export default function DashboardPage() {
           </section>
 
           {/* Aktivitas terbaru */}
-          <div className="order-5 grid gap-6 lg:order-none lg:min-w-0 lg:grid-cols-1">
+          <div className="order-5 grid min-w-0 grid-cols-1 gap-6 lg:order-none">
             {/* Aktivitas Terbaru */}
-            <div className="space-y-2.5">
+            <div className="min-w-0 space-y-2.5">
               <div className="px-1">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">Aktivitas Terbaru</h2>
                 <p className="text-xs text-muted-foreground">Rekap sesi belajar terakhirmu</p>
               </div>
-              <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm gap-0">
+              <Card className="w-full min-w-0 overflow-hidden border-border/50 bg-card/60 backdrop-blur-md shadow-sm gap-0">
                 <CardContent className="pt-4">
                   {(stats?.recentActivity?.length ?? 0) === 0 ? (
                     <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
@@ -1547,7 +1547,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Kabar Terbaru (dummy) */}
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <div className="flex items-center justify-between px-1">
                 <div>
                   <h2 className="text-base font-semibold tracking-tight text-foreground">Kabar terbaru</h2>

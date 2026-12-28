@@ -1,220 +1,367 @@
 "use client"
 
-/* (c) 2026 Piansah - Mandarin Journey learning. All rights reserved. */
-/* 
-   page.tsx -- Cerita - Story Reading List */
-
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
-import { PageLoader } from "@/components/page-loader"
 import Link from "next/link"
-import { BookMarked, Lock } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
-import { buttonVariants } from "@/components/ui/button"
-import { useSupabase } from "@/hooks/use-supabase"
-import { getClientUserId } from "@/lib/supabase/browser"
+import { BookMarked, Heart } from "lucide-react"
+import { PageLoader } from "@/components/page-loader"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
-import { getCeritaProgress } from "@/lib/cerita-progress"
-import { getUserScoresByType } from "@/lib/user-scores"
-import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
-import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { StoryDetailSheet } from "@/components/story-detail-sheet"
+import { useSupabase } from "@/hooks/use-supabase"
+import type { StoryMetadata } from "@/lib/stories"
 
-type CeritaSet = {
-  id: number
-  key: string
-  title: string
-  title_zh: string | null
-  description: string | null
-  badge: string | null
-  hsk_level: number
-  sort_order: number | null
-  total_chars: number | null
-  unlock_after_deck: number
-  is_unlocked: boolean
-  locked_by_previous_session: boolean
-  previous_session_title: string | null
-}
-
-export default function CeritaListPage() {
-  const supa = useSupabase()
-  const developerMode = useDeveloperMode()
-  const [selectedLevel, setSelectedLevel] = React.useState(1)
-  const [progress, setProgress] = React.useState<Record<string, number>>({})
-
-  React.useEffect(() => {
-    setProgress(getCeritaProgress())
-  }, [])
-
-  const { data: ceritaQueryData, isLoading: loading } = useQuery({
-    queryKey: ["cerita-list", developerMode.enabled],
-    staleTime: 2 * 60_000,
-    gcTime: 10 * 60_000,
-    queryFn: async () => {
-      const [userId, setsResult, readingScores, quizScores] = await Promise.all([
-        getClientUserId(supa),
-        supa
-          .from("cerita_sets")
-          .select("id, key, title, title_zh, description, badge, hsk_level, total_chars, sort_order")
-          .eq("is_published", true)
-          .order("hsk_level", { ascending: true })
-          .order("sort_order", { ascending: true })
-          .order("title", { ascending: true }),
-        getUserScoresByType("cerita"),
-        getUserScoresByType("cerita_quiz"),
-      ])
-
-      if (!userId || setsResult.error) {
-        return {
-          sets: [] as CeritaSet[],
-          completedKeys: [] as string[],
-          error: setsResult.error?.message ?? "Silakan masuk untuk membuka cerita.",
-        }
-      }
-
-      const rows = setsResult.data ?? []
-      const localProgress = getCeritaProgress()
-      const unlockResult = await getListeningUnlockStatuses(supa, userId, rows.map(set => ({
-        id: String(set.id),
-        title: set.title,
-        hsk_level: set.hsk_level,
-        sort_order: set.sort_order ?? 0,
-        session_key: set.key,
-      })), "reading", rows.filter(set => (localProgress[set.key] ?? 0) >= 95).map(set => set.key), developerMode.enabled)
-
-      if (!unlockResult.data) {
-        return {
-          sets: [] as CeritaSet[],
-          completedKeys: [] as string[],
-          error: unlockResult.error ?? "Progres deck atau sesi sebelumnya belum dapat dibaca.",
-        }
-      }
-
-      const completed = new Set(
-        Object.entries(readingScores)
-          .filter(([, score]) => score >= 95)
-          .map(([key]) => key),
-      )
-      Object.entries(quizScores)
-        .filter(([, score]) => score > 0)
-        .forEach(([key]) => completed.add(key))
-
-      return {
-        sets: rows.map(set => {
-          const unlock = unlockResult.data?.get(String(set.id))
-          return {
-            ...set,
-            unlock_after_deck: unlock?.unlock_after_deck ?? 5,
-            is_unlocked: unlock?.is_unlocked ?? false,
-            locked_by_previous_session: unlock?.locked_by_previous_session ?? false,
-            previous_session_title: unlock?.previous_session_title ?? null,
-          }
-        }),
-        completedKeys: [...completed],
-        error: null as string | null,
-      }
-    },
+function StoryShelfRow({ children }: { children: React.ReactNode }) {
+  const rowRef = React.useRef<HTMLDivElement | null>(null)
+  const dragRef = React.useRef({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    lastX: 0,
+    velocity: 0,
+    moved: false,
+    rafId: 0,
   })
 
-  const sets = React.useMemo(() => ceritaQueryData?.sets ?? [], [ceritaQueryData])
-  const completedStoryKeys = React.useMemo(() => new Set(ceritaQueryData?.completedKeys ?? []), [ceritaQueryData])
-  const error = ceritaQueryData?.error ?? null
+  return (
+    <div
+      ref={rowRef}
+      onMouseDown={(e) => {
+        const el = rowRef.current
+        if (!el) return
+        cancelAnimationFrame(dragRef.current.rafId)
+        dragRef.current = {
+          isDown: true,
+          startX: e.pageX - el.offsetLeft,
+          scrollLeft: el.scrollLeft,
+          lastX: e.pageX,
+          velocity: 0,
+          moved: false,
+          rafId: 0,
+        }
+      }}
+      onMouseMove={(e) => {
+        const el = rowRef.current
+        if (!el || !dragRef.current.isDown) return
+        const x = e.pageX - el.offsetLeft
+        const walk = x - dragRef.current.startX
+        dragRef.current.velocity = e.pageX - dragRef.current.lastX
+        dragRef.current.lastX = e.pageX
+        if (Math.abs(walk) > 4) dragRef.current.moved = true
+        el.scrollLeft = dragRef.current.scrollLeft - walk
+      }}
+      onMouseUp={() => {
+        const el = rowRef.current
+        dragRef.current.isDown = false
+        if (!el) return
+        let vel = dragRef.current.velocity
+        const glide = () => {
+          if (Math.abs(vel) < 0.5) return
+          el.scrollLeft -= vel
+          vel *= 0.92
+          dragRef.current.rafId = requestAnimationFrame(glide)
+        }
+        dragRef.current.rafId = requestAnimationFrame(glide)
+      }}
+      onMouseLeave={() => {
+        dragRef.current.isDown = false
+      }}
+      onClickCapture={(e) => {
+        if (dragRef.current.moved) {
+          e.preventDefault()
+          e.stopPropagation()
+          dragRef.current.moved = false
+        }
+      }}
+      className="flex items-stretch gap-4 overflow-x-auto pb-2 select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0 [&>*]:h-auto [&>*]:w-[calc((100%-1rem)/2.2)] sm:[&>*]:w-[calc((100%-2rem)/3.2)] md:[&>*]:w-[calc((100%-3rem)/4.2)] lg:[&>*]:w-[calc((100%-5rem)/6.2)]"
+    >
+      {children}
+    </div>
+  )
+}
 
-  const levels = React.useMemo(() => [...new Set(sets.map((set) => set.hsk_level))].sort((a, b) => a - b), [sets])
-  const effectiveLevel = levels.includes(selectedLevel) ? selectedLevel : levels.includes(1) ? 1 : levels[0]
-  const visible = React.useMemo(() => sets.filter((set) => set.hsk_level === effectiveLevel), [sets, effectiveLevel])
-  const totalBacaCount = visible.length
+export default function CeritaCatalogPage() {
+  const supa = useSupabase()
+  const [stories, setStories] = React.useState<StoryMetadata[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState<string | null>(null)
+  const [selectedHsk, setSelectedHsk] = React.useState<number>(0)
+  const [selectedStory, setSelectedStory] = React.useState<StoryMetadata | null>(null)
+  const [favoriteIds, setFavoriteIds] = React.useState<Set<string>>(new Set())
+
+  React.useEffect(() => {
+    let active = true
+    ;(async () => {
+      const { data: userData } = await supa.auth.getUser()
+      const userId = userData.user?.id
+      if (!userId || !active) return
+      const { data } = await (supa as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            eq: (k: string, v: string) => Promise<{ data: { story_id: string }[] | null }>
+          }
+        }
+      })
+        .from("story_favorites")
+        .select("story_id")
+        .eq("user_id", userId)
+      if (!active || !data) return
+      setFavoriteIds(new Set(data.map((row) => row.story_id)))
+    })()
+    return () => {
+      active = false
+    }
+  }, [supa])
+
+  async function toggleFavorite(story: StoryMetadata, e: React.MouseEvent) {
+    e.stopPropagation()
+    const { data: userData } = await supa.auth.getUser()
+    const userId = userData.user?.id
+    if (!userId) return
+
+    const wasLiked = favoriteIds.has(story.id)
+    const nextCount = Math.max(0, story.favorite_count + (wasLiked ? -1 : 1))
+
+    setFavoriteIds((prev) => {
+      const next = new Set(prev)
+      if (wasLiked) next.delete(story.id)
+      else next.add(story.id)
+      return next
+    })
+    setStories((prev) =>
+      prev.map((item) => (item.id === story.id ? { ...item, favorite_count: nextCount } : item))
+    )
+    setSelectedStory((prev) =>
+      prev && prev.id === story.id ? { ...prev, favorite_count: nextCount } : prev
+    )
+
+    const client = supa as unknown as {
+      from: (t: string) => {
+        insert: (row: Record<string, unknown>) => Promise<{ error: unknown }>
+        delete: () => { eq: (k: string, v: string) => { eq: (k2: string, v2: string) => Promise<{ error: unknown }> } }
+        update: (row: Record<string, unknown>) => { eq: (k: string, v: string) => Promise<{ error: unknown }> }
+      }
+    }
+    if (wasLiked) {
+      await client.from("story_favorites").delete().eq("user_id", userId).eq("story_id", story.id)
+    } else {
+      await client.from("story_favorites").insert({ user_id: userId, story_id: story.id })
+    }
+  }
+
+  React.useEffect(() => {
+    let active = true
+    ;(async () => {
+      setLoading(true)
+      setError(null)
+      const { data, error: fetchError } = await (supa as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            eq: (k: string, v: boolean) => {
+              order: (c1: string) => Promise<{ data: StoryMetadata[] | null; error: { message: string } | null }>
+            }
+          }
+        }
+      })
+        .from("stories")
+        .select("*")
+        .eq("is_published", true)
+        .order("sort_order")
+
+      if (!active) return
+      if (fetchError) {
+        setError("Daftar cerita belum dapat dimuat.")
+        setStories([])
+      } else {
+        setStories(data ?? [])
+      }
+      setLoading(false)
+    })()
+    return () => {
+      active = false
+    }
+  }, [supa])
+
+  const hskLevels = React.useMemo(
+    () => Array.from(new Set(stories.map((s) => s.hsk_level))).sort((a, b) => a - b),
+    [stories]
+  )
+
+  React.useEffect(() => {
+    if (selectedHsk !== 0 && hskLevels.length > 0 && !hskLevels.includes(selectedHsk)) {
+      setSelectedHsk(0)
+    }
+  }, [hskLevels, selectedHsk])
+
+  const filtered = React.useMemo(
+    () => (selectedHsk === 0 ? stories : stories.filter((s) => s.hsk_level === selectedHsk)),
+    [stories, selectedHsk]
+  )
 
   if (loading) return <PageLoader />
 
-  if (error) {
-    return (
-      <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center gap-2 px-[10%] py-8 text-center">
-        <p className="text-sm text-red-400">Gagal memuat cerita: {error}</p>
-      </div>
-    )
-  }
-
-  if (sets.length === 0) {
-    return (
-      <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center gap-4 px-[10%] py-8 text-center">
-        <BookMarked className="h-10 w-10 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Belum ada cerita yang tersedia.</p>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex flex-col gap-6 px-[10%] py-4 sm:py-6">
-      <div className="flex flex-col gap-1 mb-4">
-        <div className="flex items-center gap-2">
-          <BookMarked className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold tracking-tight">Membaca</h1>
+    <div className="flex w-full flex-col gap-6 px-[10%] py-4 sm:py-6">
+      {/* Header */}
+      <div className="space-y-1">
+        <div className="flex items-center gap-2 text-primary">
+          <BookMarked className="h-5 w-5" aria-hidden="true" />
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Membaca</h1>
         </div>
-        <p className="text-sm text-muted-foreground">Baca cerita pendek untuk melatih pemahaman bacaan.</p>
+        <p className="text-sm text-muted-foreground">
+          Jelajahi cerita Mandarin sesuai level HSK dan pelajari kosakata di dalamnya.
+        </p>
       </div>
 
-      <section className="flex flex-col gap-5">
+      {/* Filter HSK (shared house component) */}
+      {hskLevels.length > 0 && (
         <HskLevelFilter
-          levels={levels}
-          selectedLevel={effectiveLevel}
-          onChange={setSelectedLevel}
-          label={`HSK ${effectiveLevel} - ${totalBacaCount} Baca`}
+          levels={hskLevels}
+          selectedLevel={selectedHsk}
+          onChange={setSelectedHsk}
+          label="Daftar Cerita"
+          showAllOption
         />
+      )}
 
-        {visible.length === 0 ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">Belum ada cerita untuk HSK {effectiveLevel}.</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {visible.map((set) => {
-              const pct = progress[set.key]
-              const isDone = (pct !== undefined && pct >= 95) || completedStoryKeys.has(set.key)
-              const inProgress = !isDone && pct !== undefined && pct > 0 && pct < 95
-              const isLocked = !set.is_unlocked && !developerMode.enabled
-              const lockReason = set.locked_by_previous_session
-                ? `Selesaikan cerita sebelumnya${set.previous_session_title ? ` (${set.previous_session_title})` : ""} terlebih dahulu.`
-                : `Selesaikan quiz Flashcard Deck ${set.unlock_after_deck} untuk membuka cerita ini.`
-              const chars = set.total_chars ? `${set.total_chars} karakter` : "—"
+      {error && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+          {error}
+        </div>
+      )}
 
-              const card = (
-                  <Card className={`flex h-full flex-col border-border/50 bg-card/50 backdrop-blur-sm transition-all ${isLocked ? "opacity-60" : "hover:border-primary/40 hover:shadow-md hover:shadow-primary/5"}`}>
-                    <CardContent className="flex flex-1 flex-col p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <Badge variant="outline" className="border-primary/30 bg-primary/10 text-[10px] text-primary">
-                          {set.badge || `HSK ${set.hsk_level}`}
-                        </Badge>
-                        {isLocked ? (
-                          <Badge variant="secondary" className="gap-1 bg-muted text-[10px] text-muted-foreground"><Lock className="size-3" /> Kunci</Badge>
-                        ) : isDone ? (
-                          <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400">
-                            Selesai
-                          </Badge>
-                        ) : inProgress ? (
-                          <Badge variant="secondary" className="bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400">
-                            {pct}%
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <h3 className="mb-1 mt-3 text-sm font-bold leading-tight transition-colors group-hover:text-primary">{set.title}</h3>
-                      {set.title_zh && <p className="mb-1 font-hanzi text-sm text-muted-foreground/80">{set.title_zh}</p>}
-                      <p className="mt-2 min-h-10 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{set.description ?? ""}</p>
-                      <p className="mb-4 mt-3 text-xs text-primary/80">{chars}</p>
-                      <span data-slot="button" data-bottom-accent={isLocked ? "off" : "on"} className={buttonVariants({ className: `mt-auto w-full whitespace-nowrap px-1.5 text-xs ${isLocked ? "bg-muted text-muted-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))]" : ""}` })}>
-                        {isLocked ? "Terkunci" : "Baca"}
-                      </span>
-                    </CardContent>
-                  </Card>
-              )
+      {!error && filtered.length === 0 && (
+        <div className="rounded-xl border border-border/50 bg-card/60 p-10 text-center text-sm text-muted-foreground">
+          Belum ada cerita yang dipublikasikan.
+        </div>
+      )}
 
-              return isLocked ? (
-                <div key={set.key} aria-disabled="true" title={lockReason} className="block cursor-not-allowed">{card}</div>
-              ) : (
-                <Link key={set.key} href={`/dashboard/cerita/${set.key}`} className="group block">{card}</Link>
-              )
-            })}
+      {/* Grid sampul buku */}
+      {(() => {
+        const renderStoryCard = (story: StoryMetadata) => {
+          const liked = favoriteIds.has(story.id)
+          return (
+          <div
+            key={story.id}
+            role="button"
+            tabIndex={0}
+            data-bottom-accent="off"
+            onClick={() => setSelectedStory(story)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                setSelectedStory(story)
+              }
+            }}
+            className="group flex h-full cursor-pointer flex-col gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="relative aspect-[3/4] w-full [perspective:900px]">
+              {/* Lapisan ketebalan lembaran buku di sisi kanan (muncul saat hover / tap hold) */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-[3px] right-0 w-2.5 translate-x-0 rounded-r-[2px] bg-[repeating-linear-gradient(90deg,#f5f0e6_0px,#f5f0e6_1.5px,#d6cec0_1.5px,#d6cec0_3px)] opacity-0 shadow-md transition-[transform,opacity] duration-300 ease-out group-hover:translate-x-2 group-hover:opacity-100 group-active:translate-x-2 group-active:opacity-100"
+              />
+              <div className="relative h-full w-full origin-left overflow-hidden rounded-[4px] rounded-l-[2px] border border-white/10 bg-muted/40 shadow-[2px_6px_16px_rgba(0,0,0,0.35)] transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-0.5 group-hover:[transform:rotateY(-12deg)] group-hover:shadow-[8px_12px_22px_rgba(0,0,0,0.45)] group-active:-translate-y-0.5 group-active:[transform:rotateY(-12deg)] group-active:shadow-[8px_12px_22px_rgba(0,0,0,0.45)]">
+                {story.cover_url ? (
+                  <img
+                    src={story.cover_url}
+                    alt={story.title_id}
+                    loading="lazy"
+                    draggable={false}
+                    className="h-full w-full object-cover object-center"
+                  />
+                ) : (
+                  <div
+                    className="flex h-full w-full items-center justify-center p-4 text-center font-hanzi text-xl font-bold text-white/90"
+                    style={{ backgroundColor: story.accent_color || "#1e293b" }}
+                  >
+                    {story.title_zh}
+                  </div>
+                )}
+                {/* Lekukan punggung buku (book spine crease) */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-[linear-gradient(90deg,rgba(255,255,255,0.22)_0%,rgba(0,0,0,0.28)_30%,rgba(255,255,255,0.16)_52%,rgba(0,0,0,0.1)_72%,transparent_100%)]"
+                />
+                <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-semibold leading-none tracking-wide text-white/90 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-0 group-active:opacity-0">
+                  HSK {story.hsk_level}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-1 flex-col gap-1 px-0.5">
+              <h2 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground group-hover:text-primary transition-colors">
+                {story.title_id}
+              </h2>
+              <p className="truncate font-hanzi text-xs text-muted-foreground">{story.title_zh}</p>
+              <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-xs text-muted-foreground">
+                <span className="truncate">{story.category}</span>
+                <button
+                  type="button"
+                  data-bottom-accent="off"
+                  aria-label={liked ? "Hapus dari favorit" : "Tambah ke favorit"}
+                  aria-pressed={liked}
+                  onClick={(e) => void toggleFavorite(story, e)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 transition-colors hover:bg-rose-500/10 hover:text-rose-400 ${
+                    liked ? "text-rose-400" : "text-muted-foreground"
+                  }`}
+                >
+                  <Heart className={`h-4 w-4 ${liked ? "fill-rose-400 text-rose-400" : ""}`} aria-hidden="true" />
+                  <span className="tabular-nums font-medium">{story.favorite_count}</span>
+                </button>
+              </div>
+            </div>
           </div>
-        )}
-      </section>
+          )
+        }
+
+        const byCategory = new Map<string, StoryMetadata[]>()
+        for (const story of filtered) {
+          const cat = story.category || "Lainnya"
+          const list = byCategory.get(cat) ?? []
+          list.push(story)
+          byCategory.set(cat, list)
+        }
+
+        return (
+          <>
+            {selectedHsk === 0 ? (
+              <StoryShelfRow>
+                {filtered.map(renderStoryCard)}
+              </StoryShelfRow>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                {filtered.map(renderStoryCard)}
+              </div>
+            )}
+
+            {selectedHsk === 0 && byCategory.size > 0 && (
+              <div className="space-y-8 pt-4">
+                {[...byCategory.entries()].map(([category, items]) => (
+                  <section key={category} className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                        {category}
+                      </h2>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {items.length} cerita
+                      </span>
+                    </div>
+                    <StoryShelfRow>
+                      {items.map(renderStoryCard)}
+                    </StoryShelfRow>
+                  </section>
+                ))}
+              </div>
+            )}
+          </>
+        )
+      })()}
+
+      <StoryDetailSheet
+        story={selectedStory}
+        liked={selectedStory ? favoriteIds.has(selectedStory.id) : false}
+        onToggleFavorite={(story, e) => void toggleFavorite(story, e)}
+        onClose={() => setSelectedStory(null)}
+      />
     </div>
   )
 }

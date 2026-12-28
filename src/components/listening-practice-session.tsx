@@ -400,9 +400,10 @@ export function ListeningPracticeSession() {
   function queueAnswerSpeech(text: string, voice: string, delayMs: number) {
     cancelPendingAnswerSpeech()
     if (!text.trim()) return
+    const targetGroup = question?.id ? `listening/${setId}/${question.id}` : undefined
     answerSpeechTimeoutRef.current = setTimeout(() => {
       answerSpeechTimeoutRef.current = null
-      void speakParagraph(text, 1, undefined, undefined, voice).catch(error => {
+      void speakParagraph(text, 1, undefined, undefined, voice, targetGroup).catch(error => {
         console.warn("Listening answer TTS failed:", error)
       })
     }, delayMs)
@@ -448,6 +449,7 @@ export function ListeningPracticeSession() {
           body: JSON.stringify({
             text: line.text,
             voice: line.voice,
+            group: `listening/${setId}/${questionToPrepare.id}`,
             clientId: `listening-${setId}-${questionToPrepare.id}-warm-${lineIndex}-${Date.now()}`,
             requestId: 1,
             progressive: false,
@@ -742,7 +744,14 @@ export function ListeningPracticeSession() {
     cancelPendingAnswerSpeech()
     const run = ++ttsRunRef.current
     setActiveTtsTarget(target)
-    void speakParagraph(text, rateRef.current, undefined, undefined, voice).catch(error => {
+    void speakParagraph(
+      text,
+      rateRef.current,
+      undefined,
+      undefined,
+      voice,
+      question?.id ? `listening/${setId}/${question.id}` : undefined,
+    ).catch(error => {
       console.warn("Listening TTS failed:", error)
     }).finally(() => {
       if (ttsRunRef.current === run) setActiveTtsTarget(null)

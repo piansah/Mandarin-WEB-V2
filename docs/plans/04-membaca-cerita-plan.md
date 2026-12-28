@@ -53,9 +53,15 @@ Karena tidak boleh membuat tabel `story_vocab` terpisah:
 
 ---
 
-## 3. Skema Database (Supabase / PostgreSQL)
+## 3. Skema Database & Storage (Supabase / PostgreSQL)
 
 > Tidak ada tabel kosakata cerita terpisah. Semua referensi kata menggunakan `flashcard_cards`.
+
+### Storage Bucket (Sampul Buku)
+- Gunakan bucket publik **Supabase Storage** bernama **`story-covers`** (karena belum migrasi ke R2).
+- Path file: `story-covers/<story-slug>.webp` (atau `.jpg`/`.png`, disarankan kompres ke WebP).
+- Kolom `stories.cover_url` menyimpan URL publik hasil upload dari bucket tersebut (bukan file gambar/base64 di dalam tabel).
+- Akses bucket: `SELECT` publik; `INSERT/UPDATE/DELETE` khusus admin.
 
 ```sql
 -- 1. Metadata Cerita
