@@ -1100,7 +1100,7 @@ export default function DashboardPage() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-4 lg:px-5 flex flex-col gap-6">
+    <div className="mx-auto w-full max-w-[1600px] overflow-x-hidden px-3 py-5 sm:px-4 sm:py-6 lg:px-5 flex flex-col gap-5 sm:gap-6">
       <style dangerouslySetInnerHTML={{
         __html: `
         @keyframes flame-pop {
@@ -1149,7 +1149,7 @@ export default function DashboardPage() {
             </div>
             <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:max-w-[52%] sm:gap-3 sm:p-7 lg:min-h-64">
               <div>
-                <h2 className="text-lg font-bold leading-tight tracking-tight text-white sm:text-2xl lg:text-3xl"><span className="whitespace-nowrap">Tingkatkan dirimu setiap hari</span> <span className="text-primary block">Terus maju!</span></h2>
+                <h2 className="text-lg font-bold leading-tight tracking-tight text-white sm:text-2xl lg:text-3xl"><span>Tingkatkan dirimu setiap hari</span> <span className="text-primary block">Terus maju!</span></h2>
                 <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-white/80 sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats?.displayName || "Sahabat Mandarin"}.</p>
               </div>
               <Button className="dashboard-cta w-fit rounded-full whitespace-nowrap px-3 text-[10px] leading-tight sm:px-4 sm:text-sm" onClick={() => router.push("/dashboard/path")}>
