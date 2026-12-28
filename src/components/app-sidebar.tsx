@@ -203,8 +203,8 @@ export function AppSidebar({
       onMouseLeave={handleMouseLeave}
       {...props}
     >
-      <SidebarHeader className="pt-10 pb-2">
-        <Link href="/dashboard" aria-label="Journey - Beranda" onClick={closeMobileSidebar} className="px-2 py-1 flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <SidebarHeader className="pt-6 pb-2 px-3">
+        <Link href="/dashboard" aria-label="Journey - Beranda" onClick={closeMobileSidebar} className="px-2 py-1 flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <div className="flex items-center justify-center w-8 h-8 rounded-[20%] bg-primary flex-shrink-0">
             <span className="font-hanzi text-xl font-bold text-white">木</span>
           </div>
@@ -217,10 +217,10 @@ export function AppSidebar({
       <SidebarContent>
         {/* Ruang belajarmu */}
         <div className="px-3">
-          <div className="mb-4 px-2 pt-8 text-xs font-semibold text-muted-foreground uppercase tracking-wider group-data-[collapsed=true]/sidebar:hidden">
-            RUANG BELAJARMU
+          <div className="mb-2 px-2 pt-3 text-[11px] font-medium text-muted-foreground group-data-[collapsed=true]/sidebar:hidden">
+            Menu utama
           </div>
-          <SidebarMenu className="gap-2.5">
+          <SidebarMenu className="gap-1">
             {learningItems.map((item) => (
               <SidebarMenuItem key={item.title}>
                 {(() => {
@@ -229,15 +229,18 @@ export function AppSidebar({
                 <SidebarMenuButton
                   tooltip={item.title}
                   isActive={active}
-                  data-bottom-accent={active ? "on" : "off"}
+                  data-bottom-accent="off"
                   render={<Link href={item.url} onClick={closeMobileSidebar} />}
-                  className="h-auto min-h-8 p-3"
+                  className={`h-9 rounded-lg px-2.5 transition-colors ${
+                    active
+                      ? "!bg-primary/15 !text-primary font-semibold"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  }`}
                 >
-                  <div className="flex w-full min-w-0 items-center gap-2">
+                  <div className="flex w-full min-w-0 items-center gap-2.5">
                     <item.icon className="h-4 w-4 flex-shrink-0" />
-                    <span className="flex min-w-0 flex-col group-data-[collapsed=true]/sidebar:hidden">
-                      <span className="font-medium">{item.title}</span>
-                      {active && <span className="text-[10px] leading-tight text-inherit opacity-80">{item.subtitle}</span>}
+                    <span className="truncate text-sm group-data-[collapsed=true]/sidebar:hidden">
+                      {item.title}
                     </span>
                   </div>
                 </SidebarMenuButton>
@@ -250,11 +253,11 @@ export function AppSidebar({
 
         {/* ADMIN - hanya muncul untuk admin */}
         {isAdminUser && (
-          <div className="hidden px-3 mt-6 md:block">
-            <div className="mb-3 px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider group-data-[collapsed=true]/sidebar:hidden">
-              ADMIN
+          <div className="hidden px-3 mt-5 md:block">
+            <div className="mb-2 px-2 text-[11px] font-medium text-muted-foreground group-data-[collapsed=true]/sidebar:hidden">
+              Admin
             </div>
-            <SidebarMenu className="gap-2.5">
+            <SidebarMenu className="gap-1">
               {adminItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   {(() => {
@@ -263,15 +266,18 @@ export function AppSidebar({
                   <SidebarMenuButton
                     tooltip={item.title}
                     isActive={active}
-                    data-bottom-accent={active ? "on" : "off"}
+                    data-bottom-accent="off"
                     render={<Link href={item.url} onClick={closeMobileSidebar} />}
-                    className="h-auto min-h-8 p-3"
+                    className={`h-9 rounded-lg px-2.5 transition-colors ${
+                      active
+                        ? "!bg-primary/15 !text-primary font-semibold"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    }`}
                   >
-                    <div className="flex w-full min-w-0 items-center gap-2">
+                    <div className="flex w-full min-w-0 items-center gap-2.5">
                       <item.icon className="h-4 w-4 shrink-0" />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="font-medium">{item.title}</span>
-                        {active && <span className="text-[10px] leading-tight text-inherit opacity-80">{item.subtitle}</span>}
+                      <span className="truncate text-sm group-data-[collapsed=true]/sidebar:hidden">
+                        {item.title}
                       </span>
                     </div>
                   </SidebarMenuButton>
