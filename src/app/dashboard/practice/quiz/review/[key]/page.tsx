@@ -10,6 +10,7 @@ import { CheckCircle2, RotateCcw, SkipForward, Volume2, LogIn } from "lucide-rea
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { deleteUserScore, saveUserScore } from "@/lib/user-scores"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { shuffle } from "@/lib/array-utils"
 import { PracticeHeader } from "@/components/practice-header"
 import { ResultWatermark } from "@/components/result-watermark"
@@ -535,27 +536,7 @@ export default function CumulativeQuizPracticePage() {
 
     // Guest mode: show login prompt instead of result
     if (isGuest && totalAnswered > 0) {
-      return (
-        <div className={styles.page}>
-          <ResultSequence className="flashcard-result relative flex flex-col flex-1 items-center justify-center gap-6 p-8 bg-background overflow-hidden min-h-0">
-            <ResultWatermark />
-            <div className="text-6xl">🎉</div>
-            <div className="flex flex-col items-center gap-1 relative z-10 text-center px-2">
-              <h2 className="text-2xl sm:text-3xl font-bold text-foreground text-center">Latihan selesai!</h2>
-              <p className="mt-3 text-sm text-muted-foreground text-center">Ingin simpan progres belajarmu?</p>
-            </div>
-            <div className="relative z-10 w-full max-w-xs">
-              <div className="flex gap-3 result-action-pair">
-                <button className="flex-1 h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={() => router.back()}>Kembali</button>
-                <Button className="h-11 flex-1" onClick={() => router.push("/login")}>
-                  <LogIn className="h-4 w-4 mr-2" />
-                  Masuk
-                </Button>
-              </div>
-            </div>
-          </ResultSequence>
-        </div>
-      )
+      return <GuestLoginPrompt onBack={() => router.back()} />
     }
 
     return (

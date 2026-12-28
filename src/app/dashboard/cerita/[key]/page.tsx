@@ -6,6 +6,7 @@
 
 import * as React from "react"
 import { PageLoader } from "@/components/page-loader"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { ResultWatermark } from "@/components/result-watermark"
 import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
 import Link from "next/link"
@@ -1185,27 +1186,7 @@ function QuizResult({
 }) {
   // Guest mode: show login prompt instead of result
   if (isGuest) {
-    return (
-      <Card className="w-full border-border/50 bg-card/50 backdrop-blur-sm shadow-lg mb-6">
-        <CardContent className="relative overflow-hidden p-0">
-          <ResultSequence className="flex flex-col items-center gap-6 p-8">
-            <ResultWatermark />
-            <div className="text-6xl">🎉</div>
-            <div className="flex flex-col items-center gap-1 relative z-10 text-center">
-              <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan selesai!</h2>
-              <p className="mt-3 text-sm text-muted-foreground">Ingin simpan progres belajarmu?</p>
-            </div>
-            <div className="flex gap-3 w-full max-w-xs relative z-10">
-              <Button variant="outline" className="flex-1 rounded-2xl h-11" onClick={onClose}>Kembali</Button>
-              <Button className="flex-1 rounded-2xl h-11" onClick={() => window.location.href = "/login"}>
-                <LogIn className="h-4 w-4 mr-2" />
-                Masuk
-              </Button>
-            </div>
-          </ResultSequence>
-        </CardContent>
-      </Card>
-    )
+    return <GuestLoginPrompt onBack={onClose} />
   }
 
   const pct = Math.round((correct / total) * 100)

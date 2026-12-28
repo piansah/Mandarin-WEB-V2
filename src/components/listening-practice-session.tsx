@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { PracticeHeader } from "@/components/practice-header"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { getListeningCharacterProfile, getMentionedListeningCharacters } from "@/lib/listening-characters"
 import { playErrorSound, playQuizCorrectSound } from "@/lib/audio-fx"
@@ -770,22 +771,7 @@ export function ListeningPracticeSession() {
 
     // Guest mode: show login prompt instead of result
     if (isGuest) {
-      return (
-        <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 p-4 sm:p-6">
-          <Card><CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-            <div className="text-6xl">🎉</div>
-            <h1 className="text-2xl font-bold">Latihan selesai!</h1>
-            <p className="text-muted-foreground">Ingin simpan progres belajarmu?</p>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <Link href="/dashboard/latihan-mendengar" className={buttonVariants({ variant: "outline" })}>Kembali</Link>
-              <Button onClick={() => window.location.href = "/login"}>
-                <LogIn className="size-4 mr-2" />
-                Masuk
-              </Button>
-            </div>
-          </CardContent></Card>
-        </main>
-      )
+      return <GuestLoginPrompt backHref="/dashboard/latihan-mendengar" />
     }
 
     return (
