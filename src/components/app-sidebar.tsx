@@ -84,6 +84,12 @@ const learningItems = [
     icon: Headphones,
   },
   {
+    title: "Membaca",
+    subtitle: "Baca cerita Mandarin interaktif",
+    url: "/dashboard/cerita",
+    icon: BookMarked,
+  },
+  {
     title: "Profil",
     subtitle: "Akun, statistik, dan pencapaian",
     url: "/dashboard/profile",

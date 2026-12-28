@@ -12,6 +12,7 @@ const navigationItems = [
   { label: "Kosakata", shortLabel: "Kosakata", href: "/dashboard/flashcard", icon: Languages },
   { label: "Kalimat", shortLabel: "Kalimat", href: "/dashboard/estafet", icon: BookText },
   { label: "Mendengarkan", shortLabel: "Dengar", href: "/dashboard/latihan-mendengar", icon: Headphones },
+  { label: "Membaca", shortLabel: "Baca", href: "/dashboard/cerita", icon: BookMarked },
   { label: "Profil", shortLabel: "Profil", href: "/dashboard/profile", icon: UserRound },
 ]
 
