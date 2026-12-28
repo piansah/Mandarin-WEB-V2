@@ -1,68 +1,95 @@
 "use client"
 
-import * as React from "react"
-import { Button } from "@/components/ui/button"
-import { ArrowRight, Sparkles } from "lucide-react"
-import { motion } from "framer-motion"
+import Link from "next/link"
+import { ArrowRight, BookOpen, Headphones, Sparkles } from "lucide-react"
+import { Button, buttonVariants } from "@/components/ui/button"
 
 export function HeroSection() {
-  const scrollToFeatures = () => {
-    const element = document.getElementById("features")
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth" })
-    }
-  }
-
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
-      {/* Background decoration */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: "1s" }} />
-      </div>
+    <section className="relative overflow-hidden border-b border-border/40 bg-background">
+      {/* Subtle minimalist grid */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,hsl(var(--border)/0.3)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border)/0.3)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]"
+      />
 
-      <div className="relative z-10 max-w-6xl mx-auto px-6 py-20 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-        >
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
-            <Sparkles className="h-4 w-4 text-primary" />
-            <span className="text-sm font-medium text-primary">HSK 3.0 Curriculum</span>
+      {/* Minimal top nav */}
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 focus-visible:outline-none">
+          <div className="flex h-8 w-8 items-center justify-center rounded-[20%] bg-primary">
+            <span className="font-hanzi text-xl font-bold text-white">木</span>
           </div>
+          <span className="text-base font-bold tracking-tight text-foreground">
+            JOURNEY<span className="ml-0.5 text-xl text-primary">.</span>
+          </span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/login"
+            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Masuk
+          </Link>
+          <Link
+            href="/dashboard"
+            className={buttonVariants({ size: "sm", className: "rounded-full px-4" })}
+          >
+            Mulai belajar
+          </Link>
+        </div>
+      </header>
 
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold tracking-tight mb-6">
-            <span className="text-white">Belajar Mandarin Setiap Hari,</span>
-            <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-emerald-400">
-              Satu Karakter Sekali Waktu
-            </span>
-          </h1>
+      {/* Hero content */}
+      <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-4 pb-16 pt-14 text-center sm:px-6 sm:pb-24 sm:pt-20">
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/70 px-3 py-1 text-xs font-medium text-muted-foreground backdrop-blur-sm">
+          <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          <span>Kurikulum HSK 3.0 · Bahasa Indonesia</span>
+        </div>
 
-          <p className="text-lg md:text-xl text-slate-300 mb-8 max-w-2xl mx-auto leading-relaxed">
-            Platform belajar Mandarin berbasis HSK 3.0 dengan spaced-repetition, video lessons, dan tracking progres lengkap
-          </p>
+        <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+          Belajar bahasa Mandarin lebih terarah, selangkah demi selangkah
+        </h1>
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-            <Button
-              size="lg"
-              className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-white px-8 py-6 text-lg"
-              onClick={() => (window.location.href = "/dashboard")}
-            >
-              Mulai Belajar Gratis
-              <ArrowRight className="ml-2 h-5 w-5" />
+        <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          Kuasai kosakata dengan flashcard SRS, latihan menyimak percakapan interaktif, dan modul terstruktur dalam satu ruang belajar yang tenang.
+        </p>
+
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link href="/dashboard">
+            <Button size="lg" className="h-11 rounded-full px-6 text-sm font-semibold">
+              Mulai gratis
+              <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
             </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="w-full sm:w-auto border-slate-600 text-slate-300 hover:bg-slate-800 hover:text-white px-8 py-6 text-lg"
-              onClick={scrollToFeatures}
+          </Link>
+          <Link
+            href="/login"
+            data-bottom-accent-tone="surface"
+            className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 rounded-full px-6 text-sm" })}
+          >
+            Sudah punya akun
+          </Link>
+        </div>
+
+        {/* Minimalist product preview strip */}
+        <div className="mt-14 grid w-full max-w-3xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
+          {[
+            { icon: BookOpen, label: "Modul & Flashcard SRS", value: "HSK 1–6", meta: "Progres tersimpan otomatis" },
+            { icon: Headphones, label: "Latihan Mendengarkan", value: "Dialog & Transkrip", meta: "Kecepatan & suara fleksibel" },
+            { icon: Sparkles, label: "Tulis & Peta Hanzi", value: "Interaktif", meta: "Urutan goresan & radikal" },
+          ].map(({ icon: Icon, label, value, meta }) => (
+            <div
+              key={label}
+              className="rounded-xl border border-border/50 bg-card/60 p-4 backdrop-blur-sm"
             >
-              Pelajari Dulu
-            </Button>
-          </div>
-        </motion.div>
+              <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-semibold text-foreground">{label}</p>
+              <p className="mt-0.5 text-xs font-medium text-primary">{value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{meta}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   )
