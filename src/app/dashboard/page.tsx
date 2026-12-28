@@ -1054,7 +1054,7 @@ export default function DashboardPage() {
     : null)
 
   const renderSessionCover = (src: string, alt: string, badge: string) => (
-    <div className="relative h-70 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-40">
+    <div className="relative h-72 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-40">
       <Image
         src={src}
         alt={alt}
@@ -1064,23 +1064,23 @@ export default function DashboardPage() {
         draggable={false}
         className="object-cover object-center"
       />
-      <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-white/25 bg-slate-950/60 px-2.5 py-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-white/95 shadow-sm backdrop-blur-md transition-colors duration-200 group-hover/card:border-primary/55 group-hover/card:bg-primary/20 group-focus-within/card:border-primary/55 group-focus-within/card:bg-primary/20 group-focus-visible:border-primary/55 group-focus-visible:bg-primary/20 group-data-[active=true]/slide:border-primary/55 group-data-[active=true]/slide:bg-primary/20">
+      <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-white/25 bg-slate-950/60 px-3 py-1 text-[10px] font-semibold leading-none tracking-wider text-white/95 shadow-sm backdrop-blur-md transition-colors duration-200 group-hover/card:border-primary/55 group-hover/card:bg-primary/20 group-focus-within/card:border-primary/55 group-focus-within/card:bg-primary/20 group-focus-visible:border-primary/55 group-focus-visible:bg-primary/20 group-data-[active=true]/slide:border-primary/55 group-data-[active=true]/slide:bg-primary/20">
         {badge}
       </span>
     </div>
   )
 
   const sessionCardClass =
-    "h-full min-w-0 gap-0 border border-border/60 bg-card py-0 transition-all duration-200 hover:border-primary hover:ring-2 hover:ring-primary/70 hover:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)] focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/70 focus-within:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)] group-focus-visible:border-primary group-focus-visible:ring-2 group-focus-visible:ring-primary/70 group-focus-visible:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)] group-data-[active=true]/slide:border-primary group-data-[active=true]/slide:ring-2 group-data-[active=true]/slide:ring-primary/70 group-data-[active=true]/slide:shadow-[0_0_22px_1px_color-mix(in_oklch,var(--primary)_48%,transparent)]"
+    "h-full min-w-0 gap-0 border border-border/60 bg-card py-0 transition-colors duration-200 hover:border-primary focus-within:border-primary group-focus-visible:border-primary group-data-[active=true]/slide:border-primary"
   const sessionCardButtonClass =
-    "mt-auto w-full whitespace-nowrap rounded-md border-border/70 px-1.5 text-xs bg-secondary text-secondary-foreground shadow-none transition-all duration-200 hover:bg-primary/90 group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground group-hover/card:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)] group-focus-within/card:border-primary group-focus-within/card:bg-primary group-focus-within/card:text-primary-foreground group-focus-within/card:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)] group-focus-visible:border-primary group-focus-visible:bg-primary group-focus-visible:text-primary-foreground group-focus-visible:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)] group-data-[active=true]/slide:border-primary group-data-[active=true]/slide:bg-primary group-data-[active=true]/slide:text-primary-foreground group-data-[active=true]/slide:shadow-[0_0_14px_-2px_color-mix(in_oklch,var(--primary)_50%,transparent)]"
+    "mt-auto w-full whitespace-nowrap rounded-md border-border/70 px-2 text-xs bg-secondary text-secondary-foreground shadow-none transition-colors duration-200 hover:bg-primary/90 group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground group-focus-within/card:border-primary group-focus-within/card:bg-primary group-focus-within/card:text-primary-foreground group-focus-visible:border-primary group-focus-visible:bg-primary group-focus-visible:text-primary-foreground group-data-[active=true]/slide:border-primary group-data-[active=true]/slide:bg-primary group-data-[active=true]/slide:text-primary-foreground"
 
   const todaySessionCards = [
     <Card key="modul" className={sessionCardClass}>
       {renderSessionCover("/dashboard/modul.jpeg", "Ilustrasi aktivitas Modul", "MODUL")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
-        <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar pada modul yang tersedia" : "Materi belajar Mandarin"}</p>
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar pada modul yang tersedia" : "Materi belajar Mandarin"}</p>
         <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard("/dashboard/modul")}>Buka Modul</Button>
       </CardContent>
     </Card>,
@@ -1088,7 +1088,7 @@ export default function DashboardPage() {
       {renderSessionCover("/dashboard/flashcard.jpeg", "Ilustrasi aktivitas Flashcard", "FLASHCARD")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
-        <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : "Kosakata dan latihan Flashcard"}</p>
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : "Kosakata dan latihan Flashcard"}</p>
         <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(activeDeckHero?.actionUrl || "/dashboard/flashcard")}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
       </CardContent>
     </Card>,
@@ -1096,7 +1096,7 @@ export default function DashboardPage() {
       {renderSessionCover("/dashboard/kartu_kalimat.jpeg", "Ilustrasi aktivitas Kalimat", "KALIMAT")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextEstafet?.title ?? "Kalimat"}</h2>
-        <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Latihan kalimat dari kosakata deck kumulatif</p>
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Latihan kalimat dari kosakata deck kumulatif</p>
         <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Kalimat</Button>
       </CardContent>
     </Card>,
@@ -1105,7 +1105,7 @@ export default function DashboardPage() {
         {renderSessionCover("/dashboard/membaca.jpeg", "Ilustrasi aktivitas Membaca", "MEMBACA")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextStory?.title ?? "Membaca"}</h2>
-          <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextStory?.isResuming ? "Lanjutkan cerita yang sedang berjalan" : "Cerita berikutnya yang tersedia"}</p>
+          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextStory?.isResuming ? "Lanjutkan cerita yang sedang berjalan" : "Cerita berikutnya yang tersedia"}</p>
           <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>{nextStory?.isResuming ? "Lanjutkan Membaca" : nextStory ? "Mulai Membaca" : "Buka Membaca"}</span>
         </CardContent>
       </Card>
@@ -1115,7 +1115,7 @@ export default function DashboardPage() {
         {renderSessionCover("/dashboard/mendengarkan.jpeg", "Ilustrasi aktivitas Mendengarkan", "MENDENGARKAN")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextListeningSet?.title ?? "Mendengarkan"}</h2>
-          <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextListeningSet?.isResuming ? "Lanjutkan sesi yang sedang berjalan" : nextListeningSet ? "Sesi latihan berikutnya" : "Dengarkan percakapan, pahami isi, lalu jawab"}</p>
+          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextListeningSet?.isResuming ? "Lanjutkan sesi yang sedang berjalan" : nextListeningSet ? "Sesi latihan berikutnya" : "Dengarkan percakapan, pahami isi, lalu jawab"}</p>
           <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>{nextListeningSet?.isResuming ? "Lanjutkan Mendengarkan" : "Mulai Mendengarkan"}</span>
         </CardContent>
       </Card>
@@ -1125,7 +1125,7 @@ export default function DashboardPage() {
         {renderSessionCover("/dashboard/nonton_video.jpeg", "Ilustrasi aktivitas Belajar lewat video", "VIDEO")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Belajar lewat video</h2>
-          <p className="mt-1 mb-2.5 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Tonton video Mandarin dan ikuti transkrip</p>
+          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Tonton video Mandarin dan ikuti transkrip</p>
           <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>Lihat video</span>
         </CardContent>
       </Card>
@@ -1159,7 +1159,7 @@ export default function DashboardPage() {
           <span className="text-foreground/90">Halo, </span>
           <span className="font-medium text-foreground capitalize">{stats?.displayName?.toLowerCase() || "Sahabat Mandarin"}</span>
         </h1>
-        <p className="text-sm sm:text-base text-muted-foreground mt-0.5">
+        <p className="text-sm sm:text-base text-muted-foreground mt-1">
           Ayo lanjutkan perjalanan belajar Mandarinmu!
         </p>
         <div className="flex items-center gap-2">
@@ -1191,7 +1191,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
           <section aria-labelledby="today-session-title" className="order-2 min-w-0 lg:order-none">
-            <div className="mb-3 flex flex-col gap-1 sm:mb-4">
+            <div className="mb-4 flex flex-col gap-1 sm:mb-4">
               <h2 id="today-session-title" className="text-lg font-semibold tracking-tight">Sesi hari ini</h2>
               <p className="text-xs text-muted-foreground sm:text-sm">Lanjutkan perjalanan belajarmu dari enam aktivitas utama.</p>
             </div>
@@ -1203,7 +1203,7 @@ export default function DashboardPage() {
             </div>
           </section>
           <section aria-labelledby="learning-tools-title" className="order-4 mt-6 lg:order-none">
-            <div className="mb-3 flex flex-col gap-1 sm:mb-4">
+            <div className="mb-4 flex flex-col gap-1 sm:mb-4">
               <h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2>
               <p className="text-xs text-muted-foreground sm:text-sm">Gunakan alat tambahan untuk mendukung belajar Mandarinmu.</p>
             </div>
@@ -1216,7 +1216,7 @@ export default function DashboardPage() {
                 { title: "Hanzi ke Pinyin", href: "/dashboard/teks-pinyin", icon: Type },
               ].map(({ title, href, icon: Icon }) => {
                 const content = <><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary sm:h-14 sm:w-14 sm:rounded-2xl"><Icon className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true" /></span><span className="line-clamp-2 text-[10px] font-medium leading-tight text-foreground sm:text-sm">{title}</span></>
-                const className = "relative flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-border/60 bg-card/50 px-1.5 py-3 text-center transition-colors hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[132px] sm:gap-2.5 sm:rounded-2xl sm:px-2 sm:py-4"
+                const className = "relative flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-border/60 bg-card/50 px-2 py-3 text-center transition-colors hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[132px] sm:gap-2.5 sm:rounded-2xl sm:px-2 sm:py-4"
                 return href ? <Link key={title} href={href} data-bottom-accent="off" className={className}>{content}</Link> : <div key={title} aria-disabled="true" className={className}>{content}</div>
               })}
             </div>
@@ -1224,7 +1224,7 @@ export default function DashboardPage() {
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
 
-          <section className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
+          <section className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
             {/* Streak Widget */}
             <Card className="order-1 w-full border-border/30 bg-card/40 backdrop-blur-md shadow-sm overflow-hidden relative group lg:order-none">
               <div className="absolute top-0 right-0 p-6 opacity-15 pointer-events-none group-hover:opacity-20 transition-opacity duration-500">
