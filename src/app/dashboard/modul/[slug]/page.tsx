@@ -486,37 +486,41 @@ export default function ModulKuisPage() {
 
     const scoreColor = passed ? "#34d399" : "#f87171"
     return (
-      <ResultSequence className="relative flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center gap-7 overflow-hidden p-5 text-foreground sm:p-8">
-        <ResultWatermark />
-        <div className="relative z-10 flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold sm:text-3xl">{passed ? "Kuis Selesai!" : "Perlu Mengulang"}</h1>
-          <p className="text-sm text-muted-foreground">{savedQuizResult?.questionCount ?? questions.length} soal dijawab · Batas lulus {quiz.passingScore}%</p>
-        </div>
+      <ResultSequence className="relative flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center overflow-hidden p-4 text-foreground sm:p-6">
+        <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
+          <ResultWatermark />
+          <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
+            <div className="flex flex-col items-center gap-1 text-center">
+              <h1 className="text-2xl font-bold sm:text-3xl">{passed ? "Kuis Selesai!" : "Perlu Mengulang"}</h1>
+              <p className="text-sm text-muted-foreground">{savedQuizResult?.questionCount ?? questions.length} soal dijawab · Batas lulus {quiz.passingScore}%</p>
+            </div>
 
-        <ResultScoreRing value={scorePercent} color={scoreColor} />
+            <ResultScoreRing value={scorePercent} color={scoreColor} />
 
-        <div className="relative z-10 max-w-sm rounded-2xl border border-border/60 bg-background/75 p-4 text-center text-sm text-muted-foreground">
-          {passed ? "Bagus! Modul ini berhasil diselesaikan." : `Skor kamu ${scorePercent}%. Coba ulangi kuis untuk mencapai nilai ${quiz.passingScore}%.`}
-        </div>
+            <div className="max-w-sm rounded-2xl border border-border/60 bg-background/75 p-4 text-center text-sm text-muted-foreground">
+              {passed ? "Bagus! Modul ini berhasil diselesaikan." : `Skor kamu ${scorePercent}%. Coba ulangi kuis untuk mencapai nilai ${quiz.passingScore}%.`}
+            </div>
 
-        {syncError ? <p className="relative z-10 max-w-sm text-center text-xs text-amber-500">Nilai hanya tersedia di perangkat ini: {syncError}</p> : null}
+            {syncError ? <p className="max-w-sm text-center text-xs text-amber-500">Nilai hanya tersedia di perangkat ini: {syncError}</p> : null}
 
-        <div className="relative z-10 flex flex-wrap justify-center gap-2">
-          <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-1.5 pl-2 pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold tabular-nums text-emerald-400">{correctCount}</span>
-            <span className="text-xs text-emerald-300">Benar</span>
+            <div className="flex flex-wrap justify-center gap-2">
+              <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-1.5 pl-2 pr-3">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                <span className="text-sm font-semibold tabular-nums text-emerald-400">{correctCount}</span>
+                <span className="text-xs text-emerald-300">Benar</span>
+              </div>
+              <div className="flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 py-1.5 pl-2 pr-3">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-400"><XCircle className="h-3.5 w-3.5" /></span>
+                <span className="text-sm font-semibold tabular-nums text-red-400">{resolvedWrongCount}</span>
+                <span className="text-xs text-red-300">Salah</span>
+              </div>
+            </div>
+
+            <div className="flex w-full gap-3 result-action-pair">
+              <button type="button" data-bottom-accent-tone="surface" className="h-11 flex-1 border border-border/60 bg-background transition-colors hover:bg-muted/50" onClick={() => router.push(`/dashboard/modul/${params.slug}`)}>Kembali</button>
+              {!passed && <Button type="button" className="h-11 flex-1" onClick={handleRetry}><RotateCcw className="mr-2 inline h-4 w-4" />Ulangi</Button>}
+            </div>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 py-1.5 pl-2 pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-400"><XCircle className="h-3.5 w-3.5" /></span>
-            <span className="text-sm font-semibold tabular-nums text-red-400">{resolvedWrongCount}</span>
-            <span className="text-xs text-red-300">Salah</span>
-          </div>
-        </div>
-
-        <div className="relative z-10 flex w-full max-w-sm gap-3 result-action-pair">
-          <button type="button" className="h-12 flex-1 border border-border/60 bg-background transition-colors hover:bg-muted/50" onClick={() => router.push(`/dashboard/modul/${params.slug}`)}>Kembali</button>
-          {!passed && <Button type="button" className="h-11 flex-1" onClick={handleRetry}><RotateCcw className="mr-2 inline h-4 w-4" />Ulangi</Button>}
         </div>
       </ResultSequence>
     )

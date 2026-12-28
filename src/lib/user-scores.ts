@@ -251,7 +251,7 @@ export async function getHanziReadProgressBySet(): Promise<{
 }
 
 /**
- * Ambil status selesai & skor untuk latihan pada set estafet (kal = Quiz Kalimat, speaking_session = Latihan Speaking).
+ * Ambil status selesai & skor untuk latihan pada set estafet (kal = Quiz Kalimat, speaking_session = Latihan Berbicara).
  */
 export async function getEstafetPracticeScores(setKey: string): Promise<EstafetPracticeScores> {
   const supa = createClient()

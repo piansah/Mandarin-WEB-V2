@@ -78,12 +78,6 @@ const learningItems = [
     icon: BookText,
   },
   {
-    title: "Membaca",
-    subtitle: "Baca cerita Mandarin",
-    url: "/dashboard/cerita",
-    icon: BookMarked,
-  },
-  {
     title: "Mendengarkan",
     subtitle: "Pahami percakapan dan jawab pertanyaan",
     url: "/dashboard/latihan-mendengar",
@@ -118,9 +112,11 @@ export function AppSidebar({
   isGuest?: boolean
 }) {
   const pathname = usePathname()
-  const activeRoute = [...learningItems, ...adminItems]
-    .filter((item) => pathname === item.url || (item.url !== "/dashboard" && pathname.startsWith(`${item.url}/`)))
-    .sort((a, b) => b.url.length - a.url.length)[0]?.url
+  const activeRoute = pathname.startsWith("/dashboard/flashcard/cumulative")
+    ? "/dashboard/estafet"
+    : [...learningItems, ...adminItems]
+        .filter((item) => pathname === item.url || (item.url !== "/dashboard" && pathname.startsWith(`${item.url}/`)))
+        .sort((a, b) => b.url.length - a.url.length)[0]?.url
   const isActiveRoute = (url: string) => activeRoute === url
   const router = useRouter()
   const { isMobile, setOpen, setOpenMobile, pinned } = useSidebar()

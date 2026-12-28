@@ -53,7 +53,7 @@ export type DashboardStats = {
 const TYPE_LABEL: Record<string, string> = {
   quiz: "Quiz",
   modul_quiz: "Kuis Modul",
-  kal: "Quiz Membaca",
+  kal: "Quiz Kalimat",
   cerita: "Cerita",
   cerita_quiz: "Quiz Cerita",
   hanzi: "Hanzi",
@@ -243,135 +243,148 @@ export async function fetchDashboardStats(options: {
         .limit(4),
     ])
 
-    const dates = new Set((streakRes.data ?? []).map((r) => r.date as string))
+  const dates = new Set((streakRes.data ?? []).map((r) => r.date as string))
 
-    const unlockedTiers = normalizeUnlockedTiers(profileRes.data?.unlocked_tiers)
-    const currentTier = [...TIER_ORDER].reverse().find((t) => unlockedTiers.includes(t)) ?? TIER_ORDER[0]
-    const recentActivityPreview: RecentActivityItem[] = (recentRes.data ?? []).map((r) => {
-      let title = r.key
-      if (r.type === "listening_session") title = "Latihan mendengarkan"
-      else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
-        title = "Modul pembelajaran"
-      } else if (["fc_session", "nada_session", "speaking_session", "tulis_session", "quiz"].includes(r.type) && /^\d+$/.test(r.key)) {
-        title = `Deck #${r.key}`
-      } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
-        title = `Membaca — Level ${r.key.slice(1)}`
+  const unlockedTiers = normalizeUnlockedTiers(profileRes.data?.unlocked_tiers)
+  const currentTier = [...TIER_ORDER].reverse().find((t) => unlockedTiers.includes(t)) ?? TIER_ORDER[0]
+  const recentActivityPreview: RecentActivityItem[] = (recentRes.data ?? []).map((r) => {
+    let title = r.key
+    if (r.type === "listening_session") title = "Latihan mendengarkan"
+    else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
+      title = "Modul pembelajaran"
+    } else if (["fc_session", "nada_session", "speaking_session", "tulis_session", "quiz"].includes(r.type) && /^\d+$/.test(r.key)) {
+      title = `Deck #${r.key}`
+    } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
+      title = `Membaca — Level ${r.key.slice(1)}`
+    }
+
+    return {
+      key: title,
+      typeLabel: TYPE_LABEL[r.type] ?? r.type,
+      score: r.score,
+      xp: r.type.startsWith("minigame_") ? null : calcXPForItem(r.type, r.score),
+      timeAgo: timeAgo(r.updated_at ?? new Date().toISOString()),
+    }
+  })
+
+  const recentActivityPromise: Promise<RecentActivityItem[]> = (async () => {
+    const items = recentRes.data ?? []
+    if (items.length === 0) return []
+
+    // Kelompokkan key berdasarkan tipe untuk batch query
+    const deckIds: number[] = []       // fc_session, nada_session, speaking_session, tulis_session, quiz
+    const hanziKeys: string[] = []     // hanzi, kal (kalimat sekarang menggunakan hanzi_sets)
+    const grammarKeys: string[] = []   // grammar
+    const ceritaKeys: string[] = []    // cerita, cerita_quiz
+    const moduleIds: string[] = []     // modul_quiz, lesson (key: "module:{id}")
+    const listeningIds: string[] = []  // listening_session (key: "set:{id}")
+
+    const FLASHCARD_TYPES = new Set(["fc_session", "nada_session", "speaking_session", "tulis_session", "quiz"])
+
+    for (const r of items) {
+      if (FLASHCARD_TYPES.has(r.type) && /^\d+$/.test(r.key)) deckIds.push(Number(r.key))
+      else if (r.type === "hanzi" || r.type === "kal") hanziKeys.push(r.key)
+      else if (r.type === "grammar") grammarKeys.push(r.key)
+      else if (r.type === "cerita" || r.type === "cerita_quiz") ceritaKeys.push(r.key)
+      else if (r.type === "listening_session") {
+        listeningIds.push(r.key.startsWith("set:") ? r.key.slice(4) : r.key)
+      } else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
+        moduleIds.push(r.key.slice("module:".length))
       }
+    }
 
+    // Resolusi judul aktivitas dilakukan di latar belakang setelah statistik
+    // utama siap, supaya query judul tidak menahan seluruh dashboard.
+    const [deckRows, hanziRows, grammarRows, ceritaRows, moduleRows, listeningRows] = await Promise.all([
+      deckIds.length > 0
+        ? supa.from("flashcard_sets").select("id, title").in("id", deckIds)
+        : Promise.resolve({ data: [] }),
+      hanziKeys.length > 0
+        ? supa.from("hanzi_sets").select("key, title").in("key", hanziKeys)
+        : Promise.resolve({ data: [] }),
+      grammarKeys.length > 0
+        ? supa.from("grammar_patterns").select("key, title").in("key", grammarKeys)
+        : Promise.resolve({ data: [] }),
+      ceritaKeys.length > 0
+        ? supa.from("cerita_sets").select("key, title").in("key", ceritaKeys)
+        : Promise.resolve({ data: [] }),
+      moduleIds.length > 0
+        ? supa.from("modul_modules").select("id, title").in("id", moduleIds)
+        : Promise.resolve({ data: [] }),
+      listeningIds.length > 0
+        ? (supa as unknown as { from: (t: string) => { select: (c: string) => { in: (k: string, v: string[]) => Promise<{ data: { id: string; title: string }[] | null }> } } })
+            .from("listening_sets").select("id, title").in("id", listeningIds)
+        : Promise.resolve({ data: [] as { id: string; title: string }[] }),
+    ])
+
+    const deckMap: Record<number, string> = {}
+      ; (deckRows.data ?? []).forEach((d: { id: number; title: string }) => { deckMap[d.id] = d.title })
+
+    const moduleMap: Record<string, string> = {}
+      ; (moduleRows.data ?? []).forEach((m: { id: string; title: string }) => { moduleMap[m.id] = m.title })
+
+    const listeningMap: Record<string, string> = {}
+      ; (listeningRows.data ?? []).forEach((l: { id: string; title: string }) => { listeningMap[l.id] = l.title })
+
+    const keyTitleMap: Record<string, string> = {}
+    const mapRows = (rows: { data: { key: string; title: string }[] | null } | { data: [] }) => {
+      ; (rows.data ?? []).forEach((r: { key: string; title: string }) => { keyTitleMap[r.key] = r.title })
+    }
+    mapRows(hanziRows as { data: { key: string; title: string }[] })
+    mapRows(grammarRows as { data: { key: string; title: string }[] })
+    mapRows(ceritaRows as { data: { key: string; title: string }[] })
+
+    return items.map((r) => {
+      let resolvedTitle: string
+      if (r.type.startsWith("minigame_") && r.meta) {
+        const meta = r.meta as { hsk_level?: number; stage?: number; stage_title?: string }
+        const gameNames: Record<string, string> = {
+          minigame_snake: "Ular Tebak Hanzi",
+          minigame_match: "Cocokan Hanzi",
+          minigame_speedrun: "Speedrun",
+        }
+        const gameName = gameNames[r.type] || r.type.replace("minigame_", "")
+        const hskLevel = meta.hsk_level !== undefined ? `HSK ${meta.hsk_level}` : ""
+        const stageNum = meta.stage !== undefined ? `Stage ${meta.stage + 1}` : ""
+        resolvedTitle = [gameName, hskLevel, stageNum].filter(Boolean).join(" ")
+      } else if (FLASHCARD_TYPES.has(r.type) && /^\d+$/.test(r.key)) {
+        resolvedTitle = deckMap[Number(r.key)] ?? `Deck #${r.key}`
+      } else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
+        const modId = r.key.slice("module:".length)
+        resolvedTitle = moduleMap[modId] ?? "Modul Pembelajaran"
+      } else if (r.type === "listening_session") {
+        const listenId = r.key.startsWith("set:") ? r.key.slice(4) : r.key
+        resolvedTitle = listeningMap[listenId] ?? "Latihan mendengarkan"
+      } else if (keyTitleMap[r.key]) {
+        resolvedTitle = keyTitleMap[r.key]
+      } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
+        resolvedTitle = `Membaca — Level ${r.key.slice(1)}`
+      } else {
+        resolvedTitle = r.key
+      }
+      const xp = calcXPForItem(r.type, r.score)
+      const isMinigame = r.type.startsWith("minigame_")
       return {
-        key: title,
+        key: resolvedTitle,
         typeLabel: TYPE_LABEL[r.type] ?? r.type,
         score: r.score,
-        xp: r.type.startsWith("minigame_") ? null : calcXPForItem(r.type, r.score),
+        xp: isMinigame ? null : xp,
         timeAgo: timeAgo(r.updated_at ?? new Date().toISOString()),
       }
     })
+  })()
 
-    const recentActivityPromise: Promise<RecentActivityItem[]> = (async () => {
-      const items = recentRes.data ?? []
-      if (items.length === 0) return []
-
-      // Kelompokkan key berdasarkan tipe untuk batch query
-      const deckIds: number[] = []       // fc_session, nada_session, speaking_session, tulis_session, quiz
-      const hanziKeys: string[] = []     // hanzi, kal (kalimat sekarang menggunakan hanzi_sets)
-      const grammarKeys: string[] = []   // grammar
-      const ceritaKeys: string[] = []    // cerita, cerita_quiz
-      const moduleIds: string[] = []     // modul_quiz, lesson (key: "module:{id}")
-
-      const FLASHCARD_TYPES = new Set(["fc_session", "nada_session", "speaking_session", "tulis_session", "quiz"])
-
-      for (const r of items) {
-        if (FLASHCARD_TYPES.has(r.type) && /^\d+$/.test(r.key)) deckIds.push(Number(r.key))
-        else if (r.type === "hanzi" || r.type === "kal") hanziKeys.push(r.key)
-        else if (r.type === "grammar") grammarKeys.push(r.key)
-        else if (r.type === "cerita" || r.type === "cerita_quiz") ceritaKeys.push(r.key)
-        else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
-          moduleIds.push(r.key.slice("module:".length))
-        }
-      }
-
-      // Resolusi judul aktivitas dilakukan di latar belakang setelah statistik
-      // utama siap, supaya query judul tidak menahan seluruh dashboard.
-      const [deckRows, hanziRows, grammarRows, ceritaRows, moduleRows] = await Promise.all([
-        deckIds.length > 0
-          ? supa.from("flashcard_sets").select("id, title").in("id", deckIds)
-          : Promise.resolve({ data: [] }),
-        hanziKeys.length > 0
-          ? supa.from("hanzi_sets").select("key, title").in("key", hanziKeys)
-          : Promise.resolve({ data: [] }),
-        grammarKeys.length > 0
-          ? supa.from("grammar_patterns").select("key, title").in("key", grammarKeys)
-          : Promise.resolve({ data: [] }),
-        ceritaKeys.length > 0
-          ? supa.from("cerita_sets").select("key, title").in("key", ceritaKeys)
-          : Promise.resolve({ data: [] }),
-        moduleIds.length > 0
-          ? supa.from("modul_modules").select("id, title").in("id", moduleIds)
-          : Promise.resolve({ data: [] }),
-      ])
-
-      const deckMap: Record<number, string> = {}
-      ;(deckRows.data ?? []).forEach((d: { id: number; title: string }) => { deckMap[d.id] = d.title })
-
-      const moduleMap: Record<string, string> = {}
-      ;(moduleRows.data ?? []).forEach((m: { id: string; title: string }) => { moduleMap[m.id] = m.title })
-
-      const keyTitleMap: Record<string, string> = {}
-      const mapRows = (rows: { data: { key: string; title: string }[] | null } | { data: [] }) => {
-        ;(rows.data ?? []).forEach((r: { key: string; title: string }) => { keyTitleMap[r.key] = r.title })
-      }
-      mapRows(hanziRows as { data: { key: string; title: string }[] })
-      mapRows(grammarRows as { data: { key: string; title: string }[] })
-      mapRows(ceritaRows as { data: { key: string; title: string }[] })
-
-      return items.map((r) => {
-        let resolvedTitle: string
-        if (r.type.startsWith("minigame_") && r.meta) {
-          const meta = r.meta as { hsk_level?: number; stage?: number; stage_title?: string }
-          const gameNames: Record<string, string> = {
-            minigame_snake: "Ular Tebak Hanzi",
-            minigame_match: "Cocokan Hanzi",
-            minigame_speedrun: "Speedrun",
-          }
-          const gameName = gameNames[r.type] || r.type.replace("minigame_", "")
-          const hskLevel = meta.hsk_level !== undefined ? `HSK ${meta.hsk_level}` : ""
-          const stageNum = meta.stage !== undefined ? `Stage ${meta.stage + 1}` : ""
-          resolvedTitle = [gameName, hskLevel, stageNum].filter(Boolean).join(" ")
-        } else if (FLASHCARD_TYPES.has(r.type) && /^\d+$/.test(r.key)) {
-          resolvedTitle = deckMap[Number(r.key)] ?? `Deck #${r.key}`
-        } else if ((r.type === "modul" || r.type === "lesson" || r.type === "modul_quiz") && r.key.startsWith("module:")) {
-          const modId = r.key.slice("module:".length)
-          resolvedTitle = moduleMap[modId] ?? "Modul Pembelajaran"
-        } else if (keyTitleMap[r.key]) {
-          resolvedTitle = keyTitleMap[r.key]
-        } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
-          resolvedTitle = `Membaca — Level ${r.key.slice(1)}`
-        } else {
-          resolvedTitle = r.key
-        }
-        const xp = calcXPForItem(r.type, r.score)
-        const isMinigame = r.type.startsWith("minigame_")
-        return {
-          key: resolvedTitle,
-          typeLabel: TYPE_LABEL[r.type] ?? r.type,
-          score: r.score,
-          xp: isMinigame ? null : xp,
-          timeAgo: timeAgo(r.updated_at ?? new Date().toISOString()),
-        }
-      })
-    })()
-
-    const result: DashboardStats = {
-      displayName: profileRes.data?.display_name ?? user.email?.split("@")[0] ?? "Pelajar",
-      streak: calcCurrentStreak(dates),
-      bestStreak: calcBestStreak(dates),
-      consistency: calcConsistency(dates),
-      weekDots: buildWeekDots(dates),
-      tier: currentTier,
-      tierLabel: TIER_LABEL[currentTier],
-      tierHsk: `HSK ${TIER_HSK[currentTier].join("–")}`,
-      recentActivity: recentActivityPreview,
-    }
+  const result: DashboardStats = {
+    displayName: profileRes.data?.display_name ?? user.email?.split("@")[0] ?? "Pelajar",
+    streak: calcCurrentStreak(dates),
+    bestStreak: calcBestStreak(dates),
+    consistency: calcConsistency(dates),
+    weekDots: buildWeekDots(dates),
+    tier: currentTier,
+    tierLabel: TIER_LABEL[currentTier],
+    tierHsk: `HSK ${TIER_HSK[currentTier].join("–")}`,
+    recentActivity: recentActivityPreview,
+  }
 
   // Cache the result
   try {
