@@ -98,7 +98,7 @@ export function DashboardLayoutClient({
         <SidebarInset className="flex h-svh flex-col overflow-hidden">
           {!hideDashboardHeader && <DashboardHeader isGuest={isGuest} />}
 
-          <div className={`flex-1 min-h-0 overflow-auto ${dashboardDesktopGutter} ${hideMobileBottomNav
+          <div className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${dashboardDesktopGutter} ${hideMobileBottomNav
             ? ""
             : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0"}`}>
             {children}
