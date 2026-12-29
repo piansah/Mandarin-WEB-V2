@@ -67,7 +67,8 @@ export function DashboardLayoutClient({
     (pathname.startsWith("/dashboard/flashcard/") && pathname !== "/dashboard/flashcard/cumulative") ||
     pathname.startsWith("/dashboard/personal-cards/latihan/sesi") ||
     pathname.startsWith("/dashboard/quiz/") ||
-    pathname.startsWith("/dashboard/review/fast") ||
+    pathname === "/dashboard/review" ||
+    pathname.startsWith("/dashboard/review/") ||
     pathname.startsWith("/dashboard/games/")
   ))
   const dashboardDesktopGutter = pathname === "/dashboard" ? "lg:px-[5%]" : ""

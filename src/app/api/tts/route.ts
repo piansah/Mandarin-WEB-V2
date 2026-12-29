@@ -136,6 +136,7 @@ async function readStoredSpeech(voice: string, text: string, group?: string) {
         const words = boundaries ? await boundaries.text().catch(() => "[]") : "[]"
         return { audio, words, voice }
       }
+      return null
     }
     const publicRes = await fetch(`${supabaseUrl}/storage/v1/object/public/${TTS_BUCKET}/${base}.mp3`, {
       cache: "no-store",
@@ -326,17 +327,18 @@ async function synthesize(text: string, voice: string, isLatestRequest: () => bo
       return { audio, boundaries }
     } catch (error) {
       lastError = error
-      if (isRateLimit(error)) {
+      if (error instanceof Error && error.message === STALE_REQUEST) throw error
+      if (!isLatestRequest()) throw new Error(STALE_REQUEST)
+      if (isRateLimit(error) && attempt === 2) {
         edgeBlockedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS
         throw error
       }
-      if (error instanceof Error && error.message === STALE_REQUEST) throw error
-      if (!isLatestRequest()) throw new Error(STALE_REQUEST)
     } finally {
       releaseEdgeSlot()
     }
     if (attempt < 2) {
-      if (!await waitForRetry(500, signal)) throw new Error(STALE_REQUEST)
+      const delay = isRateLimit(lastError) ? 350 * (attempt + 1) : 500
+      if (!await waitForRetry(delay, signal)) throw new Error(STALE_REQUEST)
     }
   }
   throw lastError instanceof Error ? lastError : new Error("Edge TTS synthesis failed")
@@ -547,17 +549,18 @@ export async function POST(request: Request) {
         iterator = null
         releaseEdgeSlot?.()
         releaseEdgeSlot = null
-        if (isRateLimit(error)) {
-          edgeBlockedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS
-          console.warn("Edge TTS rate limited:", error)
-          return rateLimitResponse()
-        }
         if (error instanceof Error && error.message === STALE_REQUEST) {
           return new Response(null, { status: 204 })
         }
         if (!isLatestRequest()) return new Response(null, { status: 204 })
+        if (isRateLimit(error) && attempt === 2) {
+          edgeBlockedUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS
+          console.warn("Edge TTS rate limited:", error)
+          return rateLimitResponse()
+        }
         if (attempt < 2) {
-          if (!await waitForRetry(500, request.signal)) {
+          const delay = isRateLimit(error) ? 350 * (attempt + 1) : 500
+          if (!await waitForRetry(delay, request.signal)) {
             return new Response(null, { status: 204 })
           }
         }

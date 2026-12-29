@@ -58,7 +58,8 @@ export function formatIntervalDays(days: number): string {
 
 export function getStudyTip(accuracy: number, forgotCount: number): string {
   if (forgotCount > 5) return "Istirahat sejenak! Otak butuh waktu mencerna kata baru."
-  if (accuracy >= 90) return "Sempurna! Kamu mengingat hampir semuanya."
+  if (accuracy === 100) return "Sempurna! Semua kartu berhasil kamu ingat."
+  if (accuracy >= 90) return "Luar biasa! Kamu mengingat hampir semuanya."
   if (accuracy >= 70) return "Kerja bagus! Fokuslah pada kartu yang sulit besok."
   return "Jangan menyerah, konsistensi adalah kunci!"
 }
