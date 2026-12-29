@@ -146,23 +146,23 @@ export default function CeritaCatalogPage() {
 
   React.useEffect(() => {
     let active = true
-    ;(async () => {
-      const { data: userData } = await supa.auth.getUser()
-      const userId = userData.user?.id
-      if (!userId || !active) return
-      const { data } = await (supa as unknown as {
-        from: (t: string) => {
-          select: (c: string) => {
-            eq: (k: string, v: string) => Promise<{ data: { story_id: string }[] | null }>
+      ; (async () => {
+        const { data: userData } = await supa.auth.getUser()
+        const userId = userData.user?.id
+        if (!userId || !active) return
+        const { data } = await (supa as unknown as {
+          from: (t: string) => {
+            select: (c: string) => {
+              eq: (k: string, v: string) => Promise<{ data: { story_id: string }[] | null }>
+            }
           }
-        }
-      })
-        .from("story_favorites")
-        .select("story_id")
-        .eq("user_id", userId)
-      if (!active || !data) return
-      setFavoriteIds(new Set(data.map((row) => row.story_id)))
-    })()
+        })
+          .from("story_favorites")
+          .select("story_id")
+          .eq("user_id", userId)
+        if (!active || !data) return
+        setFavoriteIds(new Set(data.map((row) => row.story_id)))
+      })()
     return () => {
       active = false
     }
@@ -230,219 +230,214 @@ export default function CeritaCatalogPage() {
         </div>
       )}
       <div className={`flex w-full flex-col gap-6 px-[10%] py-4 sm:py-6 ${coversReady ? "" : "invisible"}`}>
-      {/* Header */}
-      <div className="space-y-1">
-        <div className="flex items-center gap-2 text-primary">
-          <BookMarked className="h-5 w-5" aria-hidden="true" />
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Membaca</h1>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Jelajahi cerita Mandarin sesuai level HSK dan pelajari kosakata di dalamnya.
-        </p>
-      </div>
-
-      {/* Filter HSK (shared house component) */}
-      {hskLevels.length > 0 && (
-        <HskLevelFilter
-          levels={hskLevels}
-          selectedLevel={selectedHsk}
-          onChange={setSelectedHsk}
-          label="Daftar cerita yang tersedia"
-          showAllOption
-        />
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-
-      {!error && filtered.length === 0 && (
-        <div className="rounded-xl border border-border/50 bg-card/60 p-10 text-center text-sm text-muted-foreground">
-          Belum ada cerita yang dipublikasikan.
-        </div>
-      )}
-
-      {/* Grid sampul buku */}
-      {(() => {
-        const renderStoryCard = (story: StoryCatalogItem) => {
-          const liked = favoriteIds.has(story.id)
-          const available = isStoryAvailable(story)
-          return (
-          <div
-            key={story.id}
-            role={available ? "button" : undefined}
-            tabIndex={available ? 0 : undefined}
-            aria-disabled={!available || undefined}
-            data-bottom-accent="off"
-            onClick={available ? () => setSelectedStory(story) : undefined}
-            onKeyDown={
-              available
-                ? (e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault()
-                      setSelectedStory(story)
-                    }
-                  }
-                : undefined
-            }
-            className={`group flex h-full flex-col gap-2.5 rounded-xl text-left ${
-              available
-                ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                : "cursor-default"
-            }`}
-          >
-            <div className="relative aspect-[3/4] w-full [perspective:900px]">
-              {/* Lapisan ketebalan lembaran buku di sisi kanan (muncul saat hover / tap hold) */}
-              {available && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-[3px] right-0 w-2.5 translate-x-0 rounded-r-[2px] bg-[repeating-linear-gradient(90deg,#f5f0e6_0px,#f5f0e6_1.5px,#d6cec0_1.5px,#d6cec0_3px)] opacity-0 shadow-md transition-[transform,opacity] duration-300 ease-out group-hover:translate-x-2 group-hover:opacity-100 group-active:translate-x-2 group-active:opacity-100"
-                />
-              )}
-              <div
-                style={{ backgroundColor: story.accent_color || undefined }}
-                className={`relative h-full w-full origin-left overflow-hidden rounded-[4px] rounded-l-[2px] border border-white/10 bg-muted/40 shadow-[2px_6px_16px_rgba(0,0,0,0.35)] ${
-                  available
-                    ? "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-0.5 group-hover:[transform:rotateY(-12deg)] group-hover:shadow-[8px_12px_22px_rgba(0,0,0,0.45)] group-active:-translate-y-0.5 group-active:[transform:rotateY(-12deg)] group-active:shadow-[8px_12px_22px_rgba(0,0,0,0.45)]"
-                    : "opacity-80"
-                }`}
-              >
-                {story.cover_url ? (
-                  <Image
-                    src={story.cover_url}
-                    alt={story.title_id}
-                    fill
-                    sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 240px"
-                    unoptimized
-                    priority
-                    draggable={false}
-                    onLoad={() => markCoverLoaded(story.cover_url!)}
-                    onError={() => markCoverLoaded(story.cover_url!)}
-                    className="object-cover object-center"
-                  />
-                ) : (
-                  <div
-                    className="flex h-full w-full items-center justify-center p-4 text-center font-hanzi text-xl font-bold text-white/90"
-                    style={{ backgroundColor: story.accent_color || "#1e293b" }}
-                  >
-                    {story.title_zh}
-                  </div>
-                )}
-                {/* Lekukan punggung buku (book spine crease) */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-[linear-gradient(90deg,rgba(255,255,255,0.22)_0%,rgba(0,0,0,0.28)_30%,rgba(255,255,255,0.16)_52%,rgba(0,0,0,0.1)_72%,transparent_100%)]"
-                />
-                <span
-                  className={`pointer-events-none absolute right-2 top-2 rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-semibold leading-none tracking-wide text-white/90 backdrop-blur-sm ${
-                    available ? "transition-opacity duration-200 group-hover:opacity-0 group-active:opacity-0" : ""
-                  }`}
-                >
-                  HSK {story.hsk_level}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-1 flex-col gap-1 px-0.5">
-              <h2
-                className={`line-clamp-2 text-sm font-semibold leading-snug text-foreground ${
-                  available ? "transition-colors group-hover:text-primary" : ""
-                }`}
-              >
-                {story.title_id}
-              </h2>
-              <p className="truncate font-hanzi text-xs text-muted-foreground">{story.title_zh}</p>
-              <div className="mt-auto pt-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="truncate">{story.category}</span>
-                  <button
-                    type="button"
-                    data-bottom-accent="off"
-                    aria-label={liked ? "Hapus dari favorit" : "Tambah ke favorit"}
-                    aria-pressed={liked}
-                    onClick={(e) => void toggleFavorite(story, e)}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 transition-colors hover:bg-rose-500/10 hover:text-rose-400 ${
-                      liked ? "text-rose-400" : "text-muted-foreground"
-                    }`}
-                  >
-                    <Heart className={`h-4 w-4 ${liked ? "fill-rose-400 text-rose-400" : ""}`} aria-hidden="true" />
-                    <span className="tabular-nums font-medium">{story.favorite_count}</span>
-                  </button>
-                </div>
-                {!available && (
-                  <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-400/90">
-                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>Segera hadir</span>
-                  </div>
-                )}
-              </div>
-            </div>
+        {/* Header */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-primary">
+            <BookMarked className="h-5 w-5" aria-hidden="true" />
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Membaca</h1>
           </div>
-          )
-        }
+          <p className="text-sm text-muted-foreground">
+            Jelajahi cerita dalam bahasa Mandarin sesuai level HSK dan pelajari kosakata di dalamnya.
+          </p>
+        </div>
 
-        const availableFiltered = filtered.filter(isStoryAvailable)
-        const sortedFiltered = [...filtered].sort(
-          (a, b) => Number(isStoryAvailable(b)) - Number(isStoryAvailable(a))
-        )
+        {/* Filter HSK (shared house component) */}
+        {hskLevels.length > 0 && (
+          <HskLevelFilter
+            levels={hskLevels}
+            selectedLevel={selectedHsk}
+            onChange={setSelectedHsk}
+            label="Daftar cerita yang tersedia"
+            showAllOption
+          />
+        )}
 
-        const byCategory = new Map<string, StoryCatalogItem[]>()
-        for (const story of filtered) {
-          const cat = story.category || "Lainnya"
-          const list = byCategory.get(cat) ?? []
-          list.push(story)
-          byCategory.set(cat, list)
-        }
+        {error && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+            {error}
+          </div>
+        )}
 
-        return (
-          <>
-            {selectedHsk === 0 ? (
-              availableFiltered.length > 0 ? (
-                <StoryShelfRow>
-                  {availableFiltered.map(renderStoryCard)}
-                </StoryShelfRow>
-              ) : (
-                <div className="rounded-xl border border-border/50 bg-card/60 p-6 text-center text-sm text-muted-foreground">
-                  Belum ada cerita yang tersedia untuk dibaca saat ini.
+        {!error && filtered.length === 0 && (
+          <div className="rounded-xl border border-border/50 bg-card/60 p-10 text-center text-sm text-muted-foreground">
+            Belum ada cerita yang dipublikasikan.
+          </div>
+        )}
+
+        {/* Grid sampul buku */}
+        {(() => {
+          const renderStoryCard = (story: StoryCatalogItem) => {
+            const liked = favoriteIds.has(story.id)
+            const available = isStoryAvailable(story)
+            return (
+              <div
+                key={story.id}
+                role={available ? "button" : undefined}
+                tabIndex={available ? 0 : undefined}
+                aria-disabled={!available || undefined}
+                data-bottom-accent="off"
+                onClick={available ? () => setSelectedStory(story) : undefined}
+                onKeyDown={
+                  available
+                    ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        setSelectedStory(story)
+                      }
+                    }
+                    : undefined
+                }
+                className={`group flex h-full flex-col gap-2.5 rounded-xl text-left ${available
+                    ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    : "cursor-default"
+                  }`}
+              >
+                <div className="relative aspect-[3/4] w-full [perspective:900px]">
+                  {/* Lapisan ketebalan lembaran buku di sisi kanan (muncul saat hover / tap hold) */}
+                  {available && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-[3px] right-0 w-2.5 translate-x-0 rounded-r-[2px] bg-[repeating-linear-gradient(90deg,#f5f0e6_0px,#f5f0e6_1.5px,#d6cec0_1.5px,#d6cec0_3px)] opacity-0 shadow-md transition-[transform,opacity] duration-300 ease-out group-hover:translate-x-2 group-hover:opacity-100 group-active:translate-x-2 group-active:opacity-100"
+                    />
+                  )}
+                  <div
+                    style={{ backgroundColor: story.accent_color || undefined }}
+                    className={`relative h-full w-full origin-left overflow-hidden rounded-[4px] rounded-l-[2px] border border-white/10 bg-muted/40 shadow-[2px_6px_16px_rgba(0,0,0,0.35)] ${available
+                        ? "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-0.5 group-hover:[transform:rotateY(-12deg)] group-hover:shadow-[8px_12px_22px_rgba(0,0,0,0.45)] group-active:-translate-y-0.5 group-active:[transform:rotateY(-12deg)] group-active:shadow-[8px_12px_22px_rgba(0,0,0,0.45)]"
+                        : "opacity-80"
+                      }`}
+                  >
+                    {story.cover_url ? (
+                      <Image
+                        src={story.cover_url}
+                        alt={story.title_id}
+                        fill
+                        sizes="(max-width: 640px) 45vw, (max-width: 1024px) 25vw, 240px"
+                        unoptimized
+                        priority
+                        draggable={false}
+                        onLoad={() => markCoverLoaded(story.cover_url!)}
+                        onError={() => markCoverLoaded(story.cover_url!)}
+                        className="object-cover object-center"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full items-center justify-center p-4 text-center font-hanzi text-xl font-bold text-white/90"
+                        style={{ backgroundColor: story.accent_color || "#1e293b" }}
+                      >
+                        {story.title_zh}
+                      </div>
+                    )}
+                    {/* Lekukan punggung buku (book spine crease) */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-[linear-gradient(90deg,rgba(255,255,255,0.22)_0%,rgba(0,0,0,0.28)_30%,rgba(255,255,255,0.16)_52%,rgba(0,0,0,0.1)_72%,transparent_100%)]"
+                    />
+                    <span
+                      className={`pointer-events-none absolute right-2 top-2 rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-semibold leading-none tracking-wide text-white/90 backdrop-blur-sm ${available ? "transition-opacity duration-200 group-hover:opacity-0 group-active:opacity-0" : ""
+                        }`}
+                    >
+                      HSK {story.hsk_level}
+                    </span>
+                  </div>
                 </div>
-              )
-            ) : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                {sortedFiltered.map(renderStoryCard)}
-              </div>
-            )}
 
-            {selectedHsk === 0 && byCategory.size > 0 && (
-              <div className="space-y-8 pt-4">
-                {[...byCategory.entries()].map(([category, items]) => (
-                  <section key={category} className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
-                        {category}
-                      </h2>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {items.length} cerita
-                      </span>
+                <div className="flex flex-1 flex-col gap-1 px-0.5">
+                  <h2
+                    className={`line-clamp-2 text-sm font-semibold leading-snug text-foreground ${available ? "transition-colors group-hover:text-primary" : ""
+                      }`}
+                  >
+                    {story.title_id}
+                  </h2>
+                  <p className="truncate font-hanzi text-xs text-muted-foreground">{story.title_zh}</p>
+                  <div className="mt-auto pt-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">{story.category}</span>
+                      <button
+                        type="button"
+                        data-bottom-accent="off"
+                        aria-label={liked ? "Hapus dari favorit" : "Tambah ke favorit"}
+                        aria-pressed={liked}
+                        onClick={(e) => void toggleFavorite(story, e)}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 transition-colors hover:bg-rose-500/10 hover:text-rose-400 ${liked ? "text-rose-400" : "text-muted-foreground"
+                          }`}
+                      >
+                        <Heart className={`h-4 w-4 ${liked ? "fill-rose-400 text-rose-400" : ""}`} aria-hidden="true" />
+                        <span className="tabular-nums font-medium">{story.favorite_count}</span>
+                      </button>
                     </div>
-                    <StoryShelfRow>
-                      {items.map(renderStoryCard)}
-                    </StoryShelfRow>
-                  </section>
-                ))}
+                    {!available && (
+                      <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-400/90">
+                        <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>Segera hadir</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
-            )}
-          </>
-        )
-      })()}
+            )
+          }
 
-      <StoryDetailSheet
-        story={selectedStory}
-        liked={selectedStory ? favoriteIds.has(selectedStory.id) : false}
-        onToggleFavorite={(story, e) => void toggleFavorite(story, e)}
-        onClose={() => setSelectedStory(null)}
-      />
+          const availableFiltered = filtered.filter(isStoryAvailable)
+          const sortedFiltered = [...filtered].sort(
+            (a, b) => Number(isStoryAvailable(b)) - Number(isStoryAvailable(a))
+          )
+
+          const byCategory = new Map<string, StoryCatalogItem[]>()
+          for (const story of filtered) {
+            const cat = story.category || "Lainnya"
+            const list = byCategory.get(cat) ?? []
+            list.push(story)
+            byCategory.set(cat, list)
+          }
+
+          return (
+            <>
+              {selectedHsk === 0 ? (
+                availableFiltered.length > 0 ? (
+                  <StoryShelfRow>
+                    {availableFiltered.map(renderStoryCard)}
+                  </StoryShelfRow>
+                ) : (
+                  <div className="rounded-xl border border-border/50 bg-card/60 p-6 text-center text-sm text-muted-foreground">
+                    Belum ada cerita yang tersedia untuk dibaca saat ini.
+                  </div>
+                )
+              ) : (
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                  {sortedFiltered.map(renderStoryCard)}
+                </div>
+              )}
+
+              {selectedHsk === 0 && byCategory.size > 0 && (
+                <div className="space-y-8 pt-4">
+                  {[...byCategory.entries()].map(([category, items]) => (
+                    <section key={category} className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                          {category}
+                        </h2>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {items.length} cerita
+                        </span>
+                      </div>
+                      <StoryShelfRow>
+                        {items.map(renderStoryCard)}
+                      </StoryShelfRow>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </>
+          )
+        })()}
+
+        <StoryDetailSheet
+          story={selectedStory}
+          liked={selectedStory ? favoriteIds.has(selectedStory.id) : false}
+          onToggleFavorite={(story, e) => void toggleFavorite(story, e)}
+          onClose={() => setSelectedStory(null)}
+        />
       </div>
     </>
   )
