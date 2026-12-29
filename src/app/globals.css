@@ -478,18 +478,9 @@
 }
 
 .story-reader[data-playing="true"] {
-  --reader-bg: color-mix(in srgb, var(--story-accent) 16%, var(--background));
-  --reader-header: color-mix(in srgb, var(--reader-bg) 88%, transparent);
-  --reader-surface: color-mix(in srgb, var(--story-accent) 8%, var(--card));
-  --reader-dock: color-mix(in srgb, var(--story-accent) 10%, var(--card));
-  --reader-subtle: color-mix(in srgb, var(--foreground) 5%, transparent);
-  --reader-subtle-hover: color-mix(in srgb, var(--foreground) 9%, transparent);
-  --reader-tab-active: var(--card);
-  --reader-border: color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-
-.dark .story-reader[data-playing="true"] {
-  --reader-bg: color-mix(in srgb, var(--story-accent) 44%, var(--background));
+  --foreground: oklch(0.95 0.01 250);
+  --muted-foreground: oklch(0.76 0.02 250);
+  --reader-bg: color-mix(in srgb, var(--story-accent) 44%, #0b1220);
   --reader-header: color-mix(in srgb, var(--reader-bg) 88%, transparent);
   --reader-surface: color-mix(in srgb, white 6%, var(--reader-bg));
   --reader-dock: color-mix(in srgb, white 8%, var(--reader-bg));
@@ -497,4 +488,6 @@
   --reader-subtle-hover: color-mix(in srgb, white 11%, transparent);
   --reader-tab-active: color-mix(in srgb, white 14%, transparent);
   --reader-border: color-mix(in srgb, white 13%, transparent);
+  color: var(--foreground);
+  color-scheme: dark;
 }

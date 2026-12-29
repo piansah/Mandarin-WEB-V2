@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { PracticeHeader } from "@/components/practice-header"
+import { PageLoader } from "@/components/page-loader"
 import { SessionResultCard } from "@/components/session-result-card"
 import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
@@ -858,7 +859,7 @@ export function ListeningPracticeSession() {
     setFinished(false)
   }
 
-  if (loading) return <div className="flex min-h-[55vh] items-center justify-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Memuat latihan…</div>
+  if (loading) return <PageLoader />
 
   if (loadError || !data) return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">

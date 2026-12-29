@@ -3,7 +3,8 @@
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
-import { ArrowRight, Headphones, LoaderCircle, Lock, RefreshCw } from "lucide-react"
+import { ArrowRight, Headphones, Lock, RefreshCw } from "lucide-react"
+import { PageLoader } from "@/components/page-loader"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -54,6 +55,10 @@ export function ListeningPracticeList() {
     [sets, hskLevels, selectedHsk],
   )
 
+  if (loading) {
+    return <PageLoader />
+  }
+
   return (
     <main className="space-y-6 px-[10%] py-4 sm:py-6">
       <header className="flex flex-col gap-1">
@@ -64,11 +69,7 @@ export function ListeningPracticeList() {
         <p className="text-sm text-muted-foreground">Dengarkan percakapan Mandarin, lalu pilih jawaban yang paling tepat.</p>
       </header>
 
-      {loading ? (
-        <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Memuat Sesi Latihan…
-        </div>
-      ) : error ? (
+      {error ? (
         <Card><CardContent className="flex flex-col items-center gap-3 py-10 text-center">
           <p className="text-sm text-destructive">{error}</p>
           <Button type="button" variant="outline" onClick={() => void loadSets()}><RefreshCw className="size-4" /> Coba lagi</Button>
