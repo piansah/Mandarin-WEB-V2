@@ -8,6 +8,7 @@ import { PageLoader } from "@/components/page-loader"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
 import { StoryDetailSheet } from "@/components/story-detail-sheet"
 import { useSupabase } from "@/hooks/use-supabase"
+import { getClientUserId } from "@/lib/supabase/browser"
 import type { StoryMetadata } from "@/lib/stories"
 
 type StoryCatalogItem = StoryMetadata & { story_sentences?: Array<{ count: number }> }
@@ -77,7 +78,7 @@ function StoryShelfRow({ children }: { children: React.ReactNode }) {
           dragRef.current.moved = false
         }
       }}
-      className="flex items-stretch gap-4 overflow-x-auto pb-2 select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0 [&>*]:h-auto [&>*]:w-[calc((100%-1rem)/2.2)] sm:[&>*]:w-[calc((100%-2rem)/3.2)] md:[&>*]:w-[calc((100%-3rem)/4.2)] lg:[&>*]:w-[calc((100%-5rem)/6.2)]"
+      className="flex items-stretch gap-4 overflow-x-auto pt-3 pb-3 pr-3 select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0 [&>*]:h-auto [&>*]:w-[calc((100%-1rem)/2.2)] sm:[&>*]:w-[calc((100%-2rem)/3.2)] md:[&>*]:w-[calc((100%-3rem)/4.2)] lg:[&>*]:w-[calc((100%-5rem)/6.2)]"
     >
       {children}
     </div>
@@ -88,10 +89,13 @@ export default function CeritaCatalogPage() {
   const supa = useSupabase()
   const queryClient = useQueryClient()
   const [selectedHsk, setSelectedHsk] = React.useState<number>(0)
+  const [groupBy, setGroupBy] = React.useState<"genre" | "author">("genre")
   const [selectedStory, setSelectedStory] = React.useState<StoryMetadata | null>(null)
   const [favoriteIds, setFavoriteIds] = React.useState<Set<string>>(new Set())
   const [, bumpLoaded] = React.useState(0)
   const [coversTimedOut, setCoversTimedOut] = React.useState(false)
+  const userIdRef = React.useRef<string | null>(null)
+  const pendingFavoriteIdsRef = React.useRef<Set<string>>(new Set())
 
   const {
     data: stories = [],
@@ -129,7 +133,9 @@ export default function CeritaCatalogPage() {
   }, [])
 
   const initialCoverUrls = React.useMemo(() => {
-    const available = stories.filter(isStoryAvailable)
+    const available = stories
+      .filter(isStoryAvailable)
+      .sort((a, b) => a.hsk_level - b.hsk_level)
     const source = available.length > 0 ? available.slice(0, 6) : stories.slice(0, 6)
     return Array.from(new Set(source.map((s) => s.cover_url).filter((u): u is string => Boolean(u))))
   }, [stories])
@@ -147,9 +153,13 @@ export default function CeritaCatalogPage() {
   React.useEffect(() => {
     let active = true
       ; (async () => {
-        const { data: userData } = await supa.auth.getUser()
-        const userId = userData.user?.id
+        let userId = await getClientUserId(supa)
+        if (!userId) {
+          const { data: userData } = await supa.auth.getUser()
+          userId = userData.user?.id ?? null
+        }
         if (!userId || !active) return
+        userIdRef.current = userId
         const { data } = await (supa as unknown as {
           from: (t: string) => {
             select: (c: string) => {
@@ -170,12 +180,20 @@ export default function CeritaCatalogPage() {
 
   async function toggleFavorite(story: StoryMetadata, e: React.MouseEvent) {
     e.stopPropagation()
-    const { data: userData } = await supa.auth.getUser()
-    const userId = userData.user?.id
-    if (!userId) return
+    if (pendingFavoriteIdsRef.current.has(story.id)) return
 
+    let userId = userIdRef.current ?? (await getClientUserId(supa))
+    if (!userId) {
+      const { data: userData } = await supa.auth.getUser()
+      userId = userData.user?.id ?? null
+    }
+    if (!userId) return
+    userIdRef.current = userId
+
+    pendingFavoriteIdsRef.current.add(story.id)
     const wasLiked = favoriteIds.has(story.id)
-    const nextCount = Math.max(0, story.favorite_count + (wasLiked ? -1 : 1))
+    const prevCount = story.favorite_count
+    const nextCount = Math.max(0, prevCount + (wasLiked ? -1 : 1))
 
     setFavoriteIds((prev) => {
       const next = new Set(prev)
@@ -183,24 +201,44 @@ export default function CeritaCatalogPage() {
       else next.add(story.id)
       return next
     })
-    queryClient.setQueryData<StoryMetadata[]>(["stories-catalog"], (prev) =>
+    queryClient.setQueryData<StoryCatalogItem[]>(["stories-catalog"], (prev) =>
       (prev ?? []).map((item) => (item.id === story.id ? { ...item, favorite_count: nextCount } : item))
     )
     setSelectedStory((prev) =>
       prev && prev.id === story.id ? { ...prev, favorite_count: nextCount } : prev
     )
 
-    const client = supa as unknown as {
-      from: (t: string) => {
-        insert: (row: Record<string, unknown>) => Promise<{ error: unknown }>
-        delete: () => { eq: (k: string, v: string) => { eq: (k2: string, v2: string) => Promise<{ error: unknown }> } }
-        update: (row: Record<string, unknown>) => { eq: (k: string, v: string) => Promise<{ error: unknown }> }
+    try {
+      const client = supa as unknown as {
+        from: (t: string) => {
+          insert: (row: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>
+          delete: () => {
+            eq: (k: string, v: string) => {
+              eq: (k2: string, v2: string) => Promise<{ error: { code?: string; message?: string } | null }>
+            }
+          }
+        }
       }
-    }
-    if (wasLiked) {
-      await client.from("story_favorites").delete().eq("user_id", userId).eq("story_id", story.id)
-    } else {
-      await client.from("story_favorites").insert({ user_id: userId, story_id: story.id })
+      const { error } = wasLiked
+        ? await client.from("story_favorites").delete().eq("user_id", userId).eq("story_id", story.id)
+        : await client.from("story_favorites").insert({ user_id: userId, story_id: story.id })
+
+      if (error && !(!wasLiked && error.code === "23505")) {
+        setFavoriteIds((prev) => {
+          const next = new Set(prev)
+          if (wasLiked) next.add(story.id)
+          else next.delete(story.id)
+          return next
+        })
+        queryClient.setQueryData<StoryCatalogItem[]>(["stories-catalog"], (prev) =>
+          (prev ?? []).map((item) => (item.id === story.id ? { ...item, favorite_count: prevCount } : item))
+        )
+        setSelectedStory((prev) =>
+          prev && prev.id === story.id ? { ...prev, favorite_count: prevCount } : prev
+        )
+      }
+    } finally {
+      pendingFavoriteIdsRef.current.delete(story.id)
     }
   }
 
@@ -358,8 +396,9 @@ export default function CeritaCatalogPage() {
                         data-bottom-accent="off"
                         aria-label={liked ? "Hapus dari favorit" : "Tambah ke favorit"}
                         aria-pressed={liked}
+                        onMouseDown={(e) => e.stopPropagation()}
                         onClick={(e) => void toggleFavorite(story, e)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 transition-colors hover:bg-rose-500/10 hover:text-rose-400 ${liked ? "text-rose-400" : "text-muted-foreground"
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-1.5 py-0.5 transition-colors hover:bg-rose-500/10 hover:text-rose-400 ${liked ? "text-rose-400" : "text-muted-foreground"
                           }`}
                       >
                         <Heart className={`h-4 w-4 ${liked ? "fill-rose-400 text-rose-400" : ""}`} aria-hidden="true" />
@@ -378,17 +417,31 @@ export default function CeritaCatalogPage() {
             )
           }
 
-          const availableFiltered = filtered.filter(isStoryAvailable)
+          const availableFiltered = filtered
+            .filter(isStoryAvailable)
+            .sort((a, b) => a.hsk_level - b.hsk_level)
           const sortedFiltered = [...filtered].sort(
             (a, b) => Number(isStoryAvailable(b)) - Number(isStoryAvailable(a))
           )
 
-          const byCategory = new Map<string, StoryCatalogItem[]>()
+          const groupMap = new Map<string, StoryCatalogItem[]>()
           for (const story of filtered) {
-            const cat = story.category || "Lainnya"
-            const list = byCategory.get(cat) ?? []
+            const key =
+              groupBy === "genre"
+                ? story.category || "Lainnya"
+                : story.author?.trim() || "Anonim"
+            const list = groupMap.get(key) ?? []
             list.push(story)
-            byCategory.set(cat, list)
+            groupMap.set(key, list)
+          }
+          const groupedEntries = [...groupMap.entries()]
+          if (groupBy === "author") {
+            for (const [, list] of groupedEntries) {
+              list.sort((a, b) => a.hsk_level - b.hsk_level)
+            }
+            groupedEntries.sort(
+              (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "id")
+            )
           }
 
           return (
@@ -409,13 +462,44 @@ export default function CeritaCatalogPage() {
                 </div>
               )}
 
-              {selectedHsk === 0 && byCategory.size > 0 && (
+              {selectedHsk === 0 && groupedEntries.length > 0 && (
                 <div className="space-y-8 pt-4">
-                  {[...byCategory.entries()].map(([category, items]) => (
-                    <section key={category} className="space-y-3">
+                  <div className="flex items-center justify-end">
+                    <div
+                      role="tablist"
+                      aria-label="Kelompokkan cerita"
+                      className="inline-flex items-center gap-1 rounded-full bg-muted/70 p-1"
+                    >
+                      {([
+                        { key: "genre", label: "Genre" },
+                        { key: "author", label: "Penulis" },
+                      ] as const).map((opt) => {
+                        const active = groupBy === opt.key
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            data-bottom-accent="off"
+                            onClick={() => setGroupBy(opt.key)}
+                            className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                              active
+                                ? "bg-background text-foreground shadow-sm"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                  {groupedEntries.map(([groupLabel, items]) => (
+                    <section key={`${groupBy}-${groupLabel}`} className="space-y-1">
                       <div className="flex items-center justify-between">
                         <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
-                          {category}
+                          {groupLabel}
                         </h2>
                         <span className="text-xs text-muted-foreground tabular-nums">
                           {items.length} cerita

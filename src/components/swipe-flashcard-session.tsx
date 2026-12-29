@@ -82,12 +82,15 @@ export function SwipeFlashcardSession({
   const [noteExpanded, setNoteExpanded] = React.useState(false)
   const [wordClassGuideOpen, setWordClassGuideOpen] = React.useState(false)
   const [noteHanziPinyin, setNoteHanziPinyin] = React.useState<Array<{ hanzi: string; pinyin: string; arti?: string }>>([])
+  const lastCardRef = React.useRef<SwipeFlashcard | null>(null)
   const session = useFlashcardSession({
     cards, userId, deckCardIds, wordDetailPath, onComplete,
     disableSwipeProp: disableSwipeProp || noteExpanded,
     studyOnly,
     deckId, sessionId, storageKey
   })
+  if (session.card) lastCardRef.current = session.card
+  const displayCard = session.card ?? lastCardRef.current
   const activeNote = session.card?.catatan ?? ""
   React.useEffect(() => {
     let cancelled = false
@@ -167,13 +170,11 @@ export function SwipeFlashcardSession({
     )
   }
 
-  if (session.done || cards.length === 0) {
+  if (cards.length === 0 && !session.done) {
     return (
       <div className={styles.page}>
         <FlashcardSessionSummary
-          // If this session has completed, keep its result visible even if the
-          // parent refreshes the due-card list and the active cards disappear.
-          isEmpty={cards.length === 0 && !session.done}
+          isEmpty
           emptyEmoji={emptyEmoji}
           emptyTitle={emptyTitle}
           mudah={session.sessionStats.mudah}
@@ -196,11 +197,65 @@ export function SwipeFlashcardSession({
     )
   }
 
-  if (!session.card) return null
+  if (!displayCard) {
+    if (session.done) {
+      return (
+        <div className={styles.page}>
+          <FlashcardSessionSummary
+            isEmpty={false}
+            emptyEmoji={emptyEmoji}
+            emptyTitle={emptyTitle}
+            mudah={session.sessionStats.mudah}
+            sulit={session.sessionStats.sulit}
+            ingat={session.sessionStats.ingat}
+            lupa={session.sessionStats.lupa}
+            xpEarned={studyOnly ? 0 : xpFromScore("fc_session", session.headerStats.accuracy)}
+            resultRingValue={session.resultRingValue}
+            studyOnly={studyOnly}
+            studiedCount={cards.length || session.headerStats.totalCards}
+            onRetry={() => window.location.reload()}
+            reviewBatch={reviewBatch ? {
+              ...reviewBatch,
+              saveStatus: session.completionSaveStatus,
+              onRetrySave: session.retryCompletionSave,
+              onAwaitSave: session.ensureCompletionSaved,
+            } : undefined}
+          />
+        </div>
+      )
+    }
+    return null
+  }
 
   return (
     <div className={styles.page}>
-      <div className="flashcard-quiz flex flex-col flex-1 select-none relative z-10 min-h-0">
+      {session.done && (
+        <FlashcardSessionSummary
+          overlay
+          isEmpty={false}
+          emptyEmoji={emptyEmoji}
+          emptyTitle={emptyTitle}
+          mudah={session.sessionStats.mudah}
+          sulit={session.sessionStats.sulit}
+          ingat={session.sessionStats.ingat}
+          lupa={session.sessionStats.lupa}
+          xpEarned={studyOnly ? 0 : xpFromScore("fc_session", session.headerStats.accuracy)}
+          resultRingValue={session.resultRingValue}
+          studyOnly={studyOnly}
+          studiedCount={cards.length || session.headerStats.totalCards}
+          onRetry={() => window.location.reload()}
+          reviewBatch={reviewBatch ? {
+            ...reviewBatch,
+            saveStatus: session.completionSaveStatus,
+            onRetrySave: session.retryCompletionSave,
+            onAwaitSave: session.ensureCompletionSaved,
+          } : undefined}
+        />
+      )}
+      <div
+        className={`flashcard-quiz flex flex-col flex-1 select-none relative z-10 min-h-0${session.done ? " pointer-events-none" : ""}`}
+        aria-hidden={session.done || undefined}
+      >
         <PracticeHeader
           title={deckTitle}
           subtitle={deckLevel}
@@ -265,15 +320,15 @@ export function SwipeFlashcardSession({
 
         <div className="flex-1 flex flex-col items-center justify-center px-6 gap-6">
           <FlashcardCard
-            card={session.card}
-            cards={cards}
+            card={displayCard}
+            cards={cards.length > 0 ? cards : [displayCard]}
             noteHanziPinyin={noteHanziPinyin}
             idx={session.idx}
             flip={session.flip}
             isDragging={session.isDragging}
             dragX={session.dragX}
             dragY={session.dragY}
-            flyOut={session.flyOut}
+            flyOut={session.done ? null : session.flyOut}
             cardRef={session.cardRef}
             onCardClick={session.handleCardClick}
             onPointerDown={session.onPointerDown}

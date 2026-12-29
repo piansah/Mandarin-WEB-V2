@@ -16,6 +16,7 @@ import { StoryVocabSection, useStoryVocab } from "@/components/story-detail-shee
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useSupabase } from "@/hooks/use-supabase"
+import { getClientUserId } from "@/lib/supabase/browser"
 import type { StoryMetadata } from "@/lib/stories"
 
 export default function CeritaDetailPage() {
@@ -26,6 +27,9 @@ export default function CeritaDetailPage() {
   const [loading, setLoading] = React.useState(true)
   const [openGrammarIdx, setOpenGrammarIdx] = React.useState<number | null>(null)
   const [copied, setCopied] = React.useState(false)
+  const [liked, setLiked] = React.useState(false)
+  const userIdRef = React.useRef<string | null>(null)
+  const togglingFavRef = React.useRef(false)
   const { data: vocab, loading: vocabLoading } = useStoryVocab(story)
   const hasSentences = (vocab?.sentenceCount ?? 0) > 0
 
@@ -56,6 +60,86 @@ export default function CeritaDetailPage() {
       active = false
     }
   }, [slug, supa])
+
+  React.useEffect(() => {
+    if (!story?.id) {
+      setLiked(false)
+      return
+    }
+    let active = true
+    ;(async () => {
+      let userId = await getClientUserId(supa)
+      if (!userId) {
+        const { data: userData } = await supa.auth.getUser()
+        userId = userData.user?.id ?? null
+      }
+      if (!userId || !active) return
+      userIdRef.current = userId
+      const { data } = await (supa as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            eq: (k: string, v: string) => {
+              eq: (k2: string, v2: string) => {
+                maybeSingle: () => Promise<{ data: { story_id: string } | null }>
+              }
+            }
+          }
+        }
+      })
+        .from("story_favorites")
+        .select("story_id")
+        .eq("user_id", userId)
+        .eq("story_id", story.id)
+        .maybeSingle()
+      if (!active) return
+      setLiked(Boolean(data))
+    })()
+    return () => {
+      active = false
+    }
+  }, [story?.id, supa])
+
+  async function handleToggleFavorite() {
+    if (!story || togglingFavRef.current) return
+    let userId = userIdRef.current ?? (await getClientUserId(supa))
+    if (!userId) {
+      const { data: userData } = await supa.auth.getUser()
+      userId = userData.user?.id ?? null
+    }
+    if (!userId) return
+    userIdRef.current = userId
+
+    togglingFavRef.current = true
+    const wasLiked = liked
+    const prevCount = story.favorite_count
+    const nextCount = Math.max(0, prevCount + (wasLiked ? -1 : 1))
+
+    setLiked(!wasLiked)
+    setStory((prev) => (prev ? { ...prev, favorite_count: nextCount } : prev))
+
+    try {
+      const client = supa as unknown as {
+        from: (t: string) => {
+          insert: (row: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>
+          delete: () => {
+            eq: (k: string, v: string) => {
+              eq: (k2: string, v2: string) => Promise<{ error: { code?: string; message?: string } | null }>
+            }
+          }
+        }
+      }
+      const { error } = wasLiked
+        ? await client.from("story_favorites").delete().eq("user_id", userId).eq("story_id", story.id)
+        : await client.from("story_favorites").insert({ user_id: userId, story_id: story.id })
+
+      if (error && !(!wasLiked && error.code === "23505")) {
+        setLiked(wasLiked)
+        setStory((prev) => (prev ? { ...prev, favorite_count: prevCount } : prev))
+      }
+    } finally {
+      togglingFavRef.current = false
+    }
+  }
 
   async function handleShare() {
     try {
@@ -186,10 +270,20 @@ export default function CeritaDetailPage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/90">
-                  <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-                  Favorit {story.favorite_count}
-                </span>
+                <button
+                  type="button"
+                  data-bottom-accent="off"
+                  aria-pressed={liked}
+                  onClick={() => void handleToggleFavorite()}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    liked
+                      ? "border-rose-400/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30"
+                      : "border-white/20 bg-white/10 text-white/90 hover:bg-white/20"
+                  }`}
+                >
+                  <Heart className={`h-3.5 w-3.5 ${liked ? "fill-rose-400 text-rose-400" : ""}`} aria-hidden="true" />
+                  <span className="tabular-nums">Favorit {story.favorite_count}</span>
+                </button>
                 <button
                   type="button"
                   data-bottom-accent="off"
@@ -235,20 +329,8 @@ export default function CeritaDetailPage() {
           </section>
         )}
 
-        {/* Kosakata placeholder + Tata bahasa */}
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-foreground">Kosakata di cerita ini</h2>
-              {hasSentences && (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {vocab!.sentenceCount} kalimat
-                </span>
-              )}
-            </div>
-            <StoryVocabSection data={vocab} loading={vocabLoading} />
-          </section>
-
+        {/* Tata bahasa + Kosakata */}
+        <div className="grid gap-8 lg:grid-cols-[minmax(280px,1fr)_minmax(0,1.5fr)]">
           <section className="space-y-3">
             <h2 className="text-lg font-semibold text-foreground">Tata bahasa</h2>
             {grammarNotes.length === 0 ? (
@@ -326,6 +408,18 @@ export default function CeritaDetailPage() {
                 })}
               </div>
             )}
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-foreground">Kosakata di cerita ini</h2>
+              {hasSentences && (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {vocab!.sentenceCount} kalimat
+                </span>
+              )}
+            </div>
+            <StoryVocabSection data={vocab} loading={vocabLoading} />
           </section>
         </div>
 

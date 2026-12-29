@@ -5,10 +5,13 @@ import Link from "next/link"
 import Image from "next/image"
 import { useParams } from "next/navigation"
 import {
+  Check,
   ChevronDown,
   ChevronLeft,
+  Heart,
   Pause,
   Play,
+  Share2,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -20,6 +23,7 @@ import { TonePinyin } from "@/components/tone-pinyin"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { useSupabase } from "@/hooks/use-supabase"
+import { getClientUserId } from "@/lib/supabase/browser"
 import { cancelTTS, hydrateGroupStoredTts, preloadStoredTts, speakMandarin } from "@/lib/tts"
 import type { StoryMetadata } from "@/lib/stories"
 
@@ -63,11 +67,15 @@ export default function CeritaBacaPage() {
   const [openGrammarIdx, setOpenGrammarIdx] = React.useState<number | null>(null)
   const [groupReady, setGroupReady] = React.useState(false)
   const [mobilePanelOpen, setMobilePanelOpen] = React.useState(false)
+  const [liked, setLiked] = React.useState(false)
+  const [copied, setCopied] = React.useState(false)
 
   const lineRefs = React.useRef<Array<HTMLButtonElement | null>>([])
   const playTokenRef = React.useRef(0)
   const speedIdxRef = React.useRef(speedIdx)
   speedIdxRef.current = speedIdx
+  const userIdRef = React.useRef<string | null>(null)
+  const togglingFavRef = React.useRef(false)
   const { data: vocab, loading: vocabLoading } = useStoryVocab(story)
 
   React.useEffect(() => {
@@ -248,6 +256,98 @@ export default function CeritaBacaPage() {
     void speakMandarin(hanzi, { rate: STORY_BASE_RATE, voiceId: STORY_TTS_VOICE_ID })
   }
 
+  React.useEffect(() => {
+    if (!story?.id) {
+      setLiked(false)
+      return
+    }
+    let active = true
+    ;(async () => {
+      let userId = await getClientUserId(supa)
+      if (!userId) {
+        const { data: userData } = await supa.auth.getUser()
+        userId = userData.user?.id ?? null
+      }
+      if (!userId || !active) return
+      userIdRef.current = userId
+      const { data } = await (supa as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            eq: (k: string, v: string) => {
+              eq: (k2: string, v2: string) => {
+                maybeSingle: () => Promise<{ data: { story_id: string } | null }>
+              }
+            }
+          }
+        }
+      })
+        .from("story_favorites")
+        .select("story_id")
+        .eq("user_id", userId)
+        .eq("story_id", story.id)
+        .maybeSingle()
+      if (!active) return
+      setLiked(Boolean(data))
+    })()
+    return () => {
+      active = false
+    }
+  }, [story?.id, supa])
+
+  async function handleToggleFavorite() {
+    if (!story || togglingFavRef.current) return
+    let userId = userIdRef.current ?? (await getClientUserId(supa))
+    if (!userId) {
+      const { data: userData } = await supa.auth.getUser()
+      userId = userData.user?.id ?? null
+    }
+    if (!userId) return
+    userIdRef.current = userId
+
+    togglingFavRef.current = true
+    const wasLiked = liked
+    const prevCount = story.favorite_count
+    const nextCount = Math.max(0, prevCount + (wasLiked ? -1 : 1))
+
+    setLiked(!wasLiked)
+    setStory((prev) => (prev ? { ...prev, favorite_count: nextCount } : prev))
+
+    try {
+      const client = supa as unknown as {
+        from: (t: string) => {
+          insert: (row: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>
+          delete: () => {
+            eq: (k: string, v: string) => {
+              eq: (k2: string, v2: string) => Promise<{ error: { code?: string; message?: string } | null }>
+            }
+          }
+        }
+      }
+      const { error } = wasLiked
+        ? await client.from("story_favorites").delete().eq("user_id", userId).eq("story_id", story.id)
+        : await client.from("story_favorites").insert({ user_id: userId, story_id: story.id })
+
+      if (error && !(!wasLiked && error.code === "23505")) {
+        setLiked(wasLiked)
+        setStory((prev) => (prev ? { ...prev, favorite_count: prevCount } : prev))
+      }
+    } finally {
+      togglingFavRef.current = false
+    }
+  }
+
+  async function handleShare() {
+    if (!story) return
+    try {
+      const url = `${window.location.origin}/dashboard/cerita/${story.slug}`
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Ignore clipboard errors.
+    }
+  }
+
   if (loading) return <PageLoader />
 
   if (!story || sentences.length === 0) {
@@ -280,45 +380,103 @@ export default function CeritaBacaPage() {
   const accentBg = story.accent_color || "#5b3b1e"
 
   return (
-    <div className="relative flex min-h-svh w-full flex-col bg-background text-foreground">
-      {/* Ambient cover color overlay while TTS is playing */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none fixed inset-0 z-0 transition-opacity duration-700 ease-out ${
-          isPlaying ? "opacity-100" : "opacity-0"
-        }`}
-        style={{
-          background: `linear-gradient(180deg, color-mix(in srgb, ${accentBg} 68%, var(--background) 32%) 0%, color-mix(in srgb, ${accentBg} 48%, var(--background) 52%) 100%)`,
-        }}
-      />
+    <div
+      data-playing={isPlaying ? "true" : "false"}
+      style={{ ["--story-accent" as string]: accentBg }}
+      className="story-reader relative flex min-h-svh w-full flex-col bg-[var(--reader-bg)] text-foreground transition-colors duration-700"
+    >
+      {/* Editorial header aligned with reading content */}
+      <header className="sticky top-0 z-20 border-b border-[var(--reader-border)] bg-[var(--reader-header)] backdrop-blur-xl transition-colors duration-700">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
+          {/* Left: mini 3:4 cover + Latin title + Hanzi · Author */}
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div
+              style={!story.cover_url ? { backgroundColor: accentBg } : undefined}
+              className="relative h-12 w-9 shrink-0 overflow-hidden rounded-[4px] rounded-l-[2px] border border-black/10 shadow-sm dark:border-white/15"
+            >
+              {story.cover_url ? (
+                <Image
+                  src={story.cover_url}
+                  alt={story.title_id}
+                  fill
+                  sizes="36px"
+                  unoptimized
+                  className="object-cover object-center"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center p-0.5 text-center font-hanzi text-[10px] font-bold leading-tight text-white/90">
+                  {story.title_zh.slice(0, 2)}
+                </div>
+              )}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-[linear-gradient(90deg,rgba(255,255,255,0.22)_0%,rgba(0,0,0,0.28)_35%,rgba(255,255,255,0.14)_60%,transparent_100%)]"
+              />
+            </div>
 
-      {/* Top header */}
-      <header
-        style={
-          isPlaying
-            ? { backgroundColor: `color-mix(in srgb, ${accentBg} 64%, var(--background) 36%)` }
-            : undefined
-        }
-        className={`sticky top-0 z-20 flex items-center justify-center border-b px-4 py-3.5 backdrop-blur-md transition-colors duration-500 sm:px-8 ${
-          isPlaying ? "border-foreground/15" : "border-border/60 bg-background/90"
-        }`}
-      >
-        <div className="min-w-0 text-center">
-          <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-2xl">
-            {story.title_id}
-          </h1>
-          <div className="mt-0.5 flex items-center justify-center">
-            <span className="font-hanzi text-base font-medium text-foreground/90 sm:text-lg">
-              {story.title_zh}
-            </span>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold tracking-tight text-foreground sm:text-xl">
+                {story.title_id}
+              </h1>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground sm:text-sm">
+                <span lang="zh-Hans" className="font-hanzi font-medium text-foreground/80">
+                  {story.title_zh}
+                </span>
+                {story.author && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate">{story.author}</span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Right: quiet metadata + Favorite & Share */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
+              <span>{story.category}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{total} kalimat</span>
+            </div>
+            <span aria-hidden="true" className="hidden h-4 w-px bg-[var(--reader-border)] md:block" />
+            <button
+              type="button"
+              data-bottom-accent="off"
+              aria-pressed={liked}
+              aria-label={liked ? "Hapus dari favorit" : "Tambah ke favorit"}
+              onClick={() => void handleToggleFavorite()}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-300 ${
+                liked
+                  ? "border-rose-500/40 bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 dark:text-rose-400"
+                  : "border-[var(--reader-border)] bg-[var(--reader-subtle)] text-foreground/80 hover:bg-[var(--reader-subtle-hover)] hover:text-foreground"
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
+              <span className="tabular-nums">{story.favorite_count}</span>
+            </button>
+            <button
+              type="button"
+              data-bottom-accent="off"
+              onClick={() => void handleShare()}
+              aria-label={copied ? "Link cerita disalin" : "Bagikan cerita"}
+              title={copied ? "Link disalin" : "Bagikan"}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--reader-border)] bg-[var(--reader-subtle)] text-foreground/80 transition-colors duration-300 hover:bg-[var(--reader-subtle-hover)] hover:text-foreground"
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
       </header>
 
       {/* Main 2-column content */}
-      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-4 pb-28 pt-2 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-4 pb-32 pt-2 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Left: lyric-style line-by-line story */}
-        <section className="relative z-10 flex min-w-0 flex-col gap-1.5 py-4 lg:py-6">
+        <section className="relative z-10 flex min-w-0 flex-col gap-2 py-4 lg:py-6">
           {sentences.map((s, i) => {
             const isActive = i === index
             return (
@@ -330,32 +488,34 @@ export default function CeritaBacaPage() {
                 type="button"
                 data-bottom-accent="off"
                 onClick={() => handleSelectLine(i)}
-                className={`group w-full cursor-pointer rounded-2xl px-4 py-3 text-left transition-all duration-500 ${
+                className={`group w-full cursor-pointer rounded-2xl border text-left transition-[background-color,border-color,box-shadow,color] duration-700 ${
                   isActive
-                    ? isPlaying
-                      ? "bg-foreground/10 text-foreground ring-1 ring-foreground/15 shadow-sm backdrop-blur-xs"
-                      : "bg-card text-foreground ring-1 ring-border/70 shadow-sm"
-                    : isPlaying
-                      ? "bg-transparent text-muted-foreground/65 hover:bg-foreground/5 hover:text-foreground/85"
-                      : "bg-transparent text-muted-foreground/55 hover:bg-muted/35 hover:text-foreground/80"
+                    ? "relative overflow-hidden border-[var(--reader-border)] bg-[var(--reader-surface)] px-5 py-4 text-foreground shadow-[0_8px_28px_-12px_rgba(0,0,0,0.14)] backdrop-blur-sm dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.45)]"
+                    : "border-transparent bg-transparent px-5 py-3.5 text-foreground/45 hover:bg-[var(--reader-subtle)] hover:text-foreground/80"
                 }`}
               >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-3 left-1.5 w-[3px] rounded-full bg-primary"
+                  />
+                )}
                 {showPinyin && s.pinyin && (
                   <p
                     className={`mb-1 font-medium leading-snug tracking-wide ${sizes.pinyin} ${
-                      isActive ? "" : "opacity-45 group-hover:opacity-75"
+                      isActive ? "" : "opacity-55 group-hover:opacity-85"
                     }`}
                   >
                     <TonePinyin text={s.pinyin} />
                   </p>
                 )}
-                <p className={`font-hanzi font-medium leading-relaxed tracking-wide ${sizes.hanzi}`}>
+                <p lang="zh-Hans" className={`font-hanzi font-medium leading-relaxed tracking-wide ${sizes.hanzi}`}>
                   {s.hanzi}
                 </p>
                 {showMeaning && s.translation_id && (
                   <p
                     className={`mt-1 leading-relaxed ${sizes.arti} ${
-                      isActive ? "text-muted-foreground" : "text-muted-foreground/45 group-hover:text-muted-foreground/80"
+                      isActive ? "text-muted-foreground" : "text-muted-foreground/60 group-hover:text-muted-foreground/90"
                     }`}
                   >
                     {s.translation_id}
@@ -377,16 +537,7 @@ export default function CeritaBacaPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            style={
-              isPlaying
-                ? { backgroundColor: `color-mix(in srgb, ${accentBg} 56%, var(--background) 44%)` }
-                : undefined
-            }
-            className={`flex max-h-[75dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t p-4 pb-6 shadow-2xl backdrop-blur-md transition-colors duration-500 lg:max-h-[calc(100svh-12rem)] lg:rounded-3xl lg:border lg:pb-4 lg:shadow-none ${
-              isPlaying
-                ? "border-foreground/15 lg:border-foreground/15 lg:bg-foreground/[0.06]!"
-                : "border-border/60 bg-background lg:bg-card/80"
-            }`}
+            className="flex max-h-[75dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--reader-border)] bg-[var(--reader-surface)] p-4 pb-6 shadow-xl backdrop-blur-xl transition-colors duration-700 lg:max-h-[calc(100svh-12rem)] lg:rounded-2xl lg:border lg:pb-4 lg:shadow-[0_8px_30px_-14px_rgba(0,0,0,0.12)] dark:lg:shadow-[0_12px_32px_-14px_rgba(0,0,0,0.4)]"
           >
             <div className="mb-3 flex items-center justify-between lg:hidden">
               <span className="text-sm font-semibold text-foreground">Panel bacaan</span>
@@ -395,335 +546,294 @@ export default function CeritaBacaPage() {
                 data-bottom-accent="off"
                 onClick={() => setMobilePanelOpen(false)}
                 aria-label="Tutup panel bacaan"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:text-foreground"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[var(--reader-subtle)] text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {/* Segmented tabs */}
-              <div
-                className={`grid grid-cols-3 gap-1 rounded-full p-1 transition-colors duration-500 ${
-                  isPlaying ? "bg-background/25" : "bg-muted/70"
-                }`}
-              >
-                {([
-                  { key: "kosakata", label: "Kosakata" },
-                  { key: "tata_bahasa", label: "Tata bahasa" },
-                  { key: "tampilan", label: "Tampilan" },
-                ] as const).map((tab) => {
-                  const active = activeTab === tab.key
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      data-bottom-accent="off"
-                      onClick={() => setActiveTab(tab.key)}
-                      className={`cursor-pointer rounded-full px-2 py-1.5 text-xs font-semibold transition-colors duration-300 ${
-                        active
-                          ? isPlaying
-                            ? "bg-foreground/15 text-foreground shadow-sm"
-                            : "bg-background text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })}
-              </div>
+            {/* Segmented tabs (nested radii: rounded-2xl panel -> rounded-xl track -> rounded-lg tab) */}
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--reader-subtle)] p-1 transition-colors duration-700">
+              {([
+                { key: "kosakata", label: "Kosakata" },
+                { key: "tata_bahasa", label: "Tata bahasa" },
+                { key: "tampilan", label: "Tampilan" },
+              ] as const).map((tab) => {
+                const active = activeTab === tab.key
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    data-bottom-accent="off"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors duration-300 ${
+                      active
+                        ? "bg-[var(--reader-tab-active)] text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
 
-              {/* Tab content */}
-              <div className="mt-4 flex-1 overflow-y-auto pr-1">
-                {activeTab === "kosakata" && (
-                  <div className="space-y-4">
-                    {vocabLoading ? (
-                      <p className="py-6 text-center text-xs text-muted-foreground">Memuat kosakata...</p>
-                    ) : !vocab || (vocab.sameLevel.length === 0 && vocab.aboveLevel.length === 0) ? (
-                      <p className="py-6 text-center text-xs text-muted-foreground">
-                        Kosakata belum tersedia untuk cerita ini.
-                      </p>
-                    ) : (
-                      <>
-                        {vocab.sameLevel.length > 0 && (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between text-xs font-semibold text-foreground/90">
-                              <span>{vocab.hskLevel > 1 ? `Kosakata HSK 1–${vocab.hskLevel}` : "Kosakata HSK 1"}</span>
-                              <span className="tabular-nums text-muted-foreground">
-                                {vocab.sameLevel.length} kata
-                              </span>
-                            </div>
-                            <div className="space-y-1.5">
-                              {vocab.sameLevel.map((item) => (
-                                <button
-                                  key={`same-${item.hanzi}`}
-                                  type="button"
-                                  data-bottom-accent="off"
-                                  onClick={() => handleSpeakVocab(item.hanzi)}
-                                  aria-label={`Putar ${item.hanzi}`}
-                                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-500 active:scale-[0.99] ${
-                                    isPlaying
-                                      ? "border-foreground/10 bg-background/20 hover:border-foreground/25 hover:bg-background/35"
-                                      : "border-border/50 bg-background/60 hover:border-primary/40 hover:bg-muted/40"
-                                  }`}
-                                >
-                                  <span className="w-12 shrink-0 font-hanzi text-base font-semibold text-foreground">
-                                    {item.hanzi}
-                                  </span>
-                                  <div className="min-w-0 flex-1">
-                                    {item.pinyin && (
-                                      <p className="truncate text-xs">
-                                        <TonePinyin text={item.pinyin} />
-                                      </p>
-                                    )}
-                                    {item.arti && (
-                                      <p className="truncate text-xs text-muted-foreground">{item.arti}</p>
-                                    )}
-                                  </div>
-                                  <Badge
-                                    variant="outline"
-                                    className={`shrink-0 px-1.5 py-0 text-[10px] font-semibold ${
-                                      (item.hsk_level ?? vocab.hskLevel) === vocab.hskLevel
-                                        ? "border-primary/30 bg-primary/10 text-primary"
-                                        : "border-border/70 bg-muted/60 text-muted-foreground"
-                                    }`}
-                                  >
-                                    HSK {item.hsk_level ?? vocab.hskLevel}
-                                  </Badge>
-                                </button>
-                              ))}
-                            </div>
+            {/* Tab content */}
+            <div className="mt-4 flex-1 overflow-y-auto pr-1">
+              {activeTab === "kosakata" && (
+                <div className="space-y-4">
+                  {vocabLoading ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">Memuat kosakata...</p>
+                  ) : !vocab || (vocab.sameLevel.length === 0 && vocab.aboveLevel.length === 0) ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">
+                      Kosakata belum tersedia untuk cerita ini.
+                    </p>
+                  ) : (
+                    <>
+                      {vocab.sameLevel.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs font-semibold text-foreground/90">
+                            <span>{vocab.hskLevel > 1 ? `Kosakata HSK 1–${vocab.hskLevel}` : "Kosakata HSK 1"}</span>
+                            <span className="tabular-nums text-muted-foreground">
+                              {vocab.sameLevel.length} kata
+                            </span>
                           </div>
-                        )}
-
-                        {vocab.aboveLevel.length > 0 && (
-                          <div className="space-y-2 pt-2">
-                            <div className="flex items-center justify-between text-xs font-semibold text-foreground/90">
-                              <span>Di atas HSK {vocab.hskLevel}</span>
-                              <span className="tabular-nums text-muted-foreground">
-                                {vocab.aboveLevel.length} kata
-                              </span>
-                            </div>
-                            <div className="space-y-1.5">
-                              {vocab.aboveLevel.map((item) => (
-                                <button
-                                  key={`above-${item.hanzi}`}
-                                  type="button"
-                                  data-bottom-accent="off"
-                                  onClick={() => handleSpeakVocab(item.hanzi)}
-                                  aria-label={`Putar ${item.hanzi}`}
-                                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-500 active:scale-[0.99] ${
-                                    isPlaying
-                                      ? "border-foreground/10 bg-background/20 hover:border-foreground/25 hover:bg-background/35"
-                                      : "border-border/50 bg-background/60 hover:border-primary/40 hover:bg-muted/40"
-                                  }`}
-                                >
-                                  <span className="w-12 shrink-0 font-hanzi text-base font-semibold text-foreground">
-                                    {item.hanzi}
-                                  </span>
-                                  <div className="min-w-0 flex-1">
-                                    {item.pinyin && (
-                                      <p className="truncate text-xs">
-                                        <TonePinyin text={item.pinyin} />
-                                      </p>
-                                    )}
-                                    {item.arti && (
-                                      <p className="truncate text-xs text-muted-foreground">{item.arti}</p>
-                                    )}
-                                  </div>
-                                  {item.hsk_level && (
-                                    <Badge variant="outline" className="shrink-0 border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-[10px] font-semibold text-amber-400">
-                                      HSK {item.hsk_level}
-                                    </Badge>
-                                  )}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {activeTab === "tata_bahasa" && (
-                  <div className="space-y-2">
-                    {grammarNotes.length === 0 ? (
-                      <p className="py-6 text-center text-xs text-muted-foreground">
-                        Belum ada catatan tata bahasa untuk cerita ini.
-                      </p>
-                    ) : (
-                      grammarNotes.map((note, idx) => {
-                        const isOpen = openGrammarIdx === idx
-                        return (
-                          <div
-                            key={`${note.pattern}-${idx}`}
-                            className={`overflow-hidden rounded-2xl border transition-colors duration-500 ${
-                              isPlaying ? "border-foreground/10 bg-background/20" : "border-border/50 bg-background/60"
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              data-bottom-accent="off"
-                              onClick={() => setOpenGrammarIdx(isOpen ? null : idx)}
-                              className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors ${
-                                isPlaying ? "hover:bg-background/20" : "hover:bg-muted/40"
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <span className="font-hanzi text-sm font-semibold text-foreground">
-                                  {note.pattern}
-                                </span>
-                                <p className="mt-0.5 text-[11px] text-muted-foreground">{note.meaning_id}</p>
-                              </div>
-                              <ChevronDown
-                                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
-                                  isOpen ? "rotate-180" : ""
-                                }`}
-                              />
-                            </button>
-                            {isOpen && (note.explanation_id || note.story_example || note.example) && (
-                              <div
-                                className={`space-y-2 border-t px-3 py-2.5 text-xs ${
-                                  isPlaying ? "border-foreground/10" : "border-border/40"
-                                }`}
+                          <div className="space-y-1.5">
+                            {vocab.sameLevel.map((item) => (
+                              <button
+                                key={`same-${item.hanzi}`}
+                                type="button"
+                                data-bottom-accent="off"
+                                onClick={() => handleSpeakVocab(item.hanzi)}
+                                aria-label={`Putar ${item.hanzi}`}
+                                className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-[var(--reader-subtle)] px-3 py-2 text-left transition-colors duration-300 hover:border-[var(--reader-border)] hover:bg-[var(--reader-subtle-hover)] active:scale-[0.99]"
                               >
-                                {note.explanation_id && (
-                                  <p className="leading-relaxed text-muted-foreground">{note.explanation_id}</p>
-                                )}
-                                {note.story_example ? (
-                                  <div
-                                    className={`rounded-xl p-2.5 space-y-0.5 ${
-                                      isPlaying ? "bg-background/20" : "bg-muted/40"
-                                    }`}
-                                  >
-                                    <p className="font-hanzi text-sm text-foreground">
-                                      {note.story_example.zh}
+                                <span lang="zh-Hans" className="w-12 shrink-0 font-hanzi text-base font-semibold text-foreground">
+                                  {item.hanzi}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  {item.pinyin && (
+                                    <p className="truncate text-xs">
+                                      <TonePinyin text={item.pinyin} />
                                     </p>
-                                    <p className="text-[11px] text-muted-foreground">
-                                      {note.story_example.id}
-                                    </p>
-                                  </div>
-                                ) : note.example ? (
-                                  <p
-                                    className={`rounded-xl p-2.5 font-hanzi text-sm text-foreground ${
-                                      isPlaying ? "bg-background/20" : "bg-muted/40"
-                                    }`}
-                                  >
-                                    {note.example}
-                                  </p>
-                                ) : null}
-                              </div>
-                            )}
+                                  )}
+                                  {item.arti && (
+                                    <p className="truncate text-xs text-muted-foreground">{item.arti}</p>
+                                  )}
+                                </div>
+                                <Badge
+                                  variant="outline"
+                                  className={`shrink-0 px-1.5 py-0 text-[10px] font-semibold ${
+                                    (item.hsk_level ?? vocab.hskLevel) === vocab.hskLevel
+                                      ? "border-primary/30 bg-primary/10 text-primary"
+                                      : "border-border/70 bg-muted/60 text-muted-foreground"
+                                  }`}
+                                >
+                                  HSK {item.hsk_level ?? vocab.hskLevel}
+                                </Badge>
+                              </button>
+                            ))}
                           </div>
-                        )
-                      })
-                    )}
-                  </div>
-                )}
+                        </div>
+                      )}
 
-                {activeTab === "tampilan" && (
-                  <div className="space-y-4 py-1 text-xs">
-                    <div className="space-y-2">
-                      <p className="font-semibold text-foreground/90">Ukuran teks</p>
-                      <div className="grid grid-cols-3 gap-2">
-                        {([
-                          { key: "sm", ariaLabel: "Ukuran teks kecil", sizeClass: "text-sm" },
-                          { key: "md", ariaLabel: "Ukuran teks sedang", sizeClass: "text-lg" },
-                          { key: "lg", ariaLabel: "Ukuran teks besar", sizeClass: "text-2xl" },
-                        ] as const).map((opt) => (
+                      {vocab.aboveLevel.length > 0 && (
+                        <div className="space-y-2 pt-2">
+                          <div className="flex items-center justify-between text-xs font-semibold text-foreground/90">
+                            <span>Di atas HSK {vocab.hskLevel}</span>
+                            <span className="tabular-nums text-muted-foreground">
+                              {vocab.aboveLevel.length} kata
+                            </span>
+                          </div>
+                          <div className="space-y-1.5">
+                            {vocab.aboveLevel.map((item) => (
+                              <button
+                                key={`above-${item.hanzi}`}
+                                type="button"
+                                data-bottom-accent="off"
+                                onClick={() => handleSpeakVocab(item.hanzi)}
+                                aria-label={`Putar ${item.hanzi}`}
+                                className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-[var(--reader-subtle)] px-3 py-2 text-left transition-colors duration-300 hover:border-[var(--reader-border)] hover:bg-[var(--reader-subtle-hover)] active:scale-[0.99]"
+                              >
+                                <span lang="zh-Hans" className="w-12 shrink-0 font-hanzi text-base font-semibold text-foreground">
+                                  {item.hanzi}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  {item.pinyin && (
+                                    <p className="truncate text-xs">
+                                      <TonePinyin text={item.pinyin} />
+                                    </p>
+                                  )}
+                                  {item.arti && (
+                                    <p className="truncate text-xs text-muted-foreground">{item.arti}</p>
+                                  )}
+                                </div>
+                                {item.hsk_level && (
+                                  <Badge variant="outline" className="shrink-0 border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-[10px] font-semibold text-amber-400">
+                                    HSK {item.hsk_level}
+                                  </Badge>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "tata_bahasa" && (
+                <div className="space-y-2">
+                  {grammarNotes.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">
+                      Belum ada catatan tata bahasa untuk cerita ini.
+                    </p>
+                  ) : (
+                    grammarNotes.map((note, idx) => {
+                      const isOpen = openGrammarIdx === idx
+                      return (
+                        <div
+                          key={`${note.pattern}-${idx}`}
+                          className="overflow-hidden rounded-xl border border-[var(--reader-border)] bg-[var(--reader-subtle)] transition-colors duration-300"
+                        >
                           <button
-                            key={opt.key}
                             type="button"
                             data-bottom-accent="off"
-                            aria-label={opt.ariaLabel}
-                            aria-pressed={fontSize === opt.key}
-                            onClick={() => setFontSize(opt.key)}
-                            className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border font-hanzi font-semibold transition-colors duration-500 ${opt.sizeClass} ${
-                              fontSize === opt.key
-                                ? "border-primary bg-primary/15 text-primary"
-                                : isPlaying
-                                  ? "border-foreground/15 bg-background/20 text-muted-foreground hover:text-foreground"
-                                  : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground"
-                            }`}
+                            onClick={() => setOpenGrammarIdx(isOpen ? null : idx)}
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--reader-subtle-hover)]"
                           >
-                            好
+                            <div className="min-w-0">
+                              <span lang="zh-Hans" className="font-hanzi text-sm font-semibold text-foreground">
+                                {note.pattern}
+                              </span>
+                              <p className="mt-0.5 text-[11px] text-muted-foreground">{note.meaning_id}</p>
+                            </div>
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                                isOpen ? "rotate-180" : ""
+                              }`}
+                            />
                           </button>
-                        ))}
-                      </div>
-                    </div>
+                          {isOpen && (note.explanation_id || note.story_example || note.example) && (
+                            <div className="space-y-2 border-t border-[var(--reader-border)] px-3 py-2.5 text-xs">
+                              {note.explanation_id && (
+                                <p className="leading-relaxed text-muted-foreground">{note.explanation_id}</p>
+                              )}
+                              {note.story_example ? (
+                                <div className="space-y-0.5 rounded-lg bg-[var(--reader-subtle)] p-2.5">
+                                  <p lang="zh-Hans" className="font-hanzi text-sm text-foreground">
+                                    {note.story_example.zh}
+                                  </p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {note.story_example.id}
+                                  </p>
+                                </div>
+                              ) : note.example ? (
+                                <p lang="zh-Hans" className="rounded-lg bg-[var(--reader-subtle)] p-2.5 font-hanzi text-sm text-foreground">
+                                  {note.example}
+                                </p>
+                              ) : null}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              )}
 
-                    <div className="space-y-1.5 border-t border-border/50 pt-3">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={showPinyin}
-                        data-bottom-accent="off"
-                        onClick={() => setShowPinyin((v) => !v)}
-                        className="flex w-full cursor-pointer items-center justify-between py-1.5 text-left"
-                      >
-                        <span className="text-foreground/85">Pinyin</span>
-                        <span
-                          className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                            showPinyin ? "bg-primary" : "bg-muted"
+              {activeTab === "tampilan" && (
+                <div className="space-y-4 py-1 text-xs">
+                  <div className="space-y-2">
+                    <p className="font-semibold text-foreground/90">Ukuran teks</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([
+                        { key: "sm", ariaLabel: "Ukuran teks kecil", sizeClass: "text-sm" },
+                        { key: "md", ariaLabel: "Ukuran teks sedang", sizeClass: "text-lg" },
+                        { key: "lg", ariaLabel: "Ukuran teks besar", sizeClass: "text-2xl" },
+                      ] as const).map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          data-bottom-accent="off"
+                          aria-label={opt.ariaLabel}
+                          aria-pressed={fontSize === opt.key}
+                          onClick={() => setFontSize(opt.key)}
+                          className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border font-hanzi font-semibold transition-colors duration-300 ${opt.sizeClass} ${
+                            fontSize === opt.key
+                              ? "border-primary bg-primary/15 text-primary"
+                              : "border-[var(--reader-border)] bg-[var(--reader-subtle)] text-muted-foreground hover:bg-[var(--reader-subtle-hover)] hover:text-foreground"
                           }`}
                         >
-                          <span
-                            className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
-                              showPinyin ? "translate-x-4" : "translate-x-0"
-                            }`}
-                          />
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={showMeaning}
-                        data-bottom-accent="off"
-                        onClick={() => setShowMeaning((v) => !v)}
-                        className="flex w-full cursor-pointer items-center justify-between py-1.5 text-left"
-                      >
-                        <span className="text-foreground/85">Arti</span>
-                        <span
-                          className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                            showMeaning ? "bg-primary" : "bg-muted"
-                          }`}
-                        >
-                          <span
-                            className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
-                              showMeaning ? "translate-x-4" : "translate-x-0"
-                            }`}
-                          />
-                        </span>
-                      </button>
+                          好
+                        </button>
+                      ))}
                     </div>
                   </div>
-                )}
-              </div>
+
+                  <div className="space-y-1.5 border-t border-[var(--reader-border)] pt-3">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showPinyin}
+                      data-bottom-accent="off"
+                      onClick={() => setShowPinyin((v) => !v)}
+                      className="flex w-full cursor-pointer items-center justify-between py-1.5 text-left"
+                    >
+                      <span className="text-foreground/85">Pinyin</span>
+                      <span
+                        className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                          showPinyin ? "bg-primary" : "bg-[var(--reader-subtle-hover)]"
+                        }`}
+                      >
+                        <span
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                            showPinyin ? "translate-x-4" : "translate-x-0"
+                          }`}
+                        />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showMeaning}
+                      data-bottom-accent="off"
+                      onClick={() => setShowMeaning((v) => !v)}
+                      className="flex w-full cursor-pointer items-center justify-between py-1.5 text-left"
+                    >
+                      <span className="text-foreground/85">Arti</span>
+                      <span
+                        className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                          showMeaning ? "bg-primary" : "bg-[var(--reader-subtle-hover)]"
+                        }`}
+                      >
+                        <span
+                          className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                            showMeaning ? "translate-x-4" : "translate-x-0"
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          </aside>
+          </div>
+        </aside>
       </main>
 
-      {/* Bottom sticky player bar */}
-      <footer
-        style={
-          isPlaying
-            ? { backgroundColor: `color-mix(in srgb, ${accentBg} 52%, var(--background) 48%)` }
-            : undefined
-        }
-        className={`fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur-md transition-colors duration-500 lg:left-[var(--sidebar-width,0px)] ${
-          isPlaying ? "border-foreground/15" : "border-border/60 bg-background/90"
-        }`}
-      >
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 px-4 pb-3.5 pt-2.5 sm:px-6">
-          {/* Progress track */}
-          <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+      {/* Floating glass player dock */}
+      <footer className="pointer-events-none fixed inset-x-0 bottom-3 z-30 px-3 sm:bottom-5 sm:px-6 lg:left-[var(--sidebar-width,0px)]">
+        <div className="pointer-events-auto mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-[var(--reader-border)] bg-[var(--reader-dock)] shadow-[0_12px_36px_-10px_rgba(0,0,0,0.22)] backdrop-blur-xl transition-colors duration-700 dark:shadow-[0_16px_44px_-10px_rgba(0,0,0,0.55)]">
+          {/* Integrated progress track */}
+          <div className="h-[3px] w-full bg-[var(--reader-subtle-hover)]">
             <div
-              className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+              className="h-full bg-primary transition-[width] duration-300 ease-out"
               style={{ width: `${progressPct}%` }}
             />
           </div>
 
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5">
             {/* Left: cover + sentence counter + speed */}
             <div className="flex min-w-0 items-center gap-2.5">
               {story.cover_url && (
@@ -733,17 +843,17 @@ export default function CeritaBacaPage() {
                   width={28}
                   height={36}
                   unoptimized
-                  className="hidden h-9 w-7 rounded-[3px] object-cover shadow sm:block"
+                  className="hidden h-9 w-7 rounded-[3px] object-cover ring-1 ring-black/10 sm:block dark:ring-white/10"
                 />
               )}
               <span className="truncate text-xs font-medium tabular-nums text-foreground/90">
-                Kalimat {index + 1} dari {total}
+                Kalimat {index + 1} / {total}
               </span>
               <button
                 type="button"
                 data-bottom-accent="off"
                 onClick={() => setSpeedIdx((i) => (i + 1) % SPEED_OPTIONS.length)}
-                className="cursor-pointer rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground transition-colors hover:text-foreground"
+                className="cursor-pointer rounded-lg bg-[var(--reader-subtle)] px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground"
                 title="Ubah kecepatan suara"
               >
                 {SPEED_OPTIONS[speedIdx]}x
@@ -751,14 +861,14 @@ export default function CeritaBacaPage() {
             </div>
 
             {/* Center: Prev / Play / Next */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 data-bottom-accent="off"
                 disabled={index === 0}
                 onClick={() => handleStep(-1)}
                 aria-label="Kalimat sebelumnya"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <SkipBack className="h-4 w-4 fill-current" />
               </button>
@@ -767,12 +877,12 @@ export default function CeritaBacaPage() {
                 data-bottom-accent="off"
                 onClick={handlePlayToggle}
                 aria-label={isPlaying ? "Hentikan audio" : "Putar audio kalimat"}
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105 active:scale-95"
               >
                 {isPlaying ? (
-                  <Pause className="h-5 w-5 fill-current" />
+                  <Pause className="h-4 w-4 fill-current" />
                 ) : (
-                  <Play className="ml-0.5 h-5 w-5 fill-current" />
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
                 )}
               </button>
               <button
@@ -781,19 +891,23 @@ export default function CeritaBacaPage() {
                 disabled={index >= total - 1}
                 onClick={() => handleStep(1)}
                 aria-label="Kalimat berikutnya"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <SkipForward className="h-4 w-4 fill-current" />
               </button>
             </div>
 
-            <div className="flex justify-end">
+            {/* Right: progress % on desktop, Panel toggle on mobile */}
+            <div className="flex items-center justify-end">
+              <span className="hidden text-xs font-medium tabular-nums text-muted-foreground lg:inline-block">
+                {progressPct}%
+              </span>
               <button
                 type="button"
                 data-bottom-accent="off"
                 onClick={() => setMobilePanelOpen((v) => !v)}
                 aria-expanded={mobilePanelOpen}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground lg:hidden"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--reader-subtle)] px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground lg:hidden"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Panel</span>

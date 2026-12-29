@@ -90,9 +90,11 @@
   --border: oklch(0.9 0.02 250);
   --input: oklch(0.9 0.02 250);
   --ring: oklch(0.65 0.15 165);
-  --interactive-accent-mix: var(--foreground);
-  --interactive-accent-strength: 58%;
-  --interactive-bottom-accent: color-mix(in srgb, var(--primary) 58%, var(--foreground) 42%);
+  --press-border: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --press-highlight: rgba(255, 255, 255, 0.85);
+  --press-edge: color-mix(in srgb, var(--foreground) 18%, transparent);
+  --press-shadow: 0 3px 8px -3px rgba(15, 23, 42, 0.14);
+  --press-inset-active: inset 0 1px 2px rgba(15, 23, 42, 0.12);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -171,9 +173,11 @@
   --border: oklch(0.3 0.05 250);
   --input: oklch(0.3 0.05 250);
   --ring: oklch(0.8 0.15 165);
-  --interactive-accent-mix: var(--background);
-  --interactive-accent-strength: 38%;
-  --interactive-bottom-accent: color-mix(in srgb, var(--primary) 38%, var(--background) 62%);
+  --press-border: rgba(255, 255, 255, 0.11);
+  --press-highlight: rgba(255, 255, 255, 0.08);
+  --press-edge: rgba(0, 0, 0, 0.55);
+  --press-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.48);
+  --press-inset-active: inset 0 1px 2px rgba(0, 0, 0, 0.35);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -209,64 +213,64 @@
 }
 
 @layer components {
-  /* Global accent outline with a thicker lower edge for interactive surfaces. */
+  /* Modern subtle Press Depth tactile treatment for buttons across all pages. */
   :where(
-    button:not([data-bottom-accent="off"]),
+    button:not([data-bottom-accent="off"]):not([data-variant="ghost"]):not([data-variant="link"]),
     [role="button"]:not([data-bottom-accent="off"]),
-    [role="option"]:not([data-bottom-accent="off"]),
-    [role="radio"]:not([data-bottom-accent="off"]),
-    [role="checkbox"]:not([data-bottom-accent="off"]),
-    [role="tab"]:not([data-bottom-accent="off"]),
     [data-bottom-accent="on"],
-    [data-slot="card"].cursor-pointer:not([data-bottom-accent="off"]),
+    [data-slot="button"]:not([data-bottom-accent="off"]):not([data-variant="ghost"]):not([data-variant="link"]),
     a[class*="border"]:not([data-bottom-accent="off"])
   ) {
-    --bottom-accent-source: var(--primary);
-    --bottom-accent-color: color-mix(
-      in srgb,
-      var(--bottom-accent-source) var(--interactive-accent-strength),
-      var(--interactive-accent-mix) calc(100% - var(--interactive-accent-strength))
-    );
     box-shadow:
-      inset 0 0 0 1px var(--bottom-accent-color),
-      0 4px 0 var(--bottom-accent-color);
+      inset 0 0 0 1px var(--press-border),
+      inset 0 1px 0 var(--press-highlight),
+      0 2px 0 var(--press-edge),
+      var(--press-shadow);
   }
 
-  :where(button, [role="button"], a)[data-bottom-accent-tone="surface"] {
-    --bottom-accent-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  :where(
+    button:not(:disabled):not([aria-disabled="true"]):not([data-bottom-accent="off"]):not([data-variant="ghost"]):not([data-variant="link"]),
+    [role="button"]:not([aria-disabled="true"]):not([data-bottom-accent="off"]),
+    [data-bottom-accent="on"]:not(:disabled):not([aria-disabled="true"]),
+    [data-slot="button"]:not(:disabled):not([data-bottom-accent="off"]):not([data-variant="ghost"]):not([data-variant="link"]),
+    a[class*="border"]:not([data-bottom-accent="off"])
+  ):hover {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--press-border) 100%, var(--foreground) 10%),
+      inset 0 1px 0 var(--press-highlight),
+      0 2.5px 0 var(--press-edge),
+      var(--press-shadow);
   }
 
-  /* Let semantic button colors control the shared accent instead of forcing primary green. */
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"])[class*="orange-"] {
-    --bottom-accent-source: var(--color-orange-500);
+  :where(
+    button:not(:disabled):not([aria-disabled="true"]):not([data-bottom-accent="off"]):not([data-variant="ghost"]):not([data-variant="link"]),
+    [role="button"]:not([aria-disabled="true"]):not([data-bottom-accent="off"]),
+    [data-bottom-accent="on"]:not(:disabled):not([aria-disabled="true"]),
+    [data-slot="button"]:not(:disabled):not([data-bottom-accent="off"]):not([data-variant="ghost"]):not([data-variant="link"]),
+    a[class*="border"]:not([data-bottom-accent="off"])
+  ):active {
+    translate: 0 2px;
+    scale: 0.99;
+    box-shadow:
+      inset 0 0 0 1px var(--press-border),
+      var(--press-inset-active),
+      0 0 0 var(--press-edge);
   }
 
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"])[class*="amber-"] {
-    --bottom-accent-source: var(--color-amber-500);
+  [data-slot="button"][data-variant="default"]:not([data-bottom-accent="off"]),
+  .action-button:not(:disabled):not([aria-disabled="true"]) {
+    --press-border: color-mix(in srgb, var(--primary) 72%, black 28%);
+    --press-highlight: rgba(255, 255, 255, 0.24);
+    --press-edge: color-mix(in srgb, var(--primary) 55%, #07141c 45%);
+    --press-shadow: 0 5px 14px -5px color-mix(in srgb, var(--primary) 45%, transparent);
+    --press-inset-active: inset 0 1px 2px rgba(0, 0, 0, 0.2);
   }
 
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"]):is([class*="red-"], [class*="bg-destructive"], [class*="text-destructive"]) {
-    --bottom-accent-source: var(--destructive);
-  }
-
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"])[class*="rose-"] {
-    --bottom-accent-source: var(--color-rose-500);
-  }
-
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"]):is([class*="violet-"], [class*="purple-"]) {
-    --bottom-accent-source: var(--color-violet-500);
-  }
-
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"]):is([class*="blue-"], [class*="cyan-"]) {
-    --bottom-accent-source: var(--color-blue-500);
-  }
-
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"]):is([class*="green-"], [class*="emerald-"]) {
-    --bottom-accent-source: var(--color-emerald-500);
-  }
-
-  :where(button, [role="button"], [role="option"], [role="radio"], [role="checkbox"], [role="tab"], [data-bottom-accent="on"], [data-slot="card"].cursor-pointer, a[class*="border"])[class*="yellow-"] {
-    --bottom-accent-source: var(--color-yellow-500);
+  [data-slot="button"][data-variant="destructive"]:not([data-bottom-accent="off"]) {
+    --press-border: color-mix(in srgb, var(--destructive) 42%, transparent);
+    --press-highlight: rgba(255, 255, 255, 0.14);
+    --press-edge: color-mix(in srgb, var(--destructive) 45%, #12080a 55%);
+    --press-shadow: 0 4px 12px -5px color-mix(in srgb, var(--destructive) 35%, transparent);
   }
 }
 
@@ -277,35 +281,23 @@
   }
 }
 
-/* Shared action buttons use the same edge and corner treatment. */
-[data-slot="button"]:not([data-bottom-accent="off"]),
-[data-bottom-accent="on"],
+/* Shared primary action buttons. */
 .action-button:not(:disabled):not([aria-disabled="true"]) {
-  border-radius: 0.75rem;
-  --button-edge: color-mix(in srgb, var(--bottom-accent-source, var(--primary)) 40%, #101820 60%);
-  box-shadow: inset 0 0 0 1px var(--button-edge), 0 4px 0 var(--button-edge);
-}
-
-.action-button.action-button:not(:disabled):not([aria-disabled="true"]) {
-  --action-edge: color-mix(in srgb, var(--primary) 35%, #07141c 65%);
   background: var(--primary);
   color: var(--primary-foreground);
   border: 0;
   border-radius: 0.75rem;
   min-height: 2rem;
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25rem;
-  box-shadow: inset 0 0 0 1px var(--action-edge), 0 4px 0 var(--action-edge);
 }
 
-.action-button.action-button:not(:disabled):not([aria-disabled="true"]):hover {
-  background: color-mix(in srgb, var(--primary) 90%, var(--background));
+.action-button:not(:disabled):not([aria-disabled="true"]):hover {
+  background: color-mix(in srgb, var(--primary) 92%, var(--background));
 }
 
-/* Disabled buttons keep the bottom accent border (dimmed by opacity-50). */
-
-/* Use bold labels for shared and native buttons. */
+/* Use semibold labels for shared and native buttons. */
 .dashboard-cta {
   border-radius: 9999px !important;
 }
@@ -323,7 +315,7 @@
 }
 
 :where(button, [role="button"], [data-slot="button"], [class~="group/button"]) {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Keep press feedback consistent across buttons, links, and other controls. */
@@ -337,20 +329,19 @@
   a[href],
   [data-bottom-accent="on"]
 ) {
-  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease, transform 120ms ease, translate 120ms ease, scale 120ms ease;
+  transition: color 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), border-color 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1), translate 120ms cubic-bezier(0.22, 1, 0.36, 1), scale 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :where(
-  button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]),
+  button:not(:disabled):is([data-bottom-accent="off"], [data-variant="ghost"], [data-variant="link"]),
+  [role="button"]:not([aria-disabled="true"])[data-bottom-accent="off"],
   [role="option"],
   [role="radio"],
   [role="checkbox"],
   [role="tab"],
-  a[href],
-  [data-bottom-accent="on"]
+  a[href]
 ):active {
-  scale: 0.98;
+  scale: 0.985;
   translate: 0 1px;
 }
 
@@ -473,4 +464,37 @@
 
 @media (prefers-reduced-motion: reduce) {
   .badge-coin-shine::after { animation: none; }
+}
+
+.story-reader {
+  --reader-bg: var(--background);
+  --reader-header: color-mix(in srgb, var(--background) 82%, transparent);
+  --reader-surface: color-mix(in srgb, var(--card) 92%, transparent);
+  --reader-dock: color-mix(in srgb, var(--card) 92%, transparent);
+  --reader-subtle: color-mix(in srgb, var(--muted) 55%, transparent);
+  --reader-subtle-hover: color-mix(in srgb, var(--muted) 85%, transparent);
+  --reader-tab-active: var(--background);
+  --reader-border: color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.story-reader[data-playing="true"] {
+  --reader-bg: color-mix(in srgb, var(--story-accent) 16%, var(--background));
+  --reader-header: color-mix(in srgb, var(--reader-bg) 88%, transparent);
+  --reader-surface: color-mix(in srgb, var(--story-accent) 8%, var(--card));
+  --reader-dock: color-mix(in srgb, var(--story-accent) 10%, var(--card));
+  --reader-subtle: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --reader-subtle-hover: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --reader-tab-active: var(--card);
+  --reader-border: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.dark .story-reader[data-playing="true"] {
+  --reader-bg: color-mix(in srgb, var(--story-accent) 44%, var(--background));
+  --reader-header: color-mix(in srgb, var(--reader-bg) 88%, transparent);
+  --reader-surface: color-mix(in srgb, white 6%, var(--reader-bg));
+  --reader-dock: color-mix(in srgb, white 8%, var(--reader-bg));
+  --reader-subtle: color-mix(in srgb, white 6%, transparent);
+  --reader-subtle-hover: color-mix(in srgb, white 11%, transparent);
+  --reader-tab-active: color-mix(in srgb, white 14%, transparent);
+  --reader-border: color-mix(in srgb, white 13%, transparent);
 }
