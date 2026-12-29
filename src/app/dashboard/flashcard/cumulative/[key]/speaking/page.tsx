@@ -7,14 +7,13 @@
 import * as React from "react"
 import { PageLoader } from "@/components/page-loader"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Mic, Check, RotateCcw, SkipForward, CheckCircle2, Star, AlertTriangle } from "lucide-react"
+import { ArrowLeft, Mic, Check, RotateCcw, SkipForward, CheckCircle2, AlertTriangle } from "lucide-react"
 import { shuffle } from "@/lib/array-utils"
 import { useSidebar } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { PracticeHeader } from "@/components/practice-header"
-import { ResultWatermark } from "@/components/result-watermark"
-import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
+import { SessionResultCard } from "@/components/session-result-card"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
@@ -296,61 +295,41 @@ export default function SpeakingPracticePage() {
     )
   }
 
-  if (practiceComplete) {
-    const pct = scores.length ? Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length) : 0
-    const pctColor = pct >= PRONUNCIATION_PASS_THRESHOLD ? "#34d399" : pct >= 50 ? "#f59e0b" : "#f87171"
-
-    return (
-      <div className={styles.page}>
-        <div className="flex flex-col flex-1 select-none relative z-10 min-h-0">
-          {/* Result Content */}
-          <ResultSequence className="relative flex flex-col flex-1 items-center justify-center p-4 sm:p-6 bg-background overflow-hidden min-h-0">
-            <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
-              <ResultWatermark />
-              <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
-                <div className="flex flex-col items-center gap-1">
-                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan Selesai!</h2>
-                  <p className="text-sm text-muted-foreground">{completedCount} dari {items.length} kalimat selesai</p>
-                </div>
-
-                <ResultScoreRing value={pct} color={pctColor} />
-
-                <div className="flex flex-wrap justify-center gap-2">
-                  <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold text-emerald-500 tabular-nums">{completedCount}</span>
-                    <span className="text-xs text-muted-foreground">Selesai</span>
-                  </div>
-                  <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25">
-                    <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Star className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold text-blue-500 tabular-nums">{items.length}</span>
-                    <span className="text-xs text-muted-foreground">Total</span>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 w-full result-action-pair">
-                  <Button variant="outline" data-bottom-accent-tone="surface" className="h-11 flex-1" onClick={handleBack}>
-                    <ArrowLeft className="h-4 w-4 mr-2 inline" />
-                    Kembali
-                  </Button>
-                  <Button className="h-11 flex-1" onClick={handleRestart}>
-                    <RotateCcw className="h-4 w-4 mr-2 inline" />
-                    Ulangi
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </ResultSequence>
-        </div>
-      </div>
-    )
-  }
-
   const toneStyle = verdict ? TONE_STYLES[verdict.tone] : null
+  const resultPct = scores.length ? Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length) : 0
+  const resultPctColor = resultPct >= PRONUNCIATION_PASS_THRESHOLD ? "#34d399" : resultPct >= 50 ? "#f59e0b" : "#f87171"
 
   return (
     <div className={styles.page}>
-      <div className="flex flex-col flex-1 select-none relative z-10 min-h-0">
+      {practiceComplete && (
+        <SessionResultCard
+          mode="overlay"
+          title="Latihan Selesai"
+          subtitle={`${completedCount} dari ${items.length} kalimat selesai`}
+          accuracy={resultPct}
+          accuracyColor={resultPctColor}
+          stats={[
+            { label: "Selesai", value: completedCount, tone: "positive" },
+            { label: "Total", value: items.length, tone: "neutral" },
+          ]}
+          actions={
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button variant="outline" className="h-11 rounded-xl" onClick={handleBack}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Kembali
+              </Button>
+              <Button className="h-11 rounded-xl" onClick={handleRestart}>
+                <RotateCcw className="mr-2 h-4 w-4" />
+                Ulangi
+              </Button>
+            </div>
+          }
+        />
+      )}
+      <div
+        className={`flex flex-col flex-1 select-none relative z-10 min-h-0${practiceComplete ? " pointer-events-none" : ""}`}
+        aria-hidden={practiceComplete || undefined}
+      >
         {/* Header */}
         <PracticeHeader
           title="Latihan Berbicarqa"

@@ -7,15 +7,14 @@
 import * as React from "react"
 import { PageLoader } from "@/components/page-loader"
 import { useParams, useRouter } from "next/navigation"
-import { RotateCcw, Mic, CheckCircle2, Star, ListChecks } from "lucide-react"
+import { RotateCcw, Mic, CheckCircle2, ListChecks } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { ReportModal } from "@/components/report-modal"
 import { SwipeToReport } from "@/components/swipe-to-like"
 import { PracticeHeader } from "@/components/practice-header"
-import { ResultWatermark } from "@/components/result-watermark"
-import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
+import { SessionResultCard } from "@/components/session-result-card"
 import {
   Drawer,
   DrawerClose,
@@ -446,61 +445,40 @@ export default function CumulativeFlashcardSessionPage() {
           ))}
           {completedCount === items.length && items.length > 0 && (
             <div className="grid gap-3 md:grid-cols-2">
-              <Card className="mx-auto w-full max-w-md rounded-2xl border-border/60 bg-card/95 backdrop-blur-sm shadow-2xl md:col-span-2">
-                <CardContent className="relative overflow-hidden p-0">
-                  <ResultSequence className="flex flex-col items-center gap-6 p-8">
-                    {/*
-                    Signature: watermark emoji besar di belakang ring, gaya
-                    sama persis dengan watermark yang muncul di flashcard session.
-                  */}
-                    <ResultWatermark />
+              <SessionResultCard
+                mode="inline"
+                wrapperClassName="md:col-span-2"
+                title="Semua kalimat telah dibaca"
+                subtitle={`${completedCount} dari ${items.length} kalimat selesai`}
+                accuracy={100}
+                accuracyColor="#34d399"
+                stats={[
+                  { label: "Selesai", value: completedCount, tone: "positive" },
+                  { label: "Total", value: items.length, tone: "neutral" },
+                ]}
+                actions={
+                  <div className="flex w-full flex-col gap-2.5">
+                    <Button
+                      variant="outline"
+                      className="h-11 w-full rounded-xl cursor-pointer"
+                      onClick={resetProgress}
+                      disabled={resettingProgress}
+                    >
+                      <RotateCcw className="mr-2 h-4 w-4" />
+                      {resettingProgress ? "Mengulang..." : "Ulangi dari awal"}
+                    </Button>
 
-                    <div className="flex flex-col items-center gap-1 relative z-10 text-center">
-                      <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Semua kalimat telah dibaca!</h2>
-                      <p className="text-sm text-muted-foreground">{completedCount} dari {items.length} kalimat selesai</p>
-                    </div>
-
-                    {/* Ring akurasi */}
-                    <ResultScoreRing value={100} color="#34d399" />
-
-                    {/* Rincian penilaian */}
-                    <div className="flex flex-wrap justify-center gap-2 relative z-10">
-                      <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                        <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                        <span className="text-sm font-semibold text-emerald-500 tabular-nums">{completedCount}</span>
-                        <span className="text-xs text-muted-foreground">Selesai</span>
-                      </div>
-                      <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25">
-                        <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-500/15 text-blue-500"><Star className="h-3.5 w-3.5" /></span>
-                        <span className="text-sm font-semibold text-blue-500 tabular-nums">{items.length}</span>
-                        <span className="text-xs text-muted-foreground">Total</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2.5 w-full max-w-xs relative z-10">
-                      <Button
-                        variant="outline"
-                        data-bottom-accent-tone="surface"
-                        className="w-full !rounded-full h-11 cursor-pointer"
-                        onClick={resetProgress}
-                        disabled={resettingProgress}
-                      >
-                        <RotateCcw className="h-4 w-4 mr-2" />
-                        {resettingProgress ? "Mengulang..." : "Ulangi dari awal"}
-                      </Button>
-
-                      <Drawer>
-                        <DrawerTrigger render={
-                          <Button className="w-full !rounded-full h-11 whitespace-nowrap px-4">
-                            Mulai Latihan
-                          </Button>
-                        } />
-                        {practiceDrawerContent}
-                      </Drawer>
-                    </div>
-                  </ResultSequence>
-                </CardContent>
-              </Card>
+                    <Drawer>
+                      <DrawerTrigger render={
+                        <Button className="h-11 w-full rounded-xl whitespace-nowrap px-4">
+                          Mulai Latihan
+                        </Button>
+                      } />
+                      {practiceDrawerContent}
+                    </Drawer>
+                  </div>
+                }
+              />
             </div>
           )}
         </main>

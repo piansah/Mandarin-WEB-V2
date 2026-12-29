@@ -180,20 +180,29 @@ export default function ProfilePage() {
   return (
     <div className="flex flex-col gap-6 p-6 max-w-6xl mx-auto">
       {/* Profile Card */}
-      <Card className="relative isolate rounded-2xl border-white/20 bg-slate-950 text-white">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 rounded-2xl overflow-hidden bg-black">
+      <Card className="relative isolate rounded-2xl border-border/60 bg-[#dff0e6] text-slate-900 dark:border-white/20 dark:bg-[#0b1d2c] dark:text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 rounded-2xl overflow-hidden">
           <Image
-            src="/backround%20profile.jpeg"
+            src="/backround%20profile_light.jpeg"
             alt=""
             fill
             priority
             sizes="(max-width: 768px) 100vw, 1152px"
             unoptimized
-            className="object-cover object-center opacity-65"
+            className="object-cover object-right dark:hidden"
           />
-          <div className="absolute inset-0 bg-black/20 dark:bg-black/35" />
+          <Image
+            src="/backround%20profile_dark.jpeg"
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 1152px"
+            unoptimized
+            className="hidden object-cover object-right dark:block"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#e6f3ec]/80 via-[#e6f3ec]/40 to-transparent md:hidden dark:from-[#07151f]/75 dark:via-[#07151f]/35 dark:to-transparent" />
         </div>
-        <CardContent className="relative z-10 p-6 text-white">
+        <CardContent className="relative z-10 p-6 text-slate-900 dark:text-white">
           <div className="flex flex-col md:flex-row gap-6 items-center md:items-start text-center md:text-left">
             {/* Avatar with upload button */}
             <div className="relative shrink-0">
@@ -238,9 +247,8 @@ export default function ProfilePage() {
 
             <div className="flex-1 flex flex-col items-center md:items-start space-y-2">
               <h2 className="text-2xl font-medium truncate">{profile.displayName}</h2>
-              <p className="text-sm text-white/75">{profile.email}</p>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="border border-amber-300/20 bg-amber-500/15 text-amber-300">
+                <Badge variant="secondary" className="border border-amber-600/20 bg-amber-500/10 text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
                   <Award className="h-3 w-3 mr-1" />
                   {profile.title}
                 </Badge>
@@ -252,11 +260,11 @@ export default function ProfilePage() {
           {/* Level Progress */}
           <div className="mt-8 space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-white/75">Level {profile.level}</span>
-              <span className="text-white/75">Level {profile.level + 1}</span>
+              <span className="text-slate-600 dark:text-white/75">Level {profile.level}</span>
+              <span className="text-slate-600 dark:text-white/75">Level {profile.level + 1}</span>
             </div>
             <Progress value={getLevelProgress(profile.level)} className="h-2" />
-            <div className="text-xs text-white/75 text-center md:text-left">
+            <div className="text-xs text-slate-600 dark:text-white/75 text-center md:text-left">
               {getXPForNextLevel(profile.level + 1) - profile.totalScore} XP ke level berikutnya
             </div>
           </div>

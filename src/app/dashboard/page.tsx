@@ -784,7 +784,7 @@ export default function DashboardPage() {
         draggable={false}
         className="object-cover object-center"
       />
-      <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-white/25 bg-slate-950/60 px-3 py-1 text-[10px] font-semibold leading-none tracking-wider text-white/95 shadow-sm backdrop-blur-md transition-colors duration-200 group-hover/card:border-primary/55 group-hover/card:bg-primary/20 group-focus-within/card:border-primary/55 group-focus-within/card:bg-primary/20 group-focus-visible:border-primary/55 group-focus-visible:bg-primary/20 group-data-[active=true]/slide:border-primary/55 group-data-[active=true]/slide:bg-primary/20">
+      <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-slate-900/10 bg-white/85 px-3 py-1 text-[10px] font-semibold leading-none tracking-wider text-slate-700 shadow-sm backdrop-blur-md transition-colors duration-200 dark:border-white/25 dark:bg-slate-950/60 dark:text-white/95 group-hover/card:border-primary/55 group-hover/card:bg-primary/20 group-focus-within/card:border-primary/55 group-focus-within/card:bg-primary/20 group-focus-visible:border-primary/55 group-focus-visible:bg-primary/20 group-data-[active=true]/slide:border-primary/55 group-data-[active=true]/slide:bg-primary/20">
         {badge}
       </span>
     </div>
@@ -895,15 +895,18 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(280px,0.8fr)] lg:gap-6">
         {/* Kolom kiri: hero dan sesi hari ini. Kolom kanan dirender sebagai stack terpisah. */}
         <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-          <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/50 bg-card/60 sm:min-h-60 lg:order-none lg:min-h-64">
-            <div className="pointer-events-none absolute inset-0 bg-black">
-              <Image src="/banner-dashboard.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="100vw" priority className="object-cover object-center opacity-65" />
-              <div className="absolute inset-0 bg-black/20 dark:bg-black/35" />
+          <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/50 bg-[#dff0e6] py-0 sm:min-h-60 lg:order-none lg:min-h-64 dark:bg-[#0b1d2c]">
+            <div className="pointer-events-none absolute inset-0">
+              <div className="absolute inset-y-0 right-0 aspect-[2000/857] [mask-image:linear-gradient(to_right,transparent,black_35%)]">
+                <Image src="/banner-dashboard_light.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="object-cover dark:hidden" />
+                <Image src="/banner-dashboard_dark.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="hidden object-cover dark:block" />
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-r from-[#e6f3ec]/85 via-[#e6f3ec]/40 to-transparent sm:hidden dark:from-[#07151f]/80 dark:via-[#07151f]/30 dark:to-transparent" />
             </div>
             <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:max-w-[52%] sm:gap-3 sm:p-7 lg:min-h-64">
               <div>
-                <h2 className="text-lg font-bold leading-tight tracking-tight text-white sm:text-2xl lg:text-3xl"><span>Tingkatkan dirimu setiap hari</span> <span className="text-primary block">Terus maju!</span></h2>
-                <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-white/80 sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats?.displayName || "Sahabat Mandarin"}.</p>
+                <h2 className="text-lg font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-2xl lg:text-3xl"><span>Tingkatkan dirimu setiap hari</span> <span className="text-emerald-700 dark:text-primary block">Terus maju!</span></h2>
+                <p className="mt-2 max-w-sm text-[11px] leading-relaxed text-slate-600 dark:text-white/80 sm:mt-3 sm:text-sm">Belajar bahasa Mandarin setiap hari membuka peluang baru untukmu, {stats?.displayName || "Sahabat Mandarin"}.</p>
               </div>
               <Button className="dashboard-cta w-fit rounded-full whitespace-nowrap px-3 text-[10px] leading-tight sm:px-4 sm:text-sm" onClick={() => router.push("/dashboard/path")}>
                 MULAI BELAJAR <ArrowRight className="size-3 sm:size-4" aria-hidden="true" />

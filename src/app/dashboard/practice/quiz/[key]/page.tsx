@@ -6,12 +6,11 @@
 
 import * as React from "react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
-import { RotateCcw, SkipForward, CheckCircle2, Volume2 } from "lucide-react"
+import { RotateCcw, CheckCircle2, Volume2 } from "lucide-react"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { PracticeHeader } from "@/components/practice-header"
-import { ResultWatermark } from "@/components/result-watermark"
-import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
+import { SessionResultCard } from "@/components/session-result-card"
 import { PageLoader, FullscreenLoader } from "@/components/page-loader"
 import { deleteUserScore, saveUserScore } from "@/lib/user-scores"
 import { generateQuizFromCards, type QuizQuestion as GeneratedQuizQuestion, type Card } from "@/lib/quiz-generator"
@@ -540,9 +539,8 @@ export default function QuizPage() {
     }
   }
 
-  /* ── Result screen ── */
-  if (!loading && submitted) {
-    // Jika dibuka dari device lain (dbOnlyScore), gunakan skor dari database langsung.
+  /* ── Result screen helper ── */
+  const renderQuizResult = (mode: "overlay" | "page") => {
     const isDbOnly = dbOnlyScore !== null && totalAnswered === 0
     const skip = isDbOnly ? 0 : totalQuestions - totalAnswered
     const wrong = isDbOnly ? 0 : totalAnswered - totalCorrect
@@ -551,67 +549,44 @@ export default function QuizPage() {
       : totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0
     const { grade, msg } = getGrade(pct, quizTitle)
     const pctColor = pct >= 80 ? "#4ade80" : pct >= 60 ? "#e8d23e" : "#f87171"
+
     return (
-      <div className={styles.page}>
-        <div className="flex flex-col flex-1 select-none relative z-10 min-h-0">
-          <ResultSequence className="relative flex flex-col flex-1 items-center justify-center p-4 sm:p-6 bg-background overflow-hidden min-h-0">
-            <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
-              <ResultWatermark />
-              <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
-                <div className="flex flex-col items-center gap-1 text-center px-2">
-                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground text-center">{grade}</h2>
-                  <p className="text-sm text-muted-foreground text-center">{msg}</p>
-                </div>
-
-                <ResultScoreRing value={pct} color={pctColor} />
-
-                {!isDbOnly && (
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-emerald-500 tabular-nums">{totalCorrect}</span>
-                      <span className="text-xs text-muted-foreground">Benar</span>
-                    </div>
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-red-500/15 text-red-500"><RotateCcw className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-red-500 tabular-nums">{wrong}</span>
-                      <span className="text-xs text-muted-foreground">Salah</span>
-                    </div>
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-500"><SkipForward className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-amber-500 tabular-nums">{skip}</span>
-                      <span className="text-xs text-muted-foreground">Dilewati</span>
-                    </div>
-                  </div>
-                )}
-                {isDbOnly && (
-                  <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/25 text-xs text-blue-400">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>Skor tersinkronisasi dari perangkat lain</span>
-                  </div>
-                )}
-
-                <div className="flex gap-3 w-full result-action-pair">
-                  <button data-bottom-accent-tone="surface" className="flex-1 h-11 border border-border/60 bg-background hover:bg-muted/50 transition-colors" onClick={() => router.back()}>Kembali</button>
-                  <Button className="h-11 flex-1" onClick={() => setRepeatConfirmAction("retry")}>Ulangi</Button>
-                </div>
-              </div>
+      <SessionResultCard
+        mode={mode}
+        title={grade}
+        subtitle={isDbOnly ? undefined : `${totalAnswered} soal dijawab`}
+        accuracy={pct}
+        accuracyColor={pctColor}
+        silent={isDbOnly}
+        stats={
+          isDbOnly
+            ? undefined
+            : [
+                { label: "Benar", value: totalCorrect, tone: "positive" },
+                { label: "Salah", value: wrong, tone: "negative" },
+                { label: "Dilewati", value: skip, tone: "warn" },
+              ]
+        }
+        extraBadge={
+          isDbOnly ? (
+            <div className="flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-4 py-2 text-xs text-blue-400">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>Skor tersinkronisasi dari perangkat lain</span>
             </div>
-          </ResultSequence>
-        </div>
-        <Dialog open={repeatConfirmAction === "retry"} onOpenChange={open => { if (!open) setRepeatConfirmAction(null) }}>
-          <DialogContent className="sm:max-w-[420px]">
-            <DialogHeader>
-              <DialogTitle>Ulangi Quiz?</DialogTitle>
-              <DialogDescription>Quiz akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai.</DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="gap-2 sm:gap-0 mt-4">
-              <Button variant="outline" onClick={() => setRepeatConfirmAction(null)}>Batal</Button>
-              <Button onClick={confirmRepeatAction}>Ya, Ulangi</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+          ) : undefined
+        }
+        tip={msg}
+        actions={
+          <div className="grid w-full grid-cols-2 gap-2.5">
+            <Button variant="outline" className="h-11 rounded-xl" onClick={() => router.back()}>
+              Kembali
+            </Button>
+            <Button className="h-11 rounded-xl" onClick={() => setRepeatConfirmAction("retry")}>
+              Ulangi
+            </Button>
+          </div>
+        }
+      />
     )
   }
 
@@ -620,8 +595,27 @@ export default function QuizPage() {
     return <FullscreenLoader />
   }
 
-  /* ── Error (empty) ── */
+  /* ── Empty / DB-only result without loaded questions ── */
   if (allQ.length === 0) {
+    if (submitted) {
+      return (
+        <div className={styles.page}>
+          {renderQuizResult("page")}
+          <Dialog open={repeatConfirmAction === "retry"} onOpenChange={open => { if (!open) setRepeatConfirmAction(null) }}>
+            <DialogContent className="sm:max-w-[420px]">
+              <DialogHeader>
+                <DialogTitle>Ulangi Quiz?</DialogTitle>
+                <DialogDescription>Quiz akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai.</DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="gap-2 sm:gap-0 mt-4">
+                <Button variant="outline" onClick={() => setRepeatConfirmAction(null)}>Batal</Button>
+                <Button onClick={confirmRepeatAction}>Ya, Ulangi</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      )
+    }
     return (
       <div className={styles.page} style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100dvh", flexDirection: "column", gap: 16 }}>
         <div style={{ fontSize: 48 }}>📭</div>
@@ -646,7 +640,11 @@ export default function QuizPage() {
 
   return (
     <div className={styles.page}>
-      <div className="flex flex-col flex-1 select-none relative z-10 min-h-0">
+      {submitted && renderQuizResult("overlay")}
+      <div
+        className={`flex flex-col flex-1 select-none relative z-10 min-h-0${submitted ? " pointer-events-none" : ""}`}
+        aria-hidden={submitted || undefined}
+      >
         <PracticeHeader
           title={quizTitle || "Quiz"}
           subtitle={quizSub}
@@ -847,25 +845,26 @@ export default function QuizPage() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={repeatConfirmAction !== null} onOpenChange={open => { if (!open) setRepeatConfirmAction(null) }}>
-          <DialogContent className="sm:max-w-[420px]">
-            <DialogHeader>
-              <DialogTitle>{repeatConfirmAction === "retry" ? "Ulangi Quiz?" : "Reset Jawaban?"}</DialogTitle>
-              <DialogDescription>
-                {repeatConfirmAction === "retry"
-                  ? "Quiz akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai."
-                  : "Semua jawaban pada percobaan ini akan dikosongkan."}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="gap-2 sm:gap-0 mt-4">
-              <Button variant="outline" onClick={() => setRepeatConfirmAction(null)}>Batal</Button>
-              <Button onClick={confirmRepeatAction}>
-                {repeatConfirmAction === "retry" ? "Ya, Ulangi" : "Ya, Reset"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
+
+      <Dialog open={repeatConfirmAction !== null} onOpenChange={open => { if (!open) setRepeatConfirmAction(null) }}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>{repeatConfirmAction === "retry" ? "Ulangi Quiz?" : "Reset Jawaban?"}</DialogTitle>
+            <DialogDescription>
+              {repeatConfirmAction === "retry"
+                ? "Quiz akan dimulai dari awal. Skor sebelumnya akan dihapus dan diganti setelah quiz selesai."
+                : "Semua jawaban pada percobaan ini akan dikosongkan."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+            <Button variant="outline" onClick={() => setRepeatConfirmAction(null)}>Batal</Button>
+            <Button onClick={confirmRepeatAction}>
+              {repeatConfirmAction === "retry" ? "Ya, Ulangi" : "Ya, Reset"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

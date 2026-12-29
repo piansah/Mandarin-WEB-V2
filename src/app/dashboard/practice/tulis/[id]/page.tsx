@@ -23,8 +23,7 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { PracticeHeader } from "@/components/practice-header"
-import { ResultWatermark } from "@/components/result-watermark"
-import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
+import { SessionResultCard } from "@/components/session-result-card"
 import { saveUserScore } from "@/lib/user-scores"
 import { fetchWordExamplesForWords } from "@/lib/word-example-fallback"
 import styles from "./page.module.css"
@@ -462,64 +461,58 @@ export default function TulisHanziPage() {
     return <PageLoader className={styles.page} />
   }
 
-  if (done || total === 0) {
-    const pct = total > 0 ? Math.round((cleanCount / total) * 100) : 0
-    const withMistakes = correct - cleanCount
-    const ringColor = pct >= 80 ? "#34d399" : pct >= 50 ? "#f59e0b" : "#f87171"
-
+  if (total === 0) {
     return (
       <div className={styles.page}>
-        <div className="flex flex-col flex-1 relative z-10 min-h-0">
-          <ResultSequence enabled={total > 0} className="tulis-result relative flex flex-col flex-1 items-center justify-center gap-7 p-8 overflow-hidden min-h-0">
-            {total === 0 ? (
-              <>
-                <div className="flex items-center justify-center h-16 w-16 rounded-full bg-muted/40 text-muted-foreground">
-                  <Inbox className="h-8 w-8" />
-                </div>
-                <h2 className="text-3xl font-bold text-center">Belum Ada Kartu</h2>
-                <Button variant="outline" className="rounded-2xl px-8" onClick={() => router.back()}>Kembali</Button>
-              </>
-            ) : (
-              <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
-                <ResultWatermark pattern={["写", "字", "筆", "写", "学"]} className="tulis-result-watermark" />
-                <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
-                  <div className="tulis-result-title flex flex-col items-center gap-1">
-                    <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan Selesai!</h2>
-                    <p className="text-sm text-muted-foreground">{total} kosakata ditulis</p>
-                  </div>
-
-                  <div className="tulis-result-ring" data-result-score-ring><ResultScoreRing value={pct} color={ringColor} label="Akurasi Bersih" /></div>
-
-                  <div className="tulis-result-stats flex flex-wrap justify-center gap-2">
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-emerald-500 tabular-nums">{cleanCount}</span>
-                      <span className="text-xs text-muted-foreground">Bersih</span>
-                    </div>
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-400"><XCircle className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-amber-400 tabular-nums">{withMistakes}</span>
-                      <span className="text-xs text-muted-foreground">Ada Salah</span>
-                    </div>
-                  </div>
-
-                  <div className="tulis-result-actions flex gap-3 w-full result-action-pair">
-                    <Button variant="outline" data-bottom-accent-tone="surface" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
-                    <Button className="h-11 flex-1" onClick={restart}>Ulangi</Button>
-                  </div>
-                </div>
+        <div className="relative flex flex-col flex-1 items-center justify-center p-4 sm:p-6 bg-background overflow-y-auto overflow-x-hidden min-h-0">
+          <div className="relative my-auto w-full max-w-[420px] overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
+            <div className="flex flex-col items-center gap-6 p-6 text-center sm:p-7">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
+                <Inbox className="h-6 w-6" />
               </div>
-            )}
-          </ResultSequence>
-
+              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Belum Ada Kartu</h2>
+              <Button variant="outline" className="h-11 w-full rounded-xl" onClick={() => router.back()}>Kembali</Button>
+            </div>
+          </div>
         </div>
       </div>
     )
   }
 
+  const pct = Math.round((cleanCount / total) * 100)
+  const withMistakes = correct - cleanCount
+  const ringColor = pct >= 80 ? "#34d399" : pct >= 50 ? "#f59e0b" : "#f87171"
+
   return (
     <div className={styles.page}>
-      <div className="flex flex-col flex-1 relative z-10 min-h-0">
+      {done && (
+        <SessionResultCard
+          mode="overlay"
+          title="Latihan Selesai"
+          subtitle={`${total} kosakata ditulis`}
+          accuracy={pct}
+          accuracyColor={ringColor}
+          accuracyLabel="Akurasi Bersih"
+          stats={[
+            { label: "Bersih", value: cleanCount, tone: "positive" },
+            { label: "Ada Salah", value: withMistakes, tone: "warn" },
+          ]}
+          actions={
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button variant="outline" className="h-11 rounded-xl" onClick={() => router.back()}>
+                Kembali
+              </Button>
+              <Button className="h-11 rounded-xl" onClick={restart}>
+                Ulangi
+              </Button>
+            </div>
+          }
+        />
+      )}
+      <div
+        className={`flex flex-col flex-1 relative z-10 min-h-0${done ? " pointer-events-none" : ""}`}
+        aria-hidden={done || undefined}
+      >
         {/* Header — pakai PracticeHeader (pola identik Nada/Flashcard, sekarang lewat komponen bersama) */}
         <PracticeHeader
           title={deckTitle}
