@@ -4,14 +4,13 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X, Zap, LogIn } from "lucide-react"
+import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X, LogIn } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { PracticeHeader } from "@/components/practice-header"
-import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
-import { ResultWatermark } from "@/components/result-watermark"
+import { SessionResultCard } from "@/components/session-result-card"
 import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { TonePinyin } from "@/components/tone-pinyin"
@@ -836,47 +835,33 @@ export function ListeningPracticeSession() {
   return (
     <div className="relative flex min-h-full w-full flex-col">
       {finished && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm sm:p-6">
-          <ResultSequence className="relative flex w-full max-w-md flex-col items-center justify-center">
-            <Card className="relative w-full overflow-hidden rounded-2xl border-border/60 bg-card/95 shadow-2xl">
-              <ResultWatermark />
-              <CardContent className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
-                <div className="flex flex-col items-center gap-1">
-                  <h1 className="text-2xl font-bold sm:text-3xl">{score >= 80 ? "Sesi Selesai!" : score >= 60 ? "Lumayan!" : "Terus Berlatih!"}</h1>
-                  <p className="text-sm text-muted-foreground">{data.set.title} · {total} soal dijawab{savingScore ? " · menyimpan…" : ""}</p>
-                </div>
-
-                <ResultScoreRing value={score} color={scoreColor} />
-
-                <div className="flex flex-wrap justify-center gap-2">
-                  <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-1.5 pl-2 pr-3">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"><Check className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold tabular-nums text-emerald-400">{correctCount}</span>
-                    <span className="text-xs text-emerald-300">Benar</span>
-                  </div>
-                  <div className="flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 py-1.5 pl-2 pr-3">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-400"><X className="h-3.5 w-3.5" /></span>
-                    <span className="text-sm font-semibold tabular-nums text-red-400">{wrongCount}</span>
-                    <span className="text-xs text-red-300">Salah</span>
-                  </div>
-                  {typeof xpEarned === "number" && (
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1.5 text-sm font-semibold text-yellow-400">
-                      <Zap className="size-3.5" />
-                      <span>+{xpEarned} XP</span>
-                    </div>
-                  )}
-                </div>
-
-                {scoreError && <p className="max-w-sm text-sm text-destructive">{scoreError}</p>}
-
-                <div className="flex w-full gap-3 result-action-pair">
-                  <Link href="/dashboard/latihan-mendengar" data-bottom-accent-tone="surface" className={buttonVariants({ variant: "outline", className: "flex-1 h-11 rounded-full" })}>Kembali</Link>
-                  <Button type="button" className="flex-1 h-11" onClick={restartSession}><RotateCcw className="size-4 mr-2" /> Ulangi</Button>
-                </div>
-              </CardContent>
-            </Card>
-          </ResultSequence>
-        </div>
+        <SessionResultCard
+          mode="overlay"
+          title={score >= 80 ? "Sesi Selesai" : score >= 60 ? "Lumayan!" : "Terus Berlatih!"}
+          subtitle={`${data.set.title} · ${total} soal dijawab${savingScore ? " · menyimpan…" : ""}`}
+          xpEarned={xpEarned}
+          statusNote={scoreError ? <p className="mt-1 text-xs text-destructive">{scoreError}</p> : null}
+          accuracy={score}
+          accuracyColor={scoreColor}
+          stats={[
+            { label: "Benar", value: correctCount, tone: "positive" },
+            { label: "Salah", value: wrongCount, tone: "negative" },
+          ]}
+          actions={
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Link
+                href="/dashboard/latihan-mendengar"
+                className={buttonVariants({ variant: "outline", className: "h-11 rounded-xl" })}
+              >
+                Kembali
+              </Link>
+              <Button type="button" className="h-11 rounded-xl" onClick={restartSession}>
+                <RotateCcw className="mr-2 size-4" />
+                Ulangi
+              </Button>
+            </div>
+          }
+        />
       )}
       <PracticeHeader
         title={data.set.title}

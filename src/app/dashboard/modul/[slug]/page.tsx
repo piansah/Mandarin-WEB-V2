@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/button"
 import * as React from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, CheckCircle2, Mic, RotateCcw, Volume2, XCircle, LogIn } from "lucide-react"
+import { ArrowLeft, CheckCircle2, Mic, RotateCcw, Volume2, XCircle } from "lucide-react"
 import { PageLoader } from "@/components/page-loader"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { PracticeHeader } from "@/components/practice-header"
-import { ResultWatermark } from "@/components/result-watermark"
-import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
+import { SessionResultCard } from "@/components/session-result-card"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { playErrorSound, playQuizCorrectSound, playSuccessSound } from "@/lib/audio-fx"
 import { fetchModuleQuiz, fetchSavedModuleQuizResult, saveQuizResult, type ModulQuiz, type ModulQuizResult } from "@/lib/modul"
@@ -478,55 +477,57 @@ export default function ModulKuisPage() {
     )
   }
 
-  if (finished) {
-    // Guest mode: show login prompt instead of result
-    if (isGuest) {
-      return <GuestLoginPrompt backHref={`/dashboard/modul/${params.slug}`} />
-    }
+  if (finished && isGuest) {
+    return <GuestLoginPrompt backHref={`/dashboard/modul/${params.slug}`} />
+  }
 
+  const renderModuleResult = (mode: "overlay" | "page") => {
     const scoreColor = passed ? "#34d399" : "#f87171"
     return (
-      <ResultSequence className="relative flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center overflow-hidden p-4 text-foreground sm:p-6">
-        <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
-          <ResultWatermark />
-          <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
-            <div className="flex flex-col items-center gap-1 text-center">
-              <h1 className="text-2xl font-bold sm:text-3xl">{passed ? "Kuis Selesai!" : "Perlu Mengulang"}</h1>
-              <p className="text-sm text-muted-foreground">{savedQuizResult?.questionCount ?? questions.length} soal dijawab · Batas lulus {quiz.passingScore}%</p>
-            </div>
-
-            <ResultScoreRing value={scorePercent} color={scoreColor} />
-
-            <div className="max-w-sm rounded-2xl border border-border/60 bg-background/75 p-4 text-center text-sm text-muted-foreground">
-              {passed ? "Bagus! Modul ini berhasil diselesaikan." : `Skor kamu ${scorePercent}%. Coba ulangi kuis untuk mencapai nilai ${quiz.passingScore}%.`}
-            </div>
-
-            {syncError ? <p className="max-w-sm text-center text-xs text-amber-500">Nilai hanya tersedia di perangkat ini: {syncError}</p> : null}
-
-            <div className="flex flex-wrap justify-center gap-2">
-              <div className="flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 py-1.5 pl-2 pr-3">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                <span className="text-sm font-semibold tabular-nums text-emerald-400">{correctCount}</span>
-                <span className="text-xs text-emerald-300">Benar</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 py-1.5 pl-2 pr-3">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-400"><XCircle className="h-3.5 w-3.5" /></span>
-                <span className="text-sm font-semibold tabular-nums text-red-400">{resolvedWrongCount}</span>
-                <span className="text-xs text-red-300">Salah</span>
-              </div>
-            </div>
-
-            <div className="flex w-full gap-3 result-action-pair">
-              <button type="button" data-bottom-accent-tone="surface" className="h-11 flex-1 border border-border/60 bg-background transition-colors hover:bg-muted/50" onClick={() => router.push(`/dashboard/modul/${params.slug}`)}>Kembali</button>
-              {!passed && <Button type="button" className="h-11 flex-1" onClick={handleRetry}><RotateCcw className="mr-2 inline h-4 w-4" />Ulangi</Button>}
-            </div>
+      <SessionResultCard
+        mode={mode}
+        title={passed ? "Kuis Selesai" : "Perlu Mengulang"}
+        subtitle={`${savedQuizResult?.questionCount ?? questions.length} soal dijawab · Batas lulus ${quiz.passingScore}%`}
+        statusNote={
+          syncError ? (
+            <p className="mt-1 text-xs text-amber-500">Nilai hanya tersedia di perangkat ini: {syncError}</p>
+          ) : null
+        }
+        accuracy={scorePercent}
+        accuracyColor={scoreColor}
+        stats={[
+          { label: "Benar", value: correctCount, tone: "positive" },
+          { label: "Salah", value: resolvedWrongCount, tone: "negative" },
+        ]}
+        tip={
+          passed
+            ? "Bagus! Modul ini berhasil diselesaikan."
+            : `Skor kamu ${scorePercent}%. Coba ulangi kuis untuk mencapai nilai ${quiz.passingScore}%.`
+        }
+        actions={
+          <div className={passed ? "w-full" : "grid w-full grid-cols-2 gap-2.5"}>
+            <Button
+              variant="outline"
+              className="h-11 w-full rounded-xl"
+              onClick={() => router.push(`/dashboard/modul/${params.slug}`)}
+            >
+              Kembali
+            </Button>
+            {!passed && (
+              <Button type="button" className="h-11 w-full rounded-xl" onClick={handleRetry}>
+                <RotateCcw className="mr-2 h-4 w-4" />
+                Ulangi
+              </Button>
+            )}
           </div>
-        </div>
-      </ResultSequence>
+        }
+      />
     )
   }
 
-  if (!currentQuestion) return null
+  if (!currentQuestion) {
+    return finished ? renderModuleResult("page") : null
+  }
 
   const typeLabels: Record<string, string> = {
     mcq: /baca|kalimat/i.test(currentQuestion.questionText) ? "Baca dan pilih jawaban" : "Pilihan ganda kosakata",
@@ -577,6 +578,11 @@ export default function ModulKuisPage() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-1 flex-col">
+      {finished && renderModuleResult("overlay")}
+      <div
+        className={`flex min-h-0 flex-1 flex-col${finished ? " pointer-events-none" : ""}`}
+        aria-hidden={finished || undefined}
+      >
       <PracticeHeader
         title={quiz.title}
         subtitle={`${questions.length} soal · Kuis Modul`}
@@ -765,6 +771,7 @@ export default function ModulKuisPage() {
           </div>
         </aside>
       ) : null}
+      </div>
     </div>
   )
 }

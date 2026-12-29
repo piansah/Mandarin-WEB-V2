@@ -13,8 +13,7 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { PracticeHeader } from "@/components/practice-header"
-import { ResultWatermark } from "@/components/result-watermark"
-import { ResultScoreRing, ResultSequence } from "@/components/result-sequence"
+import { SessionResultCard } from "@/components/session-result-card"
 import { saveUserScore } from "@/lib/user-scores"
 import { fetchWordExamplesForWords } from "@/lib/word-example-fallback"
 import styles from "./page.module.css"
@@ -481,58 +480,25 @@ export default function NadaPracticePage() {
     return <PageLoader className={styles.page} />
   }
 
-  if (done || total === 0) {
-    const pct = total > 0 ? Math.round((correct / total) * 100) : 0
-    const wrong = total - correct
-    const ringColor = pct >= 80 ? "#34d399" : pct >= 50 ? "#f59e0b" : "#f87171"
-
+  if (total === 0) {
     return (
       <div className={styles.page}>
-        <div className="flex flex-col flex-1 relative z-10 min-h-0">
-          <ResultSequence enabled={total > 0} className="nada-result relative flex flex-col flex-1 items-center justify-center gap-7 p-8 overflow-hidden min-h-0">
-            {total === 0 ? (
-              <>
-                <div className="text-6xl">📭</div>
-                <h2 className="text-3xl font-bold text-center">Tidak Ada Soal</h2>
-                <Button variant="outline" className="rounded-2xl px-8" onClick={() => router.back()}>Kembali</Button>
-              </>
-            ) : (
-              <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
-                <ResultWatermark pattern={["调", "音", "声", "調", "学"]} className="nada-result-watermark" />
-                <div className="relative z-10 flex flex-col items-center gap-6 p-6 text-center sm:p-8">
-                  <div className="nada-result-title flex flex-col items-center gap-1">
-                    <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Latihan Selesai!</h2>
-                    <p className="text-sm text-muted-foreground">{total} soal dijawab</p>
-                  </div>
-
-                  <div className="nada-result-ring" data-result-score-ring><ResultScoreRing value={pct} color={ringColor} /></div>
-
-                  <div className="nada-result-stats flex flex-wrap justify-center gap-2">
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-emerald-500/15 text-emerald-500"><CheckCircle2 className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-emerald-500 tabular-nums">{correct}</span>
-                      <span className="text-xs text-muted-foreground">Benar</span>
-                    </div>
-                    <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25">
-                      <span className="flex items-center justify-center h-6 w-6 rounded-full bg-red-500/15 text-red-500"><XCircle className="h-3.5 w-3.5" /></span>
-                      <span className="text-sm font-semibold text-red-500 tabular-nums">{wrong}</span>
-                      <span className="text-xs text-muted-foreground">Salah</span>
-                    </div>
-                  </div>
-
-                  <div className="nada-result-actions flex gap-3 w-full result-action-pair">
-                    <Button variant="outline" data-bottom-accent-tone="surface" className="flex-1 h-11" onClick={() => router.back()}>Kembali</Button>
-                    <Button className="h-11 flex-1" onClick={restart}>Ulangi</Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </ResultSequence>
-
+        <div className="relative flex flex-col flex-1 items-center justify-center p-4 sm:p-6 bg-background overflow-y-auto overflow-x-hidden min-h-0">
+          <div className="relative my-auto w-full max-w-[420px] overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
+            <div className="flex flex-col items-center gap-6 p-6 text-center sm:p-7">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted/40 text-2xl">📭</div>
+              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Tidak Ada Soal</h2>
+              <Button variant="outline" className="h-11 w-full rounded-xl" onClick={() => router.back()}>Kembali</Button>
+            </div>
+          </div>
         </div>
       </div>
     )
   }
+
+  const pct = Math.round((correct / total) * 100)
+  const wrong = total - correct
+  const ringColor = pct >= 80 ? "#34d399" : pct >= 50 ? "#f59e0b" : "#f87171"
 
   const isMulti = q.tones.length > 1
   const isCorrectAnswer = selected ? toneCombosEqual(selected, q.tones) : false
@@ -540,7 +506,33 @@ export default function NadaPracticePage() {
 
   return (
     <div className={styles.page}>
-      <div className="flex flex-col flex-1 relative z-10 min-h-0">
+      {done && (
+        <SessionResultCard
+          mode="overlay"
+          title="Latihan Selesai"
+          subtitle={`${total} soal dijawab`}
+          accuracy={pct}
+          accuracyColor={ringColor}
+          stats={[
+            { label: "Benar", value: correct, tone: "positive" },
+            { label: "Salah", value: wrong, tone: "negative" },
+          ]}
+          actions={
+            <div className="grid w-full grid-cols-2 gap-2.5">
+              <Button variant="outline" className="h-11 rounded-xl" onClick={() => router.back()}>
+                Kembali
+              </Button>
+              <Button className="h-11 rounded-xl" onClick={restart}>
+                Ulangi
+              </Button>
+            </div>
+          }
+        />
+      )}
+      <div
+        className={`flex flex-col flex-1 relative z-10 min-h-0${done ? " pointer-events-none" : ""}`}
+        aria-hidden={done || undefined}
+      >
         {/*
           Header — pakai PracticeHeader (sama persis dgn swipe-flashcard-session,
           flashcard kumulatif, quiz, dst). Cuma 3 stat (bukan 4 kayak flashcard)
