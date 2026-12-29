@@ -76,18 +76,18 @@ export function LightningProgressBar({
         : "scale-100"
 
   const badgeToneClass = isWrong
-    ? "bg-destructive/15 text-destructive ring-1 ring-destructive/30"
+    ? "bg-destructive/15 text-destructive border border-destructive/30"
     : level === 5
-      ? "bg-slate-900 text-yellow-200 ring-1 ring-yellow-400/50 shadow-[0_0_12px_rgba(253,224,71,0.35)]"
+      ? "bg-muted text-foreground border border-amber-400/70 shadow-[0_0_12px_rgba(245,158,11,0.28)] dark:bg-slate-900 dark:text-yellow-200 dark:border-yellow-400/50 dark:shadow-[0_0_12px_rgba(253,224,71,0.35)]"
       : level >= 3
-        ? "bg-slate-900 text-amber-300 ring-1 ring-amber-400/35 shadow-[0_0_8px_rgba(251,191,36,0.2)]"
-        : "bg-slate-900 text-amber-300 ring-1 ring-amber-400/20"
+        ? "bg-muted text-foreground border border-amber-400/50 shadow-[0_0_8px_rgba(245,158,11,0.18)] dark:bg-slate-900 dark:text-amber-300 dark:border-amber-400/35 dark:shadow-[0_0_8px_rgba(251,191,36,0.2)]"
+        : "bg-muted text-foreground border border-border dark:bg-slate-900 dark:text-amber-300 dark:border-amber-400/20"
 
   return (
     <div className={`flex w-full items-center gap-3 ${className}`}>
       {/* Track (tanpa key agar transisi width tetap mulus) */}
       <div
-        className={`relative h-2.5 flex-1 rounded-full bg-slate-900 ring-1 ring-white/5 ${animKey > 0 && isWrong ? "animate-[lpb-shake_380ms_ease-in-out]" : ""
+        className={`relative h-2.5 flex-1 rounded-full bg-muted border border-border dark:bg-slate-900 dark:border-white/5 ${animKey > 0 && isWrong ? "animate-[lpb-shake_380ms_ease-in-out]" : ""
           }`}
         role="progressbar"
         aria-valuenow={Math.round(pct)}
