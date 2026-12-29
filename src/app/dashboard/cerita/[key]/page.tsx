@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useParams } from "next/navigation"
 import {
   ArrowLeft,
@@ -112,12 +113,16 @@ export default function CeritaDetailPage() {
                 className="pointer-events-none absolute inset-y-[4px] right-0 w-3 translate-x-0 rounded-r-[2px] bg-[repeating-linear-gradient(90deg,#f5f0e6_0px,#f5f0e6_1.5px,#d6cec0_1.5px,#d6cec0_3px)] opacity-0 shadow-md transition-[transform,opacity] duration-300 ease-out group-hover:translate-x-2.5 group-hover:opacity-100 group-active:translate-x-2.5 group-active:opacity-100"
               />
               <div className="relative origin-left overflow-hidden rounded-[5px] rounded-l-[2px] border border-white/15 bg-black/20 shadow-[4px_12px_28px_rgba(0,0,0,0.45)] transition-[transform,box-shadow] duration-300 ease-out group-hover:[transform:rotateY(-12deg)] group-hover:shadow-[10px_16px_32px_rgba(0,0,0,0.55)] group-active:[transform:rotateY(-12deg)] group-active:shadow-[10px_16px_32px_rgba(0,0,0,0.55)]">
-                <div className="aspect-[3/4] w-full">
+                <div className="relative aspect-[3/4] w-full">
                   {story.cover_url ? (
-                    <img
+                    <Image
                       src={story.cover_url}
                       alt={story.title_id}
-                      className="h-full w-full object-cover object-center"
+                      fill
+                      sizes="240px"
+                      unoptimized
+                      priority
+                      className="object-cover object-center"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center p-4 text-center font-hanzi text-2xl font-bold text-white">

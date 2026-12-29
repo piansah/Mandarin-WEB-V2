@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useParams } from "next/navigation"
 import {
   ChevronDown,
@@ -242,6 +243,11 @@ export default function CeritaBacaPage() {
     }
   }
 
+  function handleSpeakVocab(hanzi: string) {
+    stopPlayback()
+    void speakMandarin(hanzi, { rate: STORY_BASE_RATE, voiceId: STORY_TTS_VOICE_ID })
+  }
+
   if (loading) return <PageLoader />
 
   if (!story || sentences.length === 0) {
@@ -271,24 +277,40 @@ export default function CeritaBacaPage() {
   const progressPct = total > 1 ? Math.round((index / (total - 1)) * 100) : 0
   const grammarNotes = Array.isArray(story.grammar_notes) ? story.grammar_notes : []
   const sizes = FONT_SIZE_CLASSES[fontSize]
+  const accentBg = story.accent_color || "#5b3b1e"
 
   return (
     <div className="relative flex min-h-svh w-full flex-col bg-background text-foreground">
+      {/* Ambient cover color overlay while TTS is playing */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-0 transition-opacity duration-700 ease-out ${
+          isPlaying ? "opacity-100" : "opacity-0"
+        }`}
+        style={{
+          background: `linear-gradient(180deg, color-mix(in srgb, ${accentBg} 68%, var(--background) 32%) 0%, color-mix(in srgb, ${accentBg} 48%, var(--background) 52%) 100%)`,
+        }}
+      />
+
       {/* Top header */}
-      <header className="sticky top-0 z-20 flex items-center justify-center border-b border-border/60 bg-background/90 px-4 py-3.5 backdrop-blur-md sm:px-8">
+      <header
+        style={
+          isPlaying
+            ? { backgroundColor: `color-mix(in srgb, ${accentBg} 64%, var(--background) 36%)` }
+            : undefined
+        }
+        className={`sticky top-0 z-20 flex items-center justify-center border-b px-4 py-3.5 backdrop-blur-md transition-colors duration-500 sm:px-8 ${
+          isPlaying ? "border-foreground/15" : "border-border/60 bg-background/90"
+        }`}
+      >
         <div className="min-w-0 text-center">
           <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-2xl">
             {story.title_id}
           </h1>
-          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+          <div className="mt-0.5 flex items-center justify-center">
             <span className="font-hanzi text-base font-medium text-foreground/90 sm:text-lg">
               {story.title_zh}
             </span>
-            {story.title_pinyin && (
-              <span className="text-base font-medium sm:text-lg">
-                <TonePinyin text={story.title_pinyin} />
-              </span>
-            )}
           </div>
         </div>
       </header>
@@ -296,7 +318,7 @@ export default function CeritaBacaPage() {
       {/* Main 2-column content */}
       <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-4 pb-28 pt-2 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Left: lyric-style line-by-line story */}
-        <section className="flex min-w-0 flex-col gap-1.5 py-4 lg:py-6">
+        <section className="relative z-10 flex min-w-0 flex-col gap-1.5 py-4 lg:py-6">
           {sentences.map((s, i) => {
             const isActive = i === index
             return (
@@ -308,10 +330,14 @@ export default function CeritaBacaPage() {
                 type="button"
                 data-bottom-accent="off"
                 onClick={() => handleSelectLine(i)}
-                className={`group w-full cursor-pointer rounded-2xl px-4 py-3 text-left transition-all duration-200 ${
+                className={`group w-full cursor-pointer rounded-2xl px-4 py-3 text-left transition-all duration-500 ${
                   isActive
-                    ? "bg-card text-foreground ring-1 ring-border/70 shadow-sm"
-                    : "bg-transparent text-muted-foreground/55 hover:bg-muted/35 hover:text-foreground/80"
+                    ? isPlaying
+                      ? "bg-foreground/10 text-foreground ring-1 ring-foreground/15 shadow-sm backdrop-blur-xs"
+                      : "bg-card text-foreground ring-1 ring-border/70 shadow-sm"
+                    : isPlaying
+                      ? "bg-transparent text-muted-foreground/65 hover:bg-foreground/5 hover:text-foreground/85"
+                      : "bg-transparent text-muted-foreground/55 hover:bg-muted/35 hover:text-foreground/80"
                 }`}
               >
                 {showPinyin && s.pinyin && (
@@ -345,13 +371,22 @@ export default function CeritaBacaPage() {
           onClick={() => setMobilePanelOpen(false)}
           className={
             mobilePanelOpen
-              ? "fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-xs lg:sticky lg:inset-auto lg:top-24 lg:z-auto lg:block lg:self-start lg:bg-transparent lg:backdrop-blur-none"
-              : "hidden lg:sticky lg:top-24 lg:block lg:self-start"
+              ? "fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-xs lg:sticky lg:inset-auto lg:top-24 lg:z-10 lg:block lg:self-start lg:bg-transparent lg:backdrop-blur-none"
+              : "hidden lg:sticky lg:top-24 lg:z-10 lg:block lg:self-start"
           }
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[75dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-border/60 bg-background p-4 pb-6 shadow-2xl lg:max-h-[calc(100svh-12rem)] lg:rounded-3xl lg:border lg:bg-card/80 lg:pb-4 lg:shadow-none lg:backdrop-blur-md"
+            style={
+              isPlaying
+                ? { backgroundColor: `color-mix(in srgb, ${accentBg} 56%, var(--background) 44%)` }
+                : undefined
+            }
+            className={`flex max-h-[75dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t p-4 pb-6 shadow-2xl backdrop-blur-md transition-colors duration-500 lg:max-h-[calc(100svh-12rem)] lg:rounded-3xl lg:border lg:pb-4 lg:shadow-none ${
+              isPlaying
+                ? "border-foreground/15 lg:border-foreground/15 lg:bg-foreground/[0.06]!"
+                : "border-border/60 bg-background lg:bg-card/80"
+            }`}
           >
             <div className="mb-3 flex items-center justify-between lg:hidden">
               <span className="text-sm font-semibold text-foreground">Panel bacaan</span>
@@ -366,7 +401,11 @@ export default function CeritaBacaPage() {
               </button>
             </div>
             {/* Segmented tabs */}
-              <div className="grid grid-cols-3 gap-1 rounded-full bg-muted/70 p-1">
+              <div
+                className={`grid grid-cols-3 gap-1 rounded-full p-1 transition-colors duration-500 ${
+                  isPlaying ? "bg-background/25" : "bg-muted/70"
+                }`}
+              >
                 {([
                   { key: "kosakata", label: "Kosakata" },
                   { key: "tata_bahasa", label: "Tata bahasa" },
@@ -379,9 +418,11 @@ export default function CeritaBacaPage() {
                       type="button"
                       data-bottom-accent="off"
                       onClick={() => setActiveTab(tab.key)}
-                      className={`cursor-pointer rounded-full px-2 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`cursor-pointer rounded-full px-2 py-1.5 text-xs font-semibold transition-colors duration-300 ${
                         active
-                          ? "bg-background text-foreground shadow-sm"
+                          ? isPlaying
+                            ? "bg-foreground/15 text-foreground shadow-sm"
+                            : "bg-background text-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -406,7 +447,7 @@ export default function CeritaBacaPage() {
                         {vocab.sameLevel.length > 0 && (
                           <div className="space-y-2">
                             <div className="flex items-center justify-between text-xs font-semibold text-foreground/90">
-                              <span>Kosakata HSK {vocab.hskLevel}</span>
+                              <span>{vocab.hskLevel > 1 ? `Kosakata HSK 1–${vocab.hskLevel}` : "Kosakata HSK 1"}</span>
                               <span className="tabular-nums text-muted-foreground">
                                 {vocab.sameLevel.length} kata
                               </span>
@@ -417,9 +458,13 @@ export default function CeritaBacaPage() {
                                   key={`same-${item.hanzi}`}
                                   type="button"
                                   data-bottom-accent="off"
-                                  onClick={() => void speakMandarin(item.hanzi, { rate: STORY_BASE_RATE, voiceId: STORY_TTS_VOICE_ID })}
+                                  onClick={() => handleSpeakVocab(item.hanzi)}
                                   aria-label={`Putar ${item.hanzi}`}
-                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border/50 bg-background/60 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 active:scale-[0.99]"
+                                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-500 active:scale-[0.99] ${
+                                    isPlaying
+                                      ? "border-foreground/10 bg-background/20 hover:border-foreground/25 hover:bg-background/35"
+                                      : "border-border/50 bg-background/60 hover:border-primary/40 hover:bg-muted/40"
+                                  }`}
                                 >
                                   <span className="w-12 shrink-0 font-hanzi text-base font-semibold text-foreground">
                                     {item.hanzi}
@@ -434,7 +479,14 @@ export default function CeritaBacaPage() {
                                       <p className="truncate text-xs text-muted-foreground">{item.arti}</p>
                                     )}
                                   </div>
-                                  <Badge variant="outline" className="shrink-0 border-primary/30 bg-primary/10 px-1.5 py-0 text-[10px] font-semibold text-primary">
+                                  <Badge
+                                    variant="outline"
+                                    className={`shrink-0 px-1.5 py-0 text-[10px] font-semibold ${
+                                      (item.hsk_level ?? vocab.hskLevel) === vocab.hskLevel
+                                        ? "border-primary/30 bg-primary/10 text-primary"
+                                        : "border-border/70 bg-muted/60 text-muted-foreground"
+                                    }`}
+                                  >
                                     HSK {item.hsk_level ?? vocab.hskLevel}
                                   </Badge>
                                 </button>
@@ -457,9 +509,13 @@ export default function CeritaBacaPage() {
                                   key={`above-${item.hanzi}`}
                                   type="button"
                                   data-bottom-accent="off"
-                                  onClick={() => void speakMandarin(item.hanzi, { rate: STORY_BASE_RATE, voiceId: STORY_TTS_VOICE_ID })}
+                                  onClick={() => handleSpeakVocab(item.hanzi)}
                                   aria-label={`Putar ${item.hanzi}`}
-                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border/50 bg-background/60 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 active:scale-[0.99]"
+                                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors duration-500 active:scale-[0.99] ${
+                                    isPlaying
+                                      ? "border-foreground/10 bg-background/20 hover:border-foreground/25 hover:bg-background/35"
+                                      : "border-border/50 bg-background/60 hover:border-primary/40 hover:bg-muted/40"
+                                  }`}
                                 >
                                   <span className="w-12 shrink-0 font-hanzi text-base font-semibold text-foreground">
                                     {item.hanzi}
@@ -501,13 +557,17 @@ export default function CeritaBacaPage() {
                         return (
                           <div
                             key={`${note.pattern}-${idx}`}
-                            className="overflow-hidden rounded-2xl border border-border/50 bg-background/60"
+                            className={`overflow-hidden rounded-2xl border transition-colors duration-500 ${
+                              isPlaying ? "border-foreground/10 bg-background/20" : "border-border/50 bg-background/60"
+                            }`}
                           >
                             <button
                               type="button"
                               data-bottom-accent="off"
                               onClick={() => setOpenGrammarIdx(isOpen ? null : idx)}
-                              className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-muted/40"
+                              className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors ${
+                                isPlaying ? "hover:bg-background/20" : "hover:bg-muted/40"
+                              }`}
                             >
                               <div className="min-w-0">
                                 <span className="font-hanzi text-sm font-semibold text-foreground">
@@ -522,12 +582,20 @@ export default function CeritaBacaPage() {
                               />
                             </button>
                             {isOpen && (note.explanation_id || note.story_example || note.example) && (
-                              <div className="space-y-2 border-t border-border/40 px-3 py-2.5 text-xs">
+                              <div
+                                className={`space-y-2 border-t px-3 py-2.5 text-xs ${
+                                  isPlaying ? "border-foreground/10" : "border-border/40"
+                                }`}
+                              >
                                 {note.explanation_id && (
                                   <p className="leading-relaxed text-muted-foreground">{note.explanation_id}</p>
                                 )}
                                 {note.story_example ? (
-                                  <div className="rounded-xl bg-muted/40 p-2.5 space-y-0.5">
+                                  <div
+                                    className={`rounded-xl p-2.5 space-y-0.5 ${
+                                      isPlaying ? "bg-background/20" : "bg-muted/40"
+                                    }`}
+                                  >
                                     <p className="font-hanzi text-sm text-foreground">
                                       {note.story_example.zh}
                                     </p>
@@ -536,7 +604,11 @@ export default function CeritaBacaPage() {
                                     </p>
                                   </div>
                                 ) : note.example ? (
-                                  <p className="rounded-xl bg-muted/40 p-2.5 font-hanzi text-sm text-foreground">
+                                  <p
+                                    className={`rounded-xl p-2.5 font-hanzi text-sm text-foreground ${
+                                      isPlaying ? "bg-background/20" : "bg-muted/40"
+                                    }`}
+                                  >
                                     {note.example}
                                   </p>
                                 ) : null}
@@ -566,10 +638,12 @@ export default function CeritaBacaPage() {
                             aria-label={opt.ariaLabel}
                             aria-pressed={fontSize === opt.key}
                             onClick={() => setFontSize(opt.key)}
-                            className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border font-hanzi font-semibold transition-colors ${opt.sizeClass} ${
+                            className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border font-hanzi font-semibold transition-colors duration-500 ${opt.sizeClass} ${
                               fontSize === opt.key
                                 ? "border-primary bg-primary/15 text-primary"
-                                : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground"
+                                : isPlaying
+                                  ? "border-foreground/15 bg-background/20 text-muted-foreground hover:text-foreground"
+                                  : "border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground"
                             }`}
                           >
                             好
@@ -630,7 +704,16 @@ export default function CeritaBacaPage() {
       </main>
 
       {/* Bottom sticky player bar */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/60 bg-background/90 backdrop-blur-md lg:left-[var(--sidebar-width,0px)]">
+      <footer
+        style={
+          isPlaying
+            ? { backgroundColor: `color-mix(in srgb, ${accentBg} 52%, var(--background) 48%)` }
+            : undefined
+        }
+        className={`fixed bottom-0 left-0 right-0 z-30 border-t backdrop-blur-md transition-colors duration-500 lg:left-[var(--sidebar-width,0px)] ${
+          isPlaying ? "border-foreground/15" : "border-border/60 bg-background/90"
+        }`}
+      >
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 px-4 pb-3.5 pt-2.5 sm:px-6">
           {/* Progress track */}
           <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -644,9 +727,12 @@ export default function CeritaBacaPage() {
             {/* Left: cover + sentence counter + speed */}
             <div className="flex min-w-0 items-center gap-2.5">
               {story.cover_url && (
-                <img
+                <Image
                   src={story.cover_url}
                   alt={story.title_id}
+                  width={28}
+                  height={36}
+                  unoptimized
                   className="hidden h-9 w-7 rounded-[3px] object-cover shadow sm:block"
                 />
               )}

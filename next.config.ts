@@ -35,6 +35,14 @@ const nextConfig: NextConfig = {
         pathname: "/backround%20profile.jpeg",
         search: "",
       },
+      {
+        pathname: "/dashboard/**",
+        search: "",
+      },
+      {
+        pathname: "/banner-dashboard.jpeg",
+        search: "",
+      },
     ],
     remotePatterns: [
       {

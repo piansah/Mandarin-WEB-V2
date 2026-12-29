@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { BookOpen, ChevronDown, Heart, Loader2, Share2, X } from "lucide-react"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { Badge } from "@/components/ui/badge"
@@ -116,11 +117,13 @@ export function useStoryVocab(story: Pick<StoryMetadata, "id" | "hsk_level"> | n
 function VocabGroup({
   title,
   items,
-  showHskBadge = false,
+  storyHskLevel,
+  isAbove = false,
 }: {
   title: string
   items: StoryVocabItem[]
-  showHskBadge?: boolean
+  storyHskLevel: number
+  isAbove?: boolean
 }) {
   if (items.length === 0) return null
   return (
@@ -130,35 +133,42 @@ function VocabGroup({
         <span className="text-[11px] tabular-nums text-muted-foreground">{items.length} kata</span>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {items.map((item) => (
-          <button
-            key={`${item.hanzi}-${item.hsk_level ?? "x"}`}
-            type="button"
-            data-bottom-accent="off"
-            onClick={() => void speakMandarin(item.hanzi)}
-            aria-label={`Putar audio ${item.hanzi}`}
-            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/50 bg-card/60 px-2.5 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 active:scale-[0.99]"
-          >
-            <div className="min-w-0 flex-1">
-              <span className="block font-hanzi text-base font-semibold leading-tight text-foreground">
-                {item.hanzi}
-              </span>
-              {item.pinyin && (
-                <p className="mt-0.5 text-xs leading-tight">
-                  <TonePinyin text={item.pinyin} />
-                </p>
+        {items.map((item) => {
+          const badgeClass = isAbove
+            ? "border-amber-500/30 bg-amber-500/10 text-amber-400"
+            : item.hsk_level === storyHskLevel
+              ? "border-primary/30 bg-primary/10 text-primary"
+              : "border-border/70 bg-muted/60 text-muted-foreground"
+          return (
+            <button
+              key={`${item.hanzi}-${item.hsk_level ?? "x"}`}
+              type="button"
+              data-bottom-accent="off"
+              onClick={() => void speakMandarin(item.hanzi)}
+              aria-label={`Putar audio ${item.hanzi}`}
+              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/50 bg-card/60 px-2.5 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 active:scale-[0.99]"
+            >
+              <div className="min-w-0 flex-1">
+                <span className="block font-hanzi text-base font-semibold leading-tight text-foreground">
+                  {item.hanzi}
+                </span>
+                {item.pinyin && (
+                  <p className="mt-0.5 text-xs leading-tight">
+                    <TonePinyin text={item.pinyin} />
+                  </p>
+                )}
+                {item.arti && (
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.arti}</p>
+                )}
+              </div>
+              {item.hsk_level != null && (
+                <Badge variant="outline" className={`shrink-0 px-1.5 py-0 text-[10px] font-semibold ${badgeClass}`}>
+                  HSK {item.hsk_level}
+                </Badge>
               )}
-              {item.arti && (
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.arti}</p>
-              )}
-            </div>
-            {showHskBadge && item.hsk_level && (
-              <Badge variant="outline" className="shrink-0 border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-[10px] text-amber-400">
-                HSK {item.hsk_level}
-              </Badge>
-            )}
-          </button>
-        ))}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -198,11 +208,16 @@ export function StoryVocabSection({
 
   return (
     <div className="space-y-4">
-      <VocabGroup title={`Kosakata HSK ${data.hskLevel}`} items={data.sameLevel} />
+      <VocabGroup
+        title={data.hskLevel > 1 ? `Kosakata HSK 1–${data.hskLevel}` : "Kosakata HSK 1"}
+        items={data.sameLevel}
+        storyHskLevel={data.hskLevel}
+      />
       <VocabGroup
         title={`Di atas HSK ${data.hskLevel}`}
         items={data.aboveLevel}
-        showHskBadge
+        storyHskLevel={data.hskLevel}
+        isAbove
       />
     </div>
   )
@@ -308,13 +323,17 @@ export function StoryDetailSheet({
                   className="pointer-events-none absolute inset-y-[3px] right-0 w-2.5 translate-x-0 rounded-r-[2px] bg-[repeating-linear-gradient(90deg,#f5f0e6_0px,#f5f0e6_1.5px,#d6cec0_1.5px,#d6cec0_3px)] opacity-0 shadow-md transition-[transform,opacity] duration-300 ease-out group-hover:translate-x-2 group-hover:opacity-100 group-active:translate-x-2 group-active:opacity-100"
                 />
                 <div className="relative origin-left overflow-hidden rounded-[4px] rounded-l-[2px] border border-white/15 bg-black/20 shadow-[4px_10px_24px_rgba(0,0,0,0.45)] transition-[transform,box-shadow] duration-300 ease-out group-hover:[transform:rotateY(-12deg)] group-hover:shadow-[8px_14px_28px_rgba(0,0,0,0.55)] group-active:[transform:rotateY(-12deg)] group-active:shadow-[8px_14px_28px_rgba(0,0,0,0.55)]">
-                  <div className="aspect-[3/4] w-full">
+                  <div className="relative aspect-[3/4] w-full">
                     {story.cover_url ? (
-                      <img
+                      <Image
                         src={story.cover_url}
                         alt={story.title_id}
+                        fill
+                        sizes="160px"
+                        unoptimized
+                        priority
                         draggable={false}
-                        className="h-full w-full object-cover object-center"
+                        className="object-cover object-center"
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center p-2 text-center font-hanzi text-base font-bold text-white">

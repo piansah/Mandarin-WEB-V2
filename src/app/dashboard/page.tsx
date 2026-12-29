@@ -10,16 +10,11 @@ import Link from "next/link"
 import Image from "next/image"
 import { PageLoader } from "@/components/page-loader"
 import {
-  RotateCcw,
   BookA,
-  CheckCircle2,
-  Search,
   Flame,
   ClipboardList,
   PenLine,
-  SquareStack,
   Shapes,
-  Zap,
   Sun,
   Moon,
   Sunrise,
@@ -31,10 +26,8 @@ import {
   Megaphone,
   Network,
   Type,
-  Map as MapIcon,
-  type LucideIcon,
 } from "lucide-react"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { SnapCarousel } from "@/components/ui/snap-carousel"
@@ -45,13 +38,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import { fetchDashboardStats, type DashboardStats } from "@/lib/dashboard-stats"
+import { fetchDashboardStats } from "@/lib/dashboard-stats"
 import { fetchModulOverview } from "@/lib/modul"
 import { useSupabase } from "@/hooks/use-supabase"
 import { useRouter } from "next/navigation"
 import { getHanziReadProgressBySet, PROGRESS_CHANGED_EVENT } from "@/lib/user-scores"
-import { fetchLearningPath, type PathStep } from "@/lib/path"
-import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
 import { useGuest } from "@/contexts/guest-context"
 import {
@@ -137,107 +128,6 @@ function getSavedListeningProgress(setId: string): { started: boolean; finished:
   }
 }
 
-function DashboardImageCard({
-  href,
-  image,
-  category,
-  title,
-  description,
-  icon: Icon,
-  tone,
-  compact = false,
-  unavailableText,
-}: {
-  href?: string
-  image: string
-  category: "Modul" | "Flashcard" | "Review" | "Estafet"
-  title: string
-  description: string
-  icon: LucideIcon
-  tone: "primary" | "amber" | "blue" | "violet"
-  compact?: boolean
-  unavailableText?: string
-}) {
-  const toneClass = {
-    primary: "bg-primary/15 text-primary",
-    amber: "bg-amber-500/15 text-amber-500",
-    blue: "bg-blue-500/15 text-blue-500",
-    violet: "bg-violet-500/15 text-violet-500",
-  }[tone]
-
-  const imageProps = {
-    src: image,
-    alt: "",
-    width: 800,
-    height: 500,
-    sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 30vw",
-    loading: image === "/image-c.jpg" ? "eager" as const : "lazy" as const,
-  }
-  const mobileActionText = href ? "Buka →" : unavailableText ?? "Belum tersedia"
-  const desktopActionText = href ? "Buka" : unavailableText ?? "Belum tersedia"
-  const unavailableClass = href ? "" : "cursor-not-allowed opacity-65"
-
-  const content = compact ? (
-    <div data-bottom-accent="off" aria-disabled={!href || undefined} className={`group relative h-[124px] min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card transition-colors lg:h-full ${unavailableClass} ${href ? "hover:border-primary/40" : ""}`}>
-      <span className="absolute left-2.5 top-2.5 z-20 rounded-full border border-white/15 bg-slate-950/75 px-2.5 py-1 text-[10px] font-semibold leading-none text-white shadow-sm backdrop-blur-sm">
-        {category}
-      </span>
-      <div className="absolute inset-0 lg:hidden">
-        <Image {...imageProps} className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/50 to-slate-950/15" />
-      </div>
-      <div className="relative z-10 flex h-full flex-col justify-between p-3 lg:hidden">
-        <div className="min-w-0 pt-5">
-          <h3 className="line-clamp-2 text-sm font-semibold leading-tight text-white">{title}</h3>
-        </div>
-        <span data-bottom-accent="off" className={`inline-flex w-fit text-xs font-semibold ${href ? "text-primary" : "text-muted-foreground"}`}>
-          {mobileActionText}
-        </span>
-      </div>
-      <div className="hidden h-full flex-col overflow-hidden lg:flex">
-        <div className="relative overflow-hidden">
-          <Image
-            {...imageProps}
-            className="aspect-[1.7/1] w-full shrink-0 object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col p-3 lg:min-h-36 lg:p-3">
-          <div className="flex min-w-0 items-start gap-2">
-            <h3 className="line-clamp-2 min-h-[2.45rem] min-w-0 text-sm font-bold leading-snug text-foreground">{title}</h3>
-          </div>
-          <p className="mt-1.5 mb-3 line-clamp-2 min-h-[1.9rem] text-[11px] leading-snug text-muted-foreground">{description}</p>
-          <span data-bottom-accent={href ? "on" : "off"} className={`mt-auto flex w-full items-center justify-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold ${href ? "bg-primary text-primary-foreground transition-colors group-hover:bg-primary/90" : "bg-muted text-muted-foreground"}`}>
-            {desktopActionText}
-          </span>
-        </div>
-      </div>
-    </div>
-  ) : (
-    <div data-bottom-accent="off" aria-disabled={!href || undefined} className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition-all ${unavailableClass} ${href ? "hover:border-primary/40 hover:shadow-md" : ""}`}>
-      <span className="absolute left-2.5 top-2.5 z-20 rounded-full border border-white/15 bg-slate-950/75 px-2.5 py-1 text-[10px] font-semibold leading-none text-white shadow-sm backdrop-blur-sm">
-        {category}
-      </span>
-      <div className="relative overflow-hidden">
-        <Image {...imageProps} className="aspect-[1.55/1] w-full shrink-0 object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-      </div>
-      <div className="flex min-h-44 flex-1 flex-col p-4">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${toneClass}`}>
-            <Icon className="h-4 w-4" />
-          </div>
-          <h3 className="line-clamp-2 min-h-[2.75rem] min-w-0 text-sm font-bold leading-snug text-foreground sm:text-base">{title}</h3>
-        </div>
-        <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-relaxed text-muted-foreground">{description}</p>
-        <span data-bottom-accent={href ? "on" : "off"} className={`mt-auto flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold ${href ? "bg-primary text-primary-foreground transition-colors group-hover:bg-primary/90" : "bg-muted text-muted-foreground"}`}>
-          {desktopActionText}
-        </span>
-      </div>
-    </div>
-  )
-
-  return href ? <Link href={href} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">{content}</Link> : content
-}
-
 export default function DashboardPage() {
   const supa = useSupabase()
   const developerMode = useDeveloperMode()
@@ -274,7 +164,6 @@ export default function DashboardPage() {
     moved: false,
     rafId: 0,
   })
-  const [lastOpenedEstafet, setLastOpenedEstafet] = React.useState<{ key: string; title: string } | null>(null)
   const [deckQuotaMet, setDeckQuotaMet] = React.useState(() => initialNextContent?.deckQuotaMet ?? false)
   const [runningDeckHsk, setRunningDeckHsk] = React.useState<number | null>(() => {
     if (typeof window !== "undefined") {
@@ -284,14 +173,6 @@ export default function DashboardPage() {
     return null
   })
   const [hskFilterLevel, setHskFilterLevel] = React.useState<number | null>(null)
-
-  React.useEffect(() => {
-    const key = window.localStorage.getItem("last_opened_hanzi_set")
-    if (!key) return
-    void supa.from("hanzi_sets").select("key, title").eq("key", key).maybeSingle().then(({ data }) => {
-      if (data) setLastOpenedEstafet(data)
-    })
-  }, [supa])
 
   const loadSrsStats = React.useCallback(async (forceRefresh = false) => {
     if (isGuest) return // Skip for guest users
@@ -431,9 +312,14 @@ export default function DashboardPage() {
       const user = session?.user
       if (!user) return
 
-      // Fetch independent dashboard data together. Previously this waited on
-      // several serial requests (decks -> today's quiz -> all quizzes -> cards
-      // -> progress) before the practice cards could render.
+      // Fetch independent dashboard data together. Merge the four user_scores
+      // lookups into a single query and avoid fetching unused story/watermark data.
+      const allUserScoresPromise = supa
+        .from("user_scores")
+        .select("type, key, score, updated_at")
+        .eq("user_id", user.id)
+        .in("type", ["quiz", "kal", "listening_session", "fc_session"])
+
       const estafetDataPromise = Promise.all([
         supa
           .from("hanzi_sets")
@@ -441,47 +327,18 @@ export default function DashboardPage() {
           .order("hsk_level", { ascending: true })
           .order("sort_order", { ascending: true }),
         getHanziReadProgressBySet(),
-        supa
-          .from("user_scores")
-          .select("key, score")
-          .eq("user_id", user.id)
-          .eq("type", "kal"),
       ])
-      const currentStudyContentPromise = Promise.all([
-        supa
-          .from("cerita_sets")
-          .select("id, key, title, hsk_level, sort_order")
-          .eq("is_published", true)
-          .order("hsk_level", { ascending: true })
-          .order("sort_order", { ascending: true })
-          .order("title", { ascending: true }),
-        supa
-          .from("user_scores")
-          .select("key, score")
-          .eq("user_id", user.id)
-          .eq("type", "cerita_quiz"),
-        supa
-          .from("user_scores")
-          .select("key, score")
-          .eq("user_id", user.id)
-          .eq("type", "cerita"),
-        supa
-          .from("user_scores")
-          .select("key")
-          .eq("user_id", user.id)
-          .eq("type", "listening_session"),
-        queryClient.fetchQuery({
-          queryKey: ["listening-sets", developerMode.enabled],
-          queryFn: async () => {
-            const response = await fetch("/api/listening/sets", { cache: "no-store" })
-            if (!response.ok) throw new Error("Failed to load listening sets")
-            const result = await response.json() as { data?: ListeningDashboardSet[] }
-            return Array.isArray(result.data) ? result.data : []
-          },
-          staleTime: 2 * 60_000,
-          gcTime: 10 * 60_000,
-        }).catch(() => [] as ListeningDashboardSet[]),
-      ])
+      const listeningSetsPromise = queryClient.fetchQuery({
+        queryKey: ["listening-sets", developerMode.enabled],
+        queryFn: async () => {
+          const response = await fetch("/api/listening/sets", { cache: "no-store" })
+          if (!response.ok) throw new Error("Failed to load listening sets")
+          const result = await response.json() as { data?: ListeningDashboardSet[] }
+          return Array.isArray(result.data) ? result.data : []
+        },
+        staleTime: 2 * 60_000,
+        gcTime: 10 * 60_000,
+      }).catch(() => [] as ListeningDashboardSet[])
       queryClient.fetchQuery({
         queryKey: ["modul-overview"],
         queryFn: () => fetchModulOverview(),
@@ -493,23 +350,25 @@ export default function DashboardPage() {
         })
         .catch(() => setNextModule(null))
 
-      const [decksResult, allQuizScoresResult] = await Promise.all([
+      const [decksResult, allUserScoresResult] = await Promise.all([
         supa
           .from("flashcard_sets")
           .select("id, title, hsk_level")
           .eq("is_default", true)
           .order("hsk_level", { ascending: true })
           .order("id", { ascending: true }),
-        supa
-          .from("user_scores")
-          .select("key, score, updated_at")
-          .eq("user_id", user.id)
-          .eq("type", "quiz"),
+        allUserScoresPromise,
       ])
       const decks = decksResult.data
-      const allQuizScores = allQuizScoresResult.data
+      const allUserScores = allUserScoresResult.data ?? []
+      const allQuizScores = allUserScores.filter((row) => row.type === "quiz")
+      const kalScores = allUserScores.filter((row) => row.type === "kal")
+      const listeningScores = allUserScores.filter((row) => row.type === "listening_session")
+      const fcSessionKeys = new Set(
+        allUserScores.filter((row) => row.type === "fc_session").map((row) => row.key),
+      )
 
-      const [storySetsResult, storyQuizScoresResult, storyReadScoresResult, listeningScoresResult, listeningSets] = await currentStudyContentPromise
+      const listeningSets = await listeningSetsPromise
 
       const readyListeningSets = [...listeningSets]
         .filter((set) => set.is_unlocked && set.question_count >= 10)
@@ -517,7 +376,7 @@ export default function DashboardPage() {
           || left.sort_order - right.sort_order
           || left.title.localeCompare(right.title)
           || left.id.localeCompare(right.id))
-      const completedListeningSetIds = new Set((listeningScoresResult.data ?? [])
+      const completedListeningSetIds = new Set(listeningScores
         .map((score) => score.key.startsWith("set:") ? score.key.slice(4) : ""))
       const unfinishedListeningSets = readyListeningSets.filter((set) => !completedListeningSetIds.has(set.id))
       const resumableListeningSet = unfinishedListeningSets.find((set) => {
@@ -646,90 +505,21 @@ export default function DashboardPage() {
           : null) || firstIncompleteDeck || decks[0]
 
         if (targetHeroDeck) {
-          const [heroScoresResult, targetCards] = await Promise.all([
-            supa
-              .from("user_scores")
-              .select("type, score")
-              .eq("user_id", user.id)
-              .eq("key", String(targetHeroDeck.id))
-              .in("type", ["fc_session", "quiz"]),
-            targetHeroDeck.id === firstIncompleteDeck?.id && quotaCheckCards.length > 0
-              ? Promise.resolve({ data: quotaCheckCards, error: null })
-              : loadDeckCards(targetHeroDeck.id).then((data) => ({ data, error: null })),
-          ])
-          if (heroScoresResult.error) throw heroScoresResult.error
-          const heroScores = heroScoresResult.data
-          const cards = targetCards.data ?? []
-          const progressByCard = targetHeroDeck.id === firstIncompleteDeck?.id
-            ? quotaCheckProgress
-            : await loadProgressForCards(cards.map((card) => card.id))
-
-          const fcDone = heroScores?.some(s => s.type === "fc_session") ?? false
-          const maxQuizScore = heroScores
-            ?.filter(s => s.type === "quiz")
-            .reduce((max, s) => Math.max(max, s.score ?? 0), 0) ?? 0
-          const quizDone = maxQuizScore >= 80
-
-          let currentStep = 1
-          let stepName = "Flashcard"
-          let actionUrl = `/dashboard/flashcard/${targetHeroDeck.id}`
-
-          if (!fcDone) {
-            currentStep = 1
-            stepName = "Flashcard"
-            actionUrl = `/dashboard/flashcard/${targetHeroDeck.id}`
-          } else if (!quizDone) {
-            currentStep = 2
-            stepName = "Quiz Kosakata"
-            // Arahkan ke deck page (daftar kata), bukan langsung ke practice —
-            // biarkan user yang memutuskan dengan klik tombol latihan yang tersedia.
-            actionUrl = `/dashboard/flashcard/${targetHeroDeck.id}`
-          } else {
-            currentStep = 2
-            stepName = "Selesai"
-            actionUrl = `/dashboard/flashcard/${targetHeroDeck.id}`
-          }
-
-          const watermarkList: string[] = []
-
-          // Sertakan semua kosakata unik dari deck, termasuk kata satu karakter.
-          cards.forEach((c) => {
-            const h = c.hanzi?.trim()
-            if (h && !watermarkList.includes(h)) {
-              watermarkList.push(h)
-            }
-          })
-
-          // Fallback jika deck benar-benar kosong
-          if (watermarkList.length === 0) {
-            watermarkList.push("你好")
-          }
-
+          const fcDone = fcSessionKeys.has(String(targetHeroDeck.id))
+          const quizDone = (quizScoreByDeck.get(targetHeroDeck.id) ?? 0) >= 80
           const isDeckFinished = (hasCompletedDeckToday && targetHeroDeck.id === todayCompletedDeckId) || (fcDone && quizDone)
-          let percent = 0
-          if (isDeckFinished) {
-            percent = 100
-          } else if (fcDone) {
-            percent = 50
-          } else {
-            const cardDoneCount = cards.filter(c => {
-              return (progressByCard.get(c.id) ?? 0) >= 1
-            }).length
-            const cardRatio = cards.length > 0 ? cardDoneCount / cards.length : 0
-            percent = Math.min(45, Math.round(cardRatio * 50))
-          }
 
           setActiveDeckHero({
             id: targetHeroDeck.id,
             title: targetHeroDeck.title,
             hsk_level: targetHeroDeck.hsk_level,
-            currentStep,
+            currentStep: !fcDone ? 1 : 2,
             totalSteps: 2,
-            stepName,
+            stepName: !fcDone ? "Flashcard" : !quizDone ? "Quiz Kosakata" : "Selesai",
             remainingMinutes: 0,
-            percent,
-            watermarkList,
-            actionUrl,
+            percent: isDeckFinished ? 100 : fcDone ? 50 : 0,
+            watermarkList: [],
+            actionUrl: `/dashboard/flashcard/${targetHeroDeck.id}`,
             isCompletedToday: isDeckFinished,
           })
         }
@@ -738,7 +528,7 @@ export default function DashboardPage() {
 
       // Load next estafet (cumulative flashcard)
       setNextEstafet(null)
-      const [estafetSetsResult, readProgress, estafetQuizScoresResult] = await estafetDataPromise
+      const [estafetSetsResult, readProgress] = await estafetDataPromise
       const estafetSets = estafetSetsResult.data
       if (estafetSets && estafetSets.length > 0) {
         const itemCounts: Record<string, number> = {}
@@ -746,7 +536,7 @@ export default function DashboardPage() {
         estafetSets.forEach(set => {
           itemCounts[set.key] = set.hanzi_items?.[0]?.count ?? 0
         })
-        estafetQuizScoresResult.data?.forEach(row => {
+        kalScores.forEach(row => {
           if (typeof row.score === "number") estafetQuizScoreBySet.set(row.key, row.score)
         })
 
@@ -834,14 +624,9 @@ export default function DashboardPage() {
 
   const { data: stats = null, isLoading: statsLoading } = useQuery({
     queryKey: ["dashboard-stats"],
-    queryFn: () => fetchDashboardStats(),
-    staleTime: 60_000,
-    gcTime: 10 * 60_000,
-    enabled: !isGuest, // Disable query for guest users
-  })
-  const { data: learningPath = [] } = useQuery({
-    queryKey: ["dashboard-learning-path"],
-    queryFn: () => fetchLearningPath(),
+    queryFn: () => fetchDashboardStats({
+      onRefresh: (fresh) => queryClient.setQueryData(["dashboard-stats"], fresh),
+    }),
     staleTime: 60_000,
     gcTime: 10 * 60_000,
     enabled: !isGuest, // Disable query for guest users
@@ -919,7 +704,6 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     let active = true
-    let channel: ReturnType<typeof supa.channel> | null = null
     let refreshTimer: ReturnType<typeof setTimeout> | null = null
 
     const scheduleRefresh = () => {
@@ -943,43 +727,13 @@ export default function DashboardPage() {
     window.addEventListener(SRS_STATS_CHANGED_EVENT, refreshFromApp)
     window.addEventListener("storage", refreshFromAnotherTab)
 
-    void supa.auth.getSession().then(({ data: { session } }) => {
-      if (!active || !session?.user) return
-      channel = supa
-        .channel(`dashboard-srs-stats:${session.user.id}`)
-        .on("postgres_changes", {
-          event: "*",
-          schema: "public",
-          table: "user_card_progress",
-          filter: `user_id=eq.${session.user.id}`,
-        }, () => {
-          if (active) scheduleRefresh()
-        })
-        .on("postgres_changes", {
-          event: "*",
-          schema: "public",
-          table: "flashcard_cards",
-        }, () => {
-          if (active) scheduleRefresh()
-        })
-        .on("postgres_changes", {
-          event: "*",
-          schema: "public",
-          table: "flashcard_sets",
-        }, () => {
-          if (active) scheduleRefresh()
-        })
-        .subscribe()
-    }).catch((error) => console.error("Gagal menyiapkan pembaruan statistik kosakata:", error))
-
     return () => {
       active = false
       if (refreshTimer) clearTimeout(refreshTimer)
       window.removeEventListener(SRS_STATS_CHANGED_EVENT, refreshFromApp)
       window.removeEventListener("storage", refreshFromAnotherTab)
-      if (channel) void supa.removeChannel(channel)
     }
-  }, [supa, loadSrsStats])
+  }, [loadSrsStats])
 
   const hour = new Date().getHours()
   let GreetingIcon = Sun
@@ -1027,7 +781,6 @@ export default function DashboardPage() {
         alt={alt}
         fill
         sizes="(max-width: 767px) 80vw, (max-width: 1023px) 45vw, 25vw"
-        unoptimized
         draggable={false}
         className="object-cover object-center"
       />
@@ -1144,7 +897,7 @@ export default function DashboardPage() {
         <div className="contents relative lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/50 bg-card/60 sm:min-h-60 lg:order-none lg:min-h-64">
             <div className="pointer-events-none absolute inset-0 bg-black">
-              <Image src="/banner-dashboard.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="100vw" unoptimized className="object-cover object-center opacity-65" />
+              <Image src="/banner-dashboard.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="100vw" priority className="object-cover object-center opacity-65" />
               <div className="absolute inset-0 bg-black/20 dark:bg-black/35" />
             </div>
             <CardContent className="relative z-10 flex h-full min-h-40 flex-col justify-center gap-2 p-4 sm:min-h-60 sm:max-w-[52%] sm:gap-3 sm:p-7 lg:min-h-64">
