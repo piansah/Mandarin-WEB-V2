@@ -247,19 +247,54 @@ export function StoryDetailSheet({
   const [activeTab, setActiveTab] = React.useState<"tata_bahasa" | "kosakata">("tata_bahasa")
   const [openGrammarIdx, setOpenGrammarIdx] = React.useState<number | null>(null)
   const [copied, setCopied] = React.useState(false)
+  const [dragY, setDragY] = React.useState(0)
+  const [isDragging, setIsDragging] = React.useState(false)
+  const [entered, setEntered] = React.useState(false)
+  const [closing, setClosing] = React.useState(false)
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const dragRef = React.useRef({ active: false, startY: 0, startTime: 0, latestDy: 0 })
+  const closeTimerRef = React.useRef<number | null>(null)
   const { data: vocab, loading: vocabLoading } = useStoryVocab(story)
   const hasSentences = (vocab?.sentenceCount ?? 0) > 0
+
+  const closeWithAnimation = React.useCallback(() => {
+    if (closing) return
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setClosing(true)
+      setIsDragging(false)
+      setDragY(window.innerHeight)
+      closeTimerRef.current = window.setTimeout(() => {
+        onClose()
+      }, 260)
+      return
+    }
+    onClose()
+  }, [closing, onClose])
 
   React.useEffect(() => {
     setActiveTab("tata_bahasa")
     setOpenGrammarIdx(null)
     setCopied(false)
+    setDragY(0)
+    setIsDragging(false)
+    setClosing(false)
+    setEntered(false)
+    if (!story) return
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setEntered(true))
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current)
+    }
   }, [story?.id])
 
   React.useEffect(() => {
     if (!story) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
+      if (e.key === "Escape") closeWithAnimation()
     }
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
@@ -268,7 +303,83 @@ export function StoryDetailSheet({
       document.body.style.overflow = prevOverflow
       window.removeEventListener("keydown", onKeyDown)
     }
-  }, [story, onClose])
+  }, [story, closeWithAnimation])
+
+  const handlePointerStart = (e: React.PointerEvent) => {
+    if (closing || typeof window === "undefined" || window.innerWidth >= 1024) return
+    if (e.pointerType === "mouse" && e.button !== 0) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    dragRef.current = {
+      active: true,
+      startY: e.clientY,
+      startTime: Date.now(),
+      latestDy: 0,
+    }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!dragRef.current.active || closing) return
+    const dy = e.clientY - dragRef.current.startY
+    if (dy <= 0) {
+      dragRef.current.latestDy = 0
+      setIsDragging(false)
+      setDragY(0)
+      return
+    }
+    dragRef.current.latestDy = dy
+    setIsDragging(true)
+    setDragY(dy)
+  }
+
+  const handleTouchStart = (e: React.TouchEvent, fromHandle = false) => {
+    if (closing || typeof window === "undefined" || window.innerWidth >= 1024) return
+    if (e.touches.length !== 1) return
+    const atTop = fromHandle || (scrollRef.current?.scrollTop ?? 0) <= 0
+    if (!atTop) {
+      dragRef.current.active = false
+      return
+    }
+    dragRef.current = {
+      active: true,
+      startY: e.touches[0].clientY,
+      startTime: Date.now(),
+      latestDy: 0,
+    }
+  }
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!dragRef.current.active || closing) return
+    if ((scrollRef.current?.scrollTop ?? 0) > 0 && dragRef.current.latestDy <= 0) {
+      dragRef.current.active = false
+      return
+    }
+    const dy = e.touches[0].clientY - dragRef.current.startY
+    if (dy <= 0) {
+      dragRef.current.latestDy = 0
+      setIsDragging(false)
+      setDragY(0)
+      return
+    }
+    dragRef.current.latestDy = dy
+    setIsDragging(true)
+    setDragY(dy)
+  }
+
+  const handleTouchEnd = () => {
+    if (!dragRef.current.active || closing) return
+    const dy = dragRef.current.latestDy
+    const elapsed = Math.max(1, Date.now() - dragRef.current.startTime)
+    const velocity = dy / elapsed
+    dragRef.current.active = false
+    dragRef.current.latestDy = 0
+    setIsDragging(false)
+    if (dy > 110 || (dy > 45 && velocity > 0.55)) {
+      closeWithAnimation()
+    } else {
+      setDragY(0)
+    }
+  }
 
   if (!story) return null
 
@@ -291,34 +402,45 @@ export function StoryDetailSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm animate-in fade-in-0 duration-200 lg:items-center lg:p-6"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm transition-opacity duration-250 lg:items-center lg:p-6"
+      style={{
+        opacity: closing ? 0 : entered ? Math.max(0.2, 1 - dragY / 420) : 0,
+      }}
+      onClick={closeWithAnimation}
       role="dialog"
       aria-modal="true"
       aria-label={story.title_id}
     >
       <div
-        className="relative flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-border/60 bg-background shadow-2xl animate-in slide-in-from-bottom-6 duration-200 lg:h-[min(86dvh,740px)] lg:max-w-5xl lg:flex-row lg:rounded-3xl lg:border lg:zoom-in-95"
+        className="relative flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-border/60 bg-background shadow-2xl lg:!transform-none lg:h-[min(86dvh,740px)] lg:max-w-5xl lg:flex-row lg:rounded-3xl lg:border"
+        style={{
+          transform: !entered ? "translate3d(0,100%,0)" : `translate3d(0,${dragY}px,0)`,
+          transition: isDragging
+            ? "none"
+            : closing
+              ? "transform 260ms cubic-bezier(0.32, 0.72, 0, 1)"
+              : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
+          willChange: "transform",
+        }}
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => handleTouchStart(e, false)}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
       >
         {/* Mobile grab handle */}
-        <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center lg:hidden">
-          <span className="h-1 w-10 rounded-full bg-white/35" />
+        <div
+          className="absolute inset-x-0 top-0 z-20 flex h-8 cursor-grab touch-none select-none items-center justify-center active:cursor-grabbing lg:hidden"
+          onPointerDown={handlePointerStart}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handleTouchEnd}
+          onPointerCancel={handleTouchEnd}
+        >
+          <span className="h-1.5 w-12 rounded-full bg-foreground/25 dark:bg-white/40" />
         </div>
 
-        {/* Mobile close button */}
-        <button
-          type="button"
-          data-bottom-accent="off"
-          onClick={onClose}
-          aria-label="Tutup detail cerita"
-          className="absolute right-3.5 top-3.5 z-20 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/65 hover:text-white lg:hidden"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
         {/* Scrollable wrapper on mobile; pinned 2-col layout on desktop */}
-        <div className="flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <div ref={scrollRef} className="flex flex-1 flex-col overflow-y-auto overscroll-y-contain lg:flex-row lg:overflow-hidden">
           {/* Left column: ReadingMorphCard + action bar */}
           <div
             className="flex flex-col gap-3 p-4 pb-3 pt-7 lg:w-[390px] lg:shrink-0 lg:border-r lg:border-border/50 lg:p-5 lg:pt-5 xl:w-[420px]"
