@@ -15,7 +15,6 @@ import {
   SkipBack,
   SkipForward,
   SlidersHorizontal,
-  X,
 } from "lucide-react"
 import { PageLoader } from "@/components/page-loader"
 import { useStoryVocab } from "@/components/story-detail-sheet"
@@ -67,6 +66,79 @@ export default function CeritaBacaPage() {
   const [openGrammarIdx, setOpenGrammarIdx] = React.useState<number | null>(null)
   const [groupReady, setGroupReady] = React.useState(false)
   const [mobilePanelOpen, setMobilePanelOpen] = React.useState(false)
+  const [desktopPanelOpen, setDesktopPanelOpen] = React.useState(true)
+  const [panelDragY, setPanelDragY] = React.useState(0)
+  const [panelDragging, setPanelDragging] = React.useState(false)
+  const [panelEntered, setPanelEntered] = React.useState(false)
+  const [panelClosing, setPanelClosing] = React.useState(false)
+  const panelDragRef = React.useRef({ active: false, startY: 0, startTime: 0, latestDy: 0 })
+  const panelCloseTimerRef = React.useRef<number | null>(null)
+
+  const closeMobilePanel = React.useCallback(() => {
+    if (panelClosing || !mobilePanelOpen) return
+    setPanelClosing(true)
+    setPanelDragging(false)
+    setPanelDragY(typeof window !== "undefined" ? window.innerHeight : 600)
+    panelCloseTimerRef.current = window.setTimeout(() => {
+      setMobilePanelOpen(false)
+      setPanelClosing(false)
+      setPanelDragY(0)
+    }, 260)
+  }, [mobilePanelOpen, panelClosing])
+
+  React.useEffect(() => {
+    if (!mobilePanelOpen) {
+      setPanelEntered(false)
+      setPanelDragY(0)
+      setPanelDragging(false)
+      return
+    }
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setPanelEntered(true))
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      if (panelCloseTimerRef.current) window.clearTimeout(panelCloseTimerRef.current)
+    }
+  }, [mobilePanelOpen])
+
+  const handlePanelPointerStart = (e: React.PointerEvent) => {
+    if (panelClosing || (e.pointerType === "mouse" && e.button !== 0)) return
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    panelDragRef.current = { active: true, startY: e.clientY, startTime: Date.now(), latestDy: 0 }
+  }
+
+  const handlePanelPointerMove = (e: React.PointerEvent) => {
+    if (!panelDragRef.current.active || panelClosing) return
+    const dy = e.clientY - panelDragRef.current.startY
+    if (dy <= 0) {
+      panelDragRef.current.latestDy = 0
+      setPanelDragging(false)
+      setPanelDragY(0)
+      return
+    }
+    panelDragRef.current.latestDy = dy
+    setPanelDragging(true)
+    setPanelDragY(dy)
+  }
+
+  const handlePanelPointerEnd = () => {
+    if (!panelDragRef.current.active || panelClosing) return
+    const dy = panelDragRef.current.latestDy
+    const elapsed = Math.max(1, Date.now() - panelDragRef.current.startTime)
+    const velocity = dy / elapsed
+    panelDragRef.current.active = false
+    panelDragRef.current.latestDy = 0
+    setPanelDragging(false)
+    if (dy > 110 || (dy > 45 && velocity > 0.55)) {
+      closeMobilePanel()
+    } else {
+      setPanelDragY(0)
+    }
+  }
   const [liked, setLiked] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
 
@@ -126,6 +198,69 @@ export default function CeritaBacaPage() {
       cancelTTS()
     }
   }, [slug, supa])
+
+  const [coverColor, setCoverColor] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    const url = story?.cover_url
+    if (!url) {
+      setCoverColor(null)
+      return
+    }
+    let active = true
+    const img = new window.Image()
+    img.crossOrigin = "anonymous"
+    img.onload = () => {
+      if (!active) return
+      try {
+        const size = 24
+        const canvas = document.createElement("canvas")
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext("2d")
+        if (!ctx) return
+        ctx.drawImage(img, 0, 0, size, size)
+        const data = ctx.getImageData(0, 0, size, size).data
+        const buckets = new Map<string, { w: number; r: number; g: number; b: number }>()
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i]
+          const g = data[i + 1]
+          const b = data[i + 2]
+          const a = data[i + 3]
+          if (a < 180) continue
+          const max = Math.max(r, g, b)
+          const min = Math.min(r, g, b)
+          if (max < 35 || min > 225) continue
+          const sat = max === 0 ? 0 : (max - min) / max
+          const w = 0.25 + sat * 1.75
+          const key = `${Math.floor(r / 24)}-${Math.floor(g / 24)}-${Math.floor(b / 24)}`
+          const cur = buckets.get(key) ?? { w: 0, r: 0, g: 0, b: 0 }
+          cur.w += w
+          cur.r += r * w
+          cur.g += g * w
+          cur.b += b * w
+          buckets.set(key, cur)
+        }
+        let best: { w: number; r: number; g: number; b: number } | null = null
+        for (const bucket of buckets.values()) {
+          if (!best || bucket.w > best.w) best = bucket
+        }
+        if (best && best.w > 0) {
+          const hex = (n: number) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0")
+          setCoverColor(`#${hex(best.r / best.w)}${hex(best.g / best.w)}${hex(best.b / best.w)}`)
+        }
+      } catch {
+        setCoverColor(null)
+      }
+    }
+    img.onerror = () => {
+      if (active) setCoverColor(null)
+    }
+    img.src = url
+    return () => {
+      active = false
+    }
+  }, [story?.cover_url])
 
   // Smoothly scroll the active sentence into view.
   React.useEffect(() => {
@@ -377,7 +512,7 @@ export default function CeritaBacaPage() {
   const progressPct = total > 1 ? Math.round((index / (total - 1)) * 100) : 0
   const grammarNotes = Array.isArray(story.grammar_notes) ? story.grammar_notes : []
   const sizes = FONT_SIZE_CLASSES[fontSize]
-  const accentBg = story.accent_color || "#5b3b1e"
+  const accentBg = coverColor || story.accent_color || "#5b3b1e"
 
   return (
     <div
@@ -392,7 +527,7 @@ export default function CeritaBacaPage() {
           <div className="flex min-w-0 items-center gap-3.5">
             <div
               style={!story.cover_url ? { backgroundColor: accentBg } : undefined}
-              className="relative h-12 w-9 shrink-0 overflow-hidden rounded-[4px] rounded-l-[2px] border border-black/10 shadow-sm dark:border-white/15"
+              className="relative hidden h-12 w-9 shrink-0 overflow-hidden rounded-[4px] rounded-l-[2px] border border-black/10 shadow-sm sm:block dark:border-white/15"
             >
               {story.cover_url ? (
                 <Image
@@ -474,9 +609,17 @@ export default function CeritaBacaPage() {
       </header>
 
       {/* Main 2-column content */}
-      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-4 pb-32 pt-2 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <main
+        className={`mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-4 pb-32 pt-2 sm:px-8 ${
+          desktopPanelOpen ? "lg:grid-cols-[minmax(0,1fr)_340px]" : "lg:grid-cols-1"
+        }`}
+      >
         {/* Left: lyric-style line-by-line story */}
-        <section className="relative z-10 flex min-w-0 flex-col gap-2 py-4 lg:py-6">
+        <section
+          className={`relative z-10 flex min-w-0 flex-col gap-2 py-4 lg:py-6 ${
+            desktopPanelOpen ? "" : "lg:mx-auto lg:w-full lg:max-w-3xl"
+          }`}
+        >
           {sentences.map((s, i) => {
             const isActive = i === index
             return (
@@ -526,30 +669,50 @@ export default function CeritaBacaPage() {
           })}
         </section>
 
-        {/* Right: study panel (always visible on desktop, bottom sheet on mobile) */}
+        {/* Right: study panel (collapsible on desktop, bottom sheet on mobile) */}
         <aside
-          onClick={() => setMobilePanelOpen(false)}
+          onClick={closeMobilePanel}
+          style={
+            mobilePanelOpen
+              ? { opacity: panelClosing ? 0 : panelEntered ? Math.max(0.2, 1 - panelDragY / 420) : 0 }
+              : undefined
+          }
           className={
             mobilePanelOpen
-              ? "fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-xs lg:sticky lg:inset-auto lg:top-24 lg:z-10 lg:block lg:self-start lg:bg-transparent lg:backdrop-blur-none"
-              : "hidden lg:sticky lg:top-24 lg:z-10 lg:block lg:self-start"
+              ? `fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-xs transition-opacity duration-250 lg:sticky lg:inset-auto lg:top-24 lg:z-10 lg:self-start lg:bg-transparent lg:!opacity-100 lg:backdrop-blur-none ${
+                  desktopPanelOpen ? "lg:block" : "lg:hidden"
+                }`
+              : `hidden lg:sticky lg:top-24 lg:z-10 lg:self-start lg:!opacity-100 ${
+                  desktopPanelOpen ? "lg:block" : "lg:hidden"
+                }`
           }
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[75dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--reader-border)] bg-[var(--reader-surface)] p-4 pb-6 shadow-xl backdrop-blur-xl transition-colors duration-700 lg:max-h-[calc(100svh-12rem)] lg:rounded-2xl lg:border lg:pb-4 lg:shadow-[0_8px_30px_-14px_rgba(0,0,0,0.12)] dark:lg:shadow-[0_12px_32px_-14px_rgba(0,0,0,0.4)]"
+            style={
+              mobilePanelOpen
+                ? {
+                    transform: !panelEntered ? "translate3d(0,100%,0)" : `translate3d(0,${panelDragY}px,0)`,
+                    transition: panelDragging
+                      ? "none"
+                      : panelClosing
+                        ? "transform 260ms cubic-bezier(0.32, 0.72, 0, 1)"
+                        : "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    willChange: "transform",
+                  }
+                : undefined
+            }
+            className="flex max-h-[75dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[var(--reader-border)] bg-[var(--reader-surface)] p-4 pb-6 pt-2 shadow-xl backdrop-blur-xl transition-colors duration-700 lg:!transform-none lg:max-h-[calc(100svh-12rem)] lg:rounded-2xl lg:border lg:p-4 lg:pb-4 lg:shadow-[0_8px_30px_-14px_rgba(0,0,0,0.12)] dark:lg:shadow-[0_12px_32px_-14px_rgba(0,0,0,0.4)]"
           >
-            <div className="mb-3 flex items-center justify-between lg:hidden">
-              <span className="text-sm font-semibold text-foreground">Panel bacaan</span>
-              <button
-                type="button"
-                data-bottom-accent="off"
-                onClick={() => setMobilePanelOpen(false)}
-                aria-label="Tutup panel bacaan"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[var(--reader-subtle)] text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            {/* Mobile grab handle */}
+            <div
+              className="mb-2 flex h-7 w-full cursor-grab touch-none select-none items-center justify-center active:cursor-grabbing lg:hidden"
+              onPointerDown={handlePanelPointerStart}
+              onPointerMove={handlePanelPointerMove}
+              onPointerUp={handlePanelPointerEnd}
+              onPointerCancel={handlePanelPointerEnd}
+            >
+              <span className="h-1.5 w-12 rounded-full bg-foreground/25 dark:bg-white/40" />
             </div>
             {/* Segmented tabs (nested radii: rounded-2xl panel -> rounded-xl track -> rounded-lg tab) */}
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--reader-subtle)] p-1 transition-colors duration-700">
@@ -846,7 +1009,7 @@ export default function CeritaBacaPage() {
                   className="hidden h-9 w-7 rounded-[3px] object-cover ring-1 ring-black/10 sm:block dark:ring-white/10"
                 />
               )}
-              <span className="truncate text-xs font-medium tabular-nums text-foreground/90">
+              <span className="hidden truncate text-xs font-medium tabular-nums text-foreground/90 sm:inline">
                 Kalimat {index + 1} / {total}
               </span>
               <button
@@ -897,17 +1060,23 @@ export default function CeritaBacaPage() {
               </button>
             </div>
 
-            {/* Right: progress % on desktop, Panel toggle on mobile */}
+            {/* Right: Panel toggle */}
             <div className="flex items-center justify-end">
-              <span className="hidden text-xs font-medium tabular-nums text-muted-foreground lg:inline-block">
-                {progressPct}%
-              </span>
               <button
                 type="button"
                 data-bottom-accent="off"
-                onClick={() => setMobilePanelOpen((v) => !v)}
-                aria-expanded={mobilePanelOpen}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--reader-subtle)] px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground lg:hidden"
+                onClick={() => {
+                  if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+                    setDesktopPanelOpen((v) => !v)
+                  } else if (mobilePanelOpen) {
+                    closeMobilePanel()
+                  } else {
+                    setMobilePanelOpen(true)
+                  }
+                }}
+                aria-expanded={desktopPanelOpen || mobilePanelOpen}
+                aria-label="Panel baca"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--reader-subtle)] px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-[var(--reader-subtle-hover)] hover:text-foreground"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Panel</span>
