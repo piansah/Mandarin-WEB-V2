@@ -9,6 +9,12 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
 import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
@@ -17,6 +23,7 @@ import { TonePinyin } from "@/components/tone-pinyin"
 import { getListeningCharacterProfile, getMentionedListeningCharacters } from "@/lib/listening-characters"
 import { playErrorSound, playQuizCorrectSound } from "@/lib/audio-fx"
 import { cancelTTS, speakParagraph } from "@/lib/tts"
+import { createClient, getClientUserId } from "@/lib/supabase/browser"
 import { saveUserScore } from "@/lib/user-scores"
 import { useGuest } from "@/contexts/guest-context"
 
@@ -267,7 +274,8 @@ export function ListeningPracticeSession() {
   const [answersByQuestion, setAnswersByQuestion] = React.useState<Record<string, SavedAnswer>>({})
   const [progressRestored, setProgressRestored] = React.useState(false)
   const [checking, setChecking] = React.useState(false)
-  const [showPinyinAndMeaningStep, setShowPinyinAndMeaningStep] = React.useState(0)
+  const [showPinyin, setShowPinyin] = React.useState(false)
+  const [showMeaning, setShowMeaning] = React.useState(false)
   const [answerHintStep, setAnswerHintStep] = React.useState(0)
   const [transcriptVisible, setTranscriptVisible] = React.useState(false)
   const [rate, setRate] = React.useState(SPEEDS[0].rate)
@@ -280,6 +288,7 @@ export function ListeningPracticeSession() {
   const [savingScore, setSavingScore] = React.useState(false)
   const [scoreError, setScoreError] = React.useState<string | null>(null)
   const [xpEarned, setXpEarned] = React.useState<number | null>(null)
+  const [savedScore, setSavedScore] = React.useState<number | null>(null)
   const [finished, setFinished] = React.useState(false)
   const playbackRun = React.useRef(0)
   const playbackAbortRef = React.useRef<AbortController | null>(null)
@@ -304,6 +313,7 @@ export function ListeningPracticeSession() {
     setChecked(null)
     setCorrectCount(0)
     setAnswersByQuestion({})
+    setSavedScore(null)
     setFinished(false)
     setAnswerHintStep(0)
     fetch(`/api/listening/sets/${encodeURIComponent(setId)}`, { cache: "no-store" })
@@ -311,23 +321,61 @@ export function ListeningPracticeSession() {
         const result = await response.json().catch(() => null)
         if (!response.ok) throw new Error(result?.error ?? "Sesi gagal dimuat.")
         if (!isSessionData(result)) throw new Error("Format Sesi Latihan tidak valid.")
-        if (active) {
-          let stored: SavedListeningProgress | null = null
+        let stored: SavedListeningProgress | null = null
+        try {
+          stored = readSavedProgress(window.localStorage.getItem(`listening_practice:${setId}`), result.questions)
+        } catch {
+          stored = null
+        }
+        // Fallback ke skor DB jika localStorage kosong atau selesai tanpa detail jawaban (mis. buka dari perangkat lain).
+        let dbCompleted: { score: number; correctCount: number } | null = null
+        if (!stored || (stored.finished && Object.keys(stored.answers).length === 0)) {
           try {
-            stored = readSavedProgress(window.localStorage.getItem(`listening_practice:${setId}`), result.questions)
+            const supa = createClient()
+            const userId = await getClientUserId(supa)
+            if (userId) {
+              const { data: scoreRow } = await supa
+                .from("user_scores")
+                .select("score, meta")
+                .eq("user_id", userId)
+                .eq("type", "listening_session")
+                .eq("key", `set:${setId}`)
+                .maybeSingle()
+              if (scoreRow && typeof scoreRow.score === "number") {
+                const meta = scoreRow.meta && typeof scoreRow.meta === "object"
+                  ? (scoreRow.meta as Record<string, unknown>)
+                  : null
+                const metaCorrect = typeof meta?.correct_count === "number" && Number.isFinite(meta.correct_count)
+                  ? meta.correct_count
+                  : Math.round((scoreRow.score / 100) * result.questions.length)
+                dbCompleted = { score: scoreRow.score, correctCount: metaCorrect }
+              }
+            }
           } catch {
-            stored = null
+            dbCompleted = null
           }
-          const restoredIndex = stored?.index ?? 0
-          const currentQuestion = result.questions[restoredIndex]
-          const currentAnswer = currentQuestion ? stored?.answers[currentQuestion.id] : undefined
-          const restoredAnswers = stored?.answers ?? {}
-          setIndex(restoredIndex)
-          setAnswersByQuestion(restoredAnswers)
-          setChoice(currentAnswer?.choiceKey ?? null)
-          setChecked(currentAnswer?.checked ?? null)
-          setCorrectCount(Object.values(restoredAnswers).filter(answer => answer.checked?.correct).length)
-          setFinished(stored?.finished ?? false)
+        }
+        if (active) {
+          if (dbCompleted) {
+            setIndex(0)
+            setAnswersByQuestion({})
+            setChoice(null)
+            setChecked(null)
+            setCorrectCount(dbCompleted.correctCount)
+            setSavedScore(dbCompleted.score)
+            setFinished(true)
+          } else {
+            const restoredIndex = stored?.index ?? 0
+            const currentQuestion = result.questions[restoredIndex]
+            const currentAnswer = currentQuestion ? stored?.answers[currentQuestion.id] : undefined
+            const restoredAnswers = stored?.answers ?? {}
+            setIndex(restoredIndex)
+            setAnswersByQuestion(restoredAnswers)
+            setChoice(currentAnswer?.choiceKey ?? null)
+            setChecked(currentAnswer?.checked ?? null)
+            setCorrectCount(Object.values(restoredAnswers).filter(answer => answer.checked?.correct).length)
+            setFinished(stored?.finished ?? false)
+          }
           setData(result)
           setProgressRestored(true)
         }
@@ -367,8 +415,6 @@ export function ListeningPracticeSession() {
 
   const question = data?.questions[index]
   const total = data?.questions.length ?? 10
-  const showPinyin = showPinyinAndMeaningStep >= 1
-  const showMeaning = showPinyinAndMeaningStep >= 2
 
   function stopDialoguePlayback(keepWarmup = false) {
     playbackRun.current += 1
@@ -771,7 +817,8 @@ export function ListeningPracticeSession() {
     setIndex(current => current + 1)
     setChoice(savedAnswer?.choiceKey ?? null)
     setChecked(savedAnswer?.checked ?? null)
-    setShowPinyinAndMeaningStep(0)
+    setShowPinyin(false)
+    setShowMeaning(false)
     setAnswerHintStep(0)
     setTranscriptVisible(false)
   }
@@ -786,7 +833,8 @@ export function ListeningPracticeSession() {
     setIndex(current => current - 1)
     setChoice(savedAnswer?.choiceKey ?? null)
     setChecked(savedAnswer?.checked ?? null)
-    setShowPinyinAndMeaningStep(0)
+    setShowPinyin(false)
+    setShowMeaning(false)
     setAnswerHintStep(0)
     setTranscriptVisible(false)
   }
@@ -800,11 +848,13 @@ export function ListeningPracticeSession() {
     setChecked(null)
     setCorrectCount(0)
     setAnswersByQuestion({})
-    setShowPinyinAndMeaningStep(0)
+    setShowPinyin(false)
+    setShowMeaning(false)
     setAnswerHintStep(0)
     setTranscriptVisible(false)
     setSavingScore(false)
     setScoreError(null)
+    setSavedScore(null)
     setFinished(false)
   }
 
@@ -826,7 +876,7 @@ export function ListeningPracticeSession() {
   }
 
   if (!question) return null
-  const score = Math.round(correctCount / total * 100)
+  const score = savedScore ?? Math.round(correctCount / total * 100)
   const wrongCount = Math.max(0, total - correctCount)
   const scoreColor = score >= 80 ? "#34d399" : score >= 60 ? "#f59e0b" : "#f87171"
   const speakers = new Map(question.question_json.speakers.map((speaker, speakerIndex) => [speaker.id, { ...speaker, speakerIndex }]))
@@ -958,7 +1008,63 @@ export function ListeningPracticeSession() {
                   aria-label="Pertanyaan, ketuk untuk memutar audio"
                   title="Ketuk untuk memutar audio pertanyaan"
                 >
-                  <p className="text-xs font-medium text-muted-foreground">Pertanyaan</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-medium text-muted-foreground">Pertanyaan</p>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={
+                          showPinyin && showMeaning
+                            ? "Pengaturan tampilan: Pinyin dan Arti aktif"
+                            : showPinyin
+                              ? "Pengaturan tampilan: Pinyin aktif"
+                              : showMeaning
+                                ? "Pengaturan tampilan: Arti aktif"
+                                : "Atur tampilan Pinyin dan Arti"
+                        }
+                        title="Atur tampilan Pinyin dan Arti"
+                        className={buttonVariants({
+                          variant: "ghost",
+                          size: showPinyin || showMeaning ? "sm" : "icon",
+                          className: `-mr-1 -mt-1 h-8 shrink-0 rounded-full hover:bg-primary/15 hover:text-primary aria-expanded:bg-primary/15 aria-expanded:text-primary data-popup-open:bg-primary/15 data-popup-open:text-primary ${
+                            showPinyin || showMeaning
+                              ? "bg-primary/15 px-2.5 text-primary hover:bg-primary/25 hover:text-primary"
+                              : "size-8"
+                          }`,
+                        })}
+                      >
+                        {showPinyin && showMeaning ? (
+                          <span className="text-[11px] font-bold leading-none">PY·ID</span>
+                        ) : showPinyin ? (
+                          <span className="text-[11px] font-bold leading-none">PY</span>
+                        ) : showMeaning ? (
+                          <span className="text-[11px] font-bold leading-none">ID</span>
+                        ) : (
+                          <Languages className="size-4" />
+                        )}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="w-48"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <DropdownMenuCheckboxItem
+                          checked={showPinyin}
+                          onCheckedChange={(checked) => setShowPinyin(Boolean(checked))}
+                          closeOnClick={false}
+                        >
+                          Tampilkan Pinyin
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={showMeaning}
+                          onCheckedChange={(checked) => setShowMeaning(Boolean(checked))}
+                          closeOnClick={false}
+                        >
+                          Tampilkan Arti
+                        </DropdownMenuCheckboxItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                   <p className="mt-1.5 text-lg font-normal leading-relaxed">{question.question_json.prompt.hanzi}</p>
                   {showPinyin && question.question_json.prompt.pinyin && <p className="mt-1 text-sm font-medium"><TonePinyin text={question.question_json.prompt.pinyin} /></p>}
                   {showMeaning && question.question_json.prompt.translation_id && <p className="mt-1 text-sm text-muted-foreground">{question.question_json.prompt.translation_id}</p>}
@@ -1033,18 +1139,6 @@ export function ListeningPracticeSession() {
                 </div>
                 {transcriptVisible && (
                   <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      data-bottom-accent="off"
-                      aria-label={showPinyinAndMeaningStep === 0 ? "Tampilkan pinyin" : showPinyinAndMeaningStep === 1 ? "Tampilkan arti" : "Sembunyikan semua"}
-                      title={showPinyinAndMeaningStep === 0 ? "Tampilkan pinyin" : showPinyinAndMeaningStep === 1 ? "Tampilkan arti" : "Sembunyikan semua"}
-                      onClick={() => setShowPinyinAndMeaningStep(step => (step + 1) % 3)}
-                      className={`rounded-full ${showPinyinAndMeaningStep > 0 ? "bg-primary/15 text-primary hover:bg-primary/25 hover:text-primary" : ""}`}
-                    >
-                      <Languages className="size-4" />
-                    </Button>
                     <Button type="button" variant="ghost" size="icon" data-bottom-accent="off" className="rounded-full" aria-label="Sembunyikan percakapan" onClick={() => setTranscriptVisible(false)}>
                       <EyeOff className="size-4" />
                     </Button>
