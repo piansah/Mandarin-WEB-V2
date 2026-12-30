@@ -2,7 +2,7 @@
 
 Dokumen ini merinci fitur **Forum Komunitas** di `/dashboard/forum` dan `/dashboard/forum/[threadId]`.
 
-> **Status Dokumen:** Selesai & ditutup (diarsipkan 30 Des 2026). Fitur inti Forum (2 panel desktop, balasan Threads dengan auto-mention, Edit/Hapus post & balasan, pil Gelar penulis, 4 jenis kartu share berwarna soft + pratinjau lencana, serta Update Terbaru berbasis kode) telah selesai. Integrasi notifikasi real-time ke lonceng header (Fase 4) dilacak terpisah di `02-notification-forum-devnews-plan.md`.
+> **Status Dokumen:** Selesai & ditutup (diarsipkan 30 Des 2026). Fitur inti Forum (2 panel desktop, balasan Threads dengan auto-mention, Edit/Hapus post & balasan, pil Gelar penulis, 4 jenis kartu share berwarna soft + pratinjau lencana, serta Update Terbaru berbasis kode) telah selesai. Integrasi notifikasi ke lonceng header juga telah selesai & diarsipkan di [notification-forum-devnews-plan.md](./notification-forum-devnews-plan.md).
 
 ---
 

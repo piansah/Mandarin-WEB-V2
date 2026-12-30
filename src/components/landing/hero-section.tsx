@@ -57,7 +57,7 @@ export function HeroSection() {
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link href="/dashboard">
             <Button size="lg" className="h-11 rounded-full px-6 text-sm font-semibold">
-              Mulai gratis
+              Mulai tanpa akun
               <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
             </Button>
           </Link>
