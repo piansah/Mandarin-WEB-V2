@@ -119,7 +119,7 @@ export interface UserProfile {
   quizCompleted: number
 }
 
-function calculateLevel(xp: number): number {
+export function calculateLevel(xp: number): number {
   if (xp < 1000) return Math.min(10, Math.floor(xp / 100) + 1)
   if (xp < 5000) return Math.min(20, Math.floor((xp - 1000) / 400) + 11)
   if (xp < 15000) return Math.min(30, Math.floor((xp - 5000) / 1000) + 21)
@@ -127,7 +127,7 @@ function calculateLevel(xp: number): number {
   return Math.min(100, Math.floor((xp - 50000) / 10000) + 41)
 }
 
-function getTitleForLevel(level: number, unlockedTiers: Tier[]): string {
+export function getTitleForLevel(level: number, unlockedTiers: Tier[]): string {
   const highestTier = getHighestUnlockedTier(unlockedTiers)
   const tierTitles = TITLES[highestTier] || TITLES.pemula
   

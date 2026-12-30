@@ -14,6 +14,7 @@ import { speakMandarin } from "@/lib/tts"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { saveUserScore } from "@/lib/user-scores"
 import { fetchWordExamplesForWords } from "@/lib/word-example-fallback"
 import styles from "./page.module.css"
@@ -511,6 +512,12 @@ export default function NadaPracticePage() {
           mode="overlay"
           title="Latihan Selesai"
           subtitle={`${total} soal dijawab`}
+          shareMeta={{
+            sessionType: "Latihan Nada",
+            title: deckTitle,
+            subtitle: `${total} soal dijawab`,
+            hskLevel: extractHskLevel(deckLevel),
+          }}
           accuracy={pct}
           accuracyColor={ringColor}
           stats={[

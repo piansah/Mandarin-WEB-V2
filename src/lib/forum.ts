@@ -4,6 +4,8 @@
 
 import { createClient, getClientUserId } from "@/lib/supabase/browser"
 import { isAdmin as checkIsAdmin } from "@/lib/auth-roles"
+import { normalizeUnlockedTiers } from "@/lib/tier-unlock"
+import { calculateLevel, getTitleForLevel } from "@/lib/user-profile"
 import type { ResultSfxTone } from "@/lib/answer-sfx"
 import type { Json } from "@/lib/database.types"
 
@@ -28,6 +30,7 @@ export type ForumSessionSnapshot = {
   cover_url?: string | null
   title_zh?: string | null
   story_slug?: string | null
+  accent_color?: string | null
   achievement_kind?: "title" | "badge" | null
 }
 
@@ -36,6 +39,7 @@ export type ForumAuthor = {
   display_name: string
   avatar_url: string | null
   is_admin: boolean
+  title: string | null
 }
 
 export type ForumThread = {
@@ -84,8 +88,8 @@ export const FORUM_CATEGORIES: ReadonlyArray<{
   },
   {
     value: "hasil",
-    label: "Hasil Latihan",
-    shortLabel: "Hasil Latihan",
+    label: "Pencapaian",
+    shortLabel: "Pencapaian",
     placeholderBody: "Ceritakan bagian yang paling menantang, kosakata yang masih sering keliru, atau minta masukan dari teman lain...",
   },
   {
@@ -129,10 +133,17 @@ const DEFAULT_AUTHOR: ForumAuthor = {
   display_name: "Pelajar",
   avatar_url: null,
   is_admin: false,
+  title: null,
 }
 
 export function getCategoryLabel(category: ForumCategory): string {
   return FORUM_CATEGORIES.find((c) => c.value === category)?.label ?? "Tanya & Diskusi"
+}
+
+export function extractHskLevel(text?: string | null): number | null {
+  if (!text) return null
+  const match = text.match(/\bhsk\s*([1-6])\b/i)
+  return match ? Number(match[1]) : null
 }
 
 export function deriveThreadTitle(body: string): string {
@@ -285,6 +296,15 @@ export function sanitizeSessionSnapshot(raw: unknown): ForumSessionSnapshot | nu
     }
   }
 
+  const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+  let accentColor: string | null = null
+  if (typeof record.accent_color === "string") {
+    const trimmed = record.accent_color.trim()
+    if (HEX_COLOR_RE.test(trimmed)) {
+      accentColor = trimmed
+    }
+  }
+
   const achievementKind: "title" | "badge" | null =
     record.achievement_kind === "title" || record.achievement_kind === "badge"
       ? record.achievement_kind
@@ -305,6 +325,7 @@ export function sanitizeSessionSnapshot(raw: unknown): ForumSessionSnapshot | nu
     ...(coverUrl ? { cover_url: coverUrl } : {}),
     ...(titleZh ? { title_zh: titleZh } : {}),
     ...(storySlug ? { story_slug: storySlug } : {}),
+    ...(accentColor ? { accent_color: accentColor } : {}),
     ...(achievementKind ? { achievement_kind: achievementKind } : {}),
   }
 }
@@ -366,17 +387,77 @@ async function resolveAuthors(
     const chunk = uniqueIds.slice(i, i + 100)
     const { data } = await supa.rpc("get_forum_authors", { p_user_ids: chunk })
     if (Array.isArray(data)) {
-      for (const row of data as ForumAuthor[]) {
+      for (const row of data as Array<{
+        user_id: string
+        display_name: string
+        avatar_url: string | null
+        is_admin: boolean
+        total_xp?: number | null
+        unlocked_tiers?: string[] | null
+      }>) {
+        const isAdminAuthor = Boolean(row.is_admin)
         map.set(row.user_id, {
           user_id: row.user_id,
           display_name: row.display_name || "Pelajar",
           avatar_url: row.avatar_url ?? null,
-          is_admin: Boolean(row.is_admin),
+          is_admin: isAdminAuthor,
+          title: getTitleForLevel(
+            calculateLevel(row.total_xp ?? 0),
+            normalizeUnlockedTiers(row.unlocked_tiers),
+          ),
         })
       }
     }
   }
   return map
+}
+
+const STORY_HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+
+async function hydrateMissingStoryAccents(
+  supa: ReturnType<typeof createClient>,
+  snapshots: Array<ForumSessionSnapshot | null>,
+): Promise<void> {
+  const missingSlugs = [
+    ...new Set(
+      snapshots
+        .filter((s): s is ForumSessionSnapshot => Boolean(s?.story_slug && !s.accent_color))
+        .map((s) => s.story_slug as string),
+    ),
+  ]
+  if (missingSlugs.length === 0) return
+
+  try {
+    const { data } = await (supa as unknown as {
+      from: (t: string) => {
+        select: (c: string) => {
+          in: (k: string, v: string[]) => Promise<{
+            data: Array<{ slug: string; accent_color: string | null }> | null
+          }>
+        }
+      }
+    })
+      .from("stories")
+      .select("slug, accent_color")
+      .in("slug", missingSlugs)
+
+    if (!Array.isArray(data) || data.length === 0) return
+    const accentBySlug = new Map<string, string>()
+    for (const row of data) {
+      const color = typeof row.accent_color === "string" ? row.accent_color.trim() : ""
+      if (row.slug && STORY_HEX_COLOR_RE.test(color)) {
+        accentBySlug.set(row.slug, color)
+      }
+    }
+    for (const snap of snapshots) {
+      if (snap?.story_slug && !snap.accent_color) {
+        const matched = accentBySlug.get(snap.story_slug)
+        if (matched) snap.accent_color = matched
+      }
+    }
+  } catch {
+    // Abaikan jika lookup warna buku gagal; kartu memakai warna fallback.
+  }
 }
 
 function escapeIlikePattern(raw: string): string {
@@ -497,6 +578,11 @@ export async function fetchForumThreads(params: {
     liked_by_me: likedSet.has(row.id),
   }))
 
+  await hydrateMissingStoryAccents(
+    supa,
+    threads.map((t) => t.session_snapshot),
+  )
+
   return { threads, hasMore, currentUserId, isAdmin: adminFlag }
 }
 
@@ -553,6 +639,8 @@ export async function fetchForumThreadDetail(threadId: string): Promise<{
     liked_by_me: Boolean(likeRes.data),
   }
 
+  await hydrateMissingStoryAccents(supa, [thread.session_snapshot])
+
   const replies: ForumReply[] = replyRows.map((row) => ({
     ...row,
     author: authorMap.get(row.author_id) ?? { ...DEFAULT_AUTHOR, user_id: row.author_id },
@@ -603,6 +691,27 @@ export async function createForumThread(input: {
 
   if (error) throw new Error(error.message)
   return String(data.id)
+}
+
+export function isForumEdited(createdAt: string, updatedAt: string): boolean {
+  const createdMs = new Date(createdAt).getTime()
+  const updatedMs = new Date(updatedAt).getTime()
+  return Number.isFinite(createdMs) && Number.isFinite(updatedMs) && updatedMs - createdMs > 5000
+}
+
+export async function updateForumThread(threadId: string, body: string): Promise<void> {
+  const trimmed = body.trim()
+  if (trimmed.length < 5) throw new Error("Isi tulisan minimal 5 karakter")
+  if (trimmed.length > 5000) throw new Error("Isi tulisan maksimal 5000 karakter")
+  const title = deriveThreadTitle(trimmed)
+  if (title.length < 3) throw new Error("Isi tulisan minimal 3 karakter")
+
+  const supa = createClient()
+  const { error } = await supa
+    .from("forum_threads")
+    .update({ body: trimmed, title })
+    .eq("id", threadId)
+  if (error) throw new Error(error.message)
 }
 
 export async function deleteForumThread(threadId: string): Promise<void> {
@@ -662,6 +771,18 @@ export async function createForumReply(input: {
 
   if (error) throw new Error(error.message)
   return String(data.id)
+}
+
+export async function updateForumReply(replyId: string, body: string): Promise<void> {
+  const validated = validateReplyInput(body)
+  if (!validated.ok) throw new Error(validated.error)
+
+  const supa = createClient()
+  const { error } = await supa
+    .from("forum_replies")
+    .update({ body: validated.value, updated_at: new Date().toISOString() })
+    .eq("id", replyId)
+  if (error) throw new Error(error.message)
 }
 
 export async function deleteForumReply(replyId: string): Promise<void> {

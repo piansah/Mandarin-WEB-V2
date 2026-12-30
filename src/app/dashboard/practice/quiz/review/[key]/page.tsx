@@ -14,6 +14,7 @@ import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { shuffle } from "@/lib/array-utils"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { FullscreenLoader } from "@/components/page-loader"
 import { Button } from "@/components/ui/button"
 import {
@@ -565,9 +566,14 @@ export default function CumulativeQuizPracticePage() {
         wrapperClassName="flashcard-result"
         title="Sesi Selesai"
         subtitle={isDbOnly && !hasDbMeta ? undefined : `${totalCount} soal dijawab`}
+        shareMeta={{
+          sessionType: "Quiz Kalimat",
+          title: quizTitle || "Quiz Kalimat",
+          subtitle: isDbOnly && !hasDbMeta ? (quizSub || null) : `${totalCount} soal dijawab`,
+          hskLevel: extractHskLevel(quizTitle) ?? extractHskLevel(quizSub),
+        }}
         accuracy={pct}
         accuracyColor={pctColor}
-        silent={isDbOnly}
         stats={
           isDbOnly && !hasDbMeta
             ? undefined

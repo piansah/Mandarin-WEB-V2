@@ -42,6 +42,22 @@ export const ANNOUNCEMENT_TAG_META: Record<
 // Urutkan dari yang paling baru di atas.
 export const ANNOUNCEMENTS: ReadonlyArray<AnnouncementItem> = [
   {
+    id: "pusat-notifikasi-forum-dan-pencapaian",
+    version: "v2.5",
+    tag: "fitur",
+    date: "2026-12-30",
+    dateLabel: "30 Des 2026",
+    shortDate: "30 Des",
+    title: "Pusat Notifikasi Forum & Pencapaian",
+    summary:
+      "Ikon lonceng di bagian atas sekarang dilengkapi pusat notifikasi 2 tab supaya kamu tidak melewatkan interaksi di Forum, badge atau gelar baru, serta update terbaru dari Journey.",
+    highlights: [
+      "Tab Pencapaian & Update merangkum riwayat badge atau gelar baru sekaligus pengumuman rilis terbaru",
+      "Tab Forum memberi tahu saat postinganmu disukai, dibalas, ditandai sebagai Jawaban Terbaik, atau saat status saran diperbarui",
+      "Badge angka belum dibaca, klik langsung ke halaman terkait, dan tombol Tandai dibaca per tab",
+    ],
+  },
+  {
     id: "forum-komunitas-dan-statistik-baru",
     version: "v2.4",
     tag: "fitur",
@@ -57,10 +73,6 @@ export const ANNOUNCEMENTS: ReadonlyArray<AnnouncementItem> = [
       "Tab khusus Tips Belajar serta Saran & Masukan dengan status tinjauan tim",
       "Perbaikan grafik aktivitas 7 hari dan penyeragaman tampilan halaman Statistik",
     ],
-    cta: {
-      label: "Kirim Saran & Masukan",
-      href: "/dashboard/forum?tab=saran",
-    },
   },
   {
     id: "latihan-mendengarkan-dan-cerita-interaktif",

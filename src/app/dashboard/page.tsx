@@ -1350,7 +1350,7 @@ export default function DashboardPage() {
               </div>
               <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm overflow-hidden">
                 <CardContent className="p-0 divide-y divide-border/50">
-                  {ANNOUNCEMENTS.slice(0, 3).map((item) => (
+                  {ANNOUNCEMENTS.slice(0, 5).map((item) => (
                     <Link
                       key={item.id}
                       href={`/dashboard/forum?announcement=${item.id}`}

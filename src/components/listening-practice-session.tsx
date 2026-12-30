@@ -18,6 +18,7 @@ import {
 import { PracticeHeader } from "@/components/practice-header"
 import { PageLoader } from "@/components/page-loader"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { TonePinyin } from "@/components/tone-pinyin"
@@ -890,6 +891,12 @@ export function ListeningPracticeSession() {
           mode="overlay"
           title={score >= 80 ? "Sesi Selesai" : score >= 60 ? "Lumayan!" : "Terus Berlatih!"}
           subtitle={`${data.set.title} · ${total} soal dijawab${savingScore ? " · menyimpan…" : ""}`}
+          shareMeta={{
+            sessionType: "Latihan Mendengarkan",
+            title: data.set.title,
+            subtitle: [data.set.topic, `${total} soal dijawab`].filter(Boolean).join(" · "),
+            hskLevel: data.set.hsk_level ?? extractHskLevel(data.set.level),
+          }}
           xpEarned={xpEarned}
           statusNote={scoreError ? <p className="mt-1 text-xs text-destructive">{scoreError}</p> : null}
           accuracy={score}

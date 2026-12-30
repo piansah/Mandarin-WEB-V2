@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   deriveThreadTitle,
+  extractHskLevel,
   formatForumRelativeTime,
   sanitizeSessionSnapshot,
   validateReplyInput,
@@ -99,6 +100,28 @@ describe("sanitizeSessionSnapshot", () => {
     })
     expect(unsafe?.story_slug).toBeUndefined()
     expect(unsafe?.cover_url).toBeUndefined()
+
+    const hex6 = sanitizeSessionSnapshot({
+      session_type: "Membaca Cerita",
+      title: "Test",
+      accent_color: " #5b3b1e ",
+      accuracy: 100,
+    })
+    const hex3 = sanitizeSessionSnapshot({
+      session_type: "Membaca Cerita",
+      title: "Test",
+      accent_color: "#abc",
+      accuracy: 100,
+    })
+    const badColor = sanitizeSessionSnapshot({
+      session_type: "Membaca Cerita",
+      title: "Test",
+      accent_color: "red; background:url(javascript:alert(1))",
+      accuracy: 100,
+    })
+    expect(hex6?.accent_color).toBe("#5b3b1e")
+    expect(hex3?.accent_color).toBe("#abc")
+    expect(badColor?.accent_color).toBeUndefined()
   })
 
   it("preserves valid achievement_kind and strips arbitrary values", () => {
@@ -136,6 +159,15 @@ describe("sanitizeSessionSnapshot", () => {
     expect(invalidSnap?.achievement_kind).toBeUndefined()
     expect(inferredTitleSnap?.achievement_kind).toBe("title")
     expect(inferredBadgeSnap?.achievement_kind).toBe("badge")
+  })
+})
+
+describe("extractHskLevel", () => {
+  it("extracts HSK levels 1-6 and rejects invalid values", () => {
+    expect(extractHskLevel("HSK 1 - Pemula")).toBe(1)
+    expect(extractHskLevel("Latihan hsk6")).toBe(6)
+    expect(extractHskLevel("HSK 9")).toBeNull()
+    expect(extractHskLevel(null)).toBeNull()
   })
 })
 

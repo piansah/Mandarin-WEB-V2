@@ -21,6 +21,13 @@ export type SessionResultStat = {
   tone: ResultSfxTone
 }
 
+export type SessionResultShareMeta = {
+  sessionType: string
+  title?: string
+  subtitle?: string | null
+  hskLevel?: number | null
+}
+
 export type SessionResultCardProps = {
   title: string
   subtitle?: React.ReactNode
@@ -37,6 +44,7 @@ export type SessionResultCardProps = {
   wrapperClassName?: string
   silent?: boolean
   hideShare?: boolean
+  shareMeta?: SessionResultShareMeta
 }
 
 const CARD_BASE_CLASS =
@@ -74,6 +82,7 @@ export function SessionResultCard({
   wrapperClassName,
   silent = false,
   hideShare = false,
+  shareMeta,
 }: SessionResultCardProps) {
   const router = useRouter()
   const clampedAccuracy = Math.max(0, Math.min(100, Math.round(accuracy)))
@@ -383,16 +392,24 @@ export function SessionResultCard({
 
         <div className="w-full">{actions}</div>
 
-        {mode !== "inline" && !hideShare && (
+        {!hideShare && (mode !== "inline" || Boolean(shareMeta)) && (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => {
               saveForumShareDraft({
-                session_type: accuracyLabel === "Akurasi" ? "Latihan" : accuracyLabel,
-                title,
-                subtitle: typeof subtitle === "string" ? subtitle : null,
+                session_type:
+                  shareMeta?.sessionType ??
+                  (accuracyLabel === "Akurasi" ? "Latihan" : accuracyLabel),
+                title: shareMeta?.title?.trim() || title,
+                subtitle:
+                  shareMeta?.subtitle !== undefined
+                    ? shareMeta.subtitle
+                    : typeof subtitle === "string"
+                      ? subtitle
+                      : null,
+                hsk_level: shareMeta?.hskLevel ?? null,
                 accuracy: clampedAccuracy,
                 xp_earned: xpEarned ?? null,
                 stats: statsList,

@@ -1,4 +1,6 @@
-# 04 — Rencana Fitur Membaca / Cerita Interaktif
+# Rencana Fitur Membaca / Cerita Interaktif
+
+> **Status Dokumen:** Selesai & ditutup (diarsipkan 30 Des 2026). Kuis pemahaman (`story_questions` / `cerita_quiz`) tetap dicatat sebagai rencana opsional di Bagian 5.
 
 Rencana pengembangan ulang fitur **Membaca (Cerita Interaktif)** terinspirasi dari referensi perpustakaan cerita HSK: katalog dengan rak **Lanjutkan membaca**, **Bisa dibaca sekarang**, dan kategori cerita; halaman detail cerita lengkap dengan hero cover, sinopsis, **Kosakata di cerita ini**, **Tata bahasa**, dan **Ulasan pembaca**.
 

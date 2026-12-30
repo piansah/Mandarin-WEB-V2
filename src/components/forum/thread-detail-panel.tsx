@@ -12,13 +12,13 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
-  ExternalLink,
   Flag,
   Heart,
   Loader2,
   Lock,
   MessageCircle,
   MoreHorizontal,
+  Pencil,
   Pin,
   Trash2,
   Unlock,
@@ -53,10 +53,13 @@ import {
   fetchForumThreadDetail,
   formatForumRelativeTime,
   getCategoryLabel,
+  isForumEdited,
   markThreadSolved,
   moderateForumThread,
   reportForumContent,
   toggleForumLike,
+  updateForumReply,
+  updateForumThread,
   type ForumFeedbackStatus,
   type ForumReply,
 } from "@/lib/forum"
@@ -156,7 +159,17 @@ export function ThreadDetailPanel({
   const [modBusy, setModBusy] = React.useState(false)
   const [deletingThread, setDeletingThread] = React.useState(false)
   const [confirmDeleteThread, setConfirmDeleteThread] = React.useState(false)
+  const [editingThread, setEditingThread] = React.useState(false)
+  const [editThreadBody, setEditThreadBody] = React.useState("")
+  const [editThreadBusy, setEditThreadBusy] = React.useState(false)
+  const [editThreadError, setEditThreadError] = React.useState<string | null>(null)
+  const editThreadRef = React.useRef<HTMLTextAreaElement>(null)
   const [deletingReplyId, setDeletingReplyId] = React.useState<string | null>(null)
+  const [editingReplyId, setEditingReplyId] = React.useState<string | null>(null)
+  const [editReplyBody, setEditReplyBody] = React.useState("")
+  const [editReplyBusy, setEditReplyBusy] = React.useState(false)
+  const [editReplyError, setEditReplyError] = React.useState<string | null>(null)
+  const editReplyRef = React.useRef<HTMLTextAreaElement>(null)
   const [actionMessage, setActionMessage] = React.useState<string | null>(null)
 
   const [reportTarget, setReportTarget] = React.useState<{
@@ -203,15 +216,21 @@ export function ThreadDetailPanel({
     requestAnimationFrame(() => replyInputRef.current?.focus())
   }
 
-  const openInlineReply = (replyId: string) => {
+  const openInlineReply = (replyId: string, authorName: string) => {
     setInlineError(null)
     if (activeReplyId === replyId) {
       setActiveReplyId(null)
       return
     }
-    setInlineBody("")
+    const mention = `@${authorName} `
+    setInlineBody(mention)
     setActiveReplyId(replyId)
-    requestAnimationFrame(() => inlineInputRef.current?.focus())
+    requestAnimationFrame(() => {
+      const el = inlineInputRef.current
+      if (!el) return
+      el.focus()
+      el.setSelectionRange(mention.length, mention.length)
+    })
   }
 
   const refreshDetailAndList = async () => {
@@ -261,13 +280,23 @@ export function ThreadDetailPanel({
     }
   }
 
-  const submitInlineReply = async (parentReplyId: string) => {
+  const hasInlineReplyText = (raw: string, authorName: string): boolean => {
+    const trimmed = raw.trim()
+    if (!trimmed) return false
+    const prefix = `@${authorName}`
+    const withoutPrefix = trimmed.toLowerCase().startsWith(prefix.toLowerCase())
+      ? trimmed.slice(prefix.length).trim()
+      : trimmed
+    return withoutPrefix.length > 0
+  }
+
+  const submitInlineReply = async (parentReplyId: string, authorName: string) => {
     if (!thread || sendingInline) return
     if (!currentUserId) {
       router.push("/login")
       return
     }
-    if (!inlineBody.trim()) return
+    if (!hasInlineReplyText(inlineBody, authorName)) return
     setInlineError(null)
     setSendingInline(true)
     try {
@@ -332,6 +361,63 @@ export function ThreadDetailPanel({
       setActionMessage(err instanceof Error ? err.message : "Gagal menghapus topik")
       setDeletingThread(false)
       setConfirmDeleteThread(false)
+    }
+  }
+
+  const handleOpenEditThread = () => {
+    if (!thread) return
+    setEditThreadBody(thread.body)
+    setEditThreadError(null)
+    setEditingThread(true)
+  }
+
+  const handleSaveEditThread = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!thread || editThreadBusy) return
+    if (editThreadBody.trim().length < 5) {
+      setEditThreadError("Isi tulisan minimal 5 karakter.")
+      editThreadRef.current?.focus()
+      return
+    }
+    setEditThreadError(null)
+    setEditThreadBusy(true)
+    try {
+      await updateForumThread(thread.id, editThreadBody)
+      await refreshDetailAndList()
+      setEditingThread(false)
+    } catch (err) {
+      setEditThreadError(err instanceof Error ? err.message : "Gagal menyimpan perubahan")
+    } finally {
+      setEditThreadBusy(false)
+    }
+  }
+
+  const handleOpenEditReply = (reply: ForumReply) => {
+    setActiveReplyId(null)
+    setEditingReplyId(reply.id)
+    setEditReplyBody(reply.body)
+    setEditReplyError(null)
+    requestAnimationFrame(() => editReplyRef.current?.focus())
+  }
+
+  const handleSaveEditReply = async (replyId: string) => {
+    if (editReplyBusy) return
+    if (editReplyBody.trim().length < 2) {
+      setEditReplyError("Balasan minimal 2 karakter.")
+      editReplyRef.current?.focus()
+      return
+    }
+    setEditReplyError(null)
+    setEditReplyBusy(true)
+    try {
+      await updateForumReply(replyId, editReplyBody)
+      await refreshDetailAndList()
+      setEditingReplyId(null)
+      setEditReplyBody("")
+    } catch (err) {
+      setEditReplyError(err instanceof Error ? err.message : "Gagal menyimpan balasan")
+    } finally {
+      setEditReplyBusy(false)
     }
   }
 
@@ -491,24 +577,34 @@ export function ThreadDetailPanel({
         {/* Right content column */}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span className="truncate text-sm font-medium text-foreground">
-                {reply.author.display_name}
-              </span>
-              {reply.author.is_admin && (
-                <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                  Admin
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="truncate text-sm font-medium text-foreground">
+                  {reply.author.display_name}
                 </span>
-              )}
-              <span className="text-xs text-muted-foreground">
-                {formatForumRelativeTime(reply.created_at)}
-              </span>
-              {isSolved && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                  Jawaban terbaik
+                {reply.author.is_admin && (
+                  <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                    Admin
+                  </span>
+                )}
+                {isSolved && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    Jawaban terbaik
+                  </span>
+                )}
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                {reply.author.title && (
+                  <span className="inline-flex shrink-0 items-center rounded-md border border-amber-600/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-none font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
+                    {reply.author.title}
+                  </span>
+                )}
+                <span className="text-xs text-muted-foreground">
+                  {formatForumRelativeTime(reply.created_at)}
+                  {isForumEdited(reply.created_at, reply.updated_at) ? " · diedit" : ""}
                 </span>
-              )}
+              </div>
             </div>
 
             {hasReplyMenu && (
@@ -538,8 +634,14 @@ export function ThreadDetailPanel({
                       Laporkan
                     </DropdownMenuItem>
                   )}
-                  {canDeleteReply && (canMarkSolved || canReportReply) && (
+                  {(isReplyAuthor || canDeleteReply) && (canMarkSolved || canReportReply) && (
                     <DropdownMenuSeparator />
+                  )}
+                  {isReplyAuthor && (
+                    <DropdownMenuItem onClick={() => handleOpenEditReply(reply)}>
+                      <Pencil className="mr-2 h-3.5 w-3.5" />
+                      Edit
+                    </DropdownMenuItem>
                   )}
                   {canDeleteReply && (
                     <DropdownMenuItem
@@ -556,18 +658,93 @@ export function ThreadDetailPanel({
             )}
           </div>
 
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/95">
-            {opts.mentionName && (
-              <span className="mr-1 font-medium text-primary">@{opts.mentionName}</span>
-            )}
-            {reply.body}
-          </p>
+          {editingReplyId === reply.id ? (
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleSaveEditReply(reply.id)
+              }}
+              className="mt-1.5 flex flex-col gap-1.5"
+            >
+              <Textarea
+                ref={editReplyRef}
+                value={editReplyBody}
+                onChange={(e) => {
+                  setEditReplyBody(e.target.value.slice(0, 3000))
+                  if (editReplyError) setEditReplyError(null)
+                }}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault()
+                    void handleSaveEditReply(reply.id)
+                  } else if (e.key === "Escape") {
+                    setEditingReplyId(null)
+                    setEditReplyError(null)
+                  }
+                }}
+                rows={2}
+                maxLength={3000}
+                aria-invalid={Boolean(editReplyError)}
+                className="min-h-[56px] max-h-40 resize-y rounded-xl border-border/60 bg-muted/25 px-3 py-2 text-sm leading-snug"
+              />
+              {editReplyError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {editReplyError}
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={editReplyBusy}
+                  className="h-7 rounded-full px-3.5 text-xs"
+                >
+                  {editReplyBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    "Simpan"
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={editReplyBusy}
+                  onClick={() => {
+                    setEditingReplyId(null)
+                    setEditReplyError(null)
+                  }}
+                  className="h-7 rounded-full px-3 text-xs text-muted-foreground"
+                >
+                  Batal
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/95">
+              {(() => {
+                if (!opts.mentionName) return reply.body
+                const trimmed = reply.body.trimStart()
+                const mentionPrefix = `@${opts.mentionName}`
+                const displayBody = trimmed.toLowerCase().startsWith(mentionPrefix.toLowerCase())
+                  ? trimmed.slice(mentionPrefix.length).trimStart()
+                  : reply.body
+                return (
+                  <>
+                    <span className="mr-1 font-medium text-primary">{mentionPrefix}</span>
+                    {displayBody}
+                  </>
+                )
+              })()}
+            </p>
+          )}
 
-          {canReplyHere && (
+          {canReplyHere && editingReplyId !== reply.id && (
             <button
               type="button"
               data-bottom-accent="off"
-              onClick={() => openInlineReply(reply.id)}
+              onClick={() => openInlineReply(reply.id, reply.author.display_name)}
               className="mt-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               {activeReplyId === reply.id ? "Batal" : "Balas"}
@@ -578,7 +755,7 @@ export function ThreadDetailPanel({
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                void submitInlineReply(reply.id)
+                void submitInlineReply(reply.id, reply.author.display_name)
               }}
               className="mt-2.5 flex flex-col gap-1.5"
             >
@@ -590,7 +767,7 @@ export function ThreadDetailPanel({
                   onKeyDown={(e) => {
                     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                       e.preventDefault()
-                      void submitInlineReply(reply.id)
+                      void submitInlineReply(reply.id, reply.author.display_name)
                     } else if (e.key === "Escape") {
                       setActiveReplyId(null)
                     }
@@ -603,7 +780,7 @@ export function ThreadDetailPanel({
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={!inlineBody.trim() || sendingInline}
+                  disabled={!hasInlineReplyText(inlineBody, reply.author.display_name) || sendingInline}
                   className="h-8 shrink-0 rounded-full px-3.5 text-xs"
                 >
                   {sendingInline ? (
@@ -704,16 +881,24 @@ export function ThreadDetailPanel({
             </DropdownMenuItem>
           </>
         )}
-        {canDeleteThread && (
+        {(isThreadAuthor || canDeleteThread) && (
           <>
             {(isAdmin || canReportThread) && <DropdownMenuSeparator />}
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setConfirmDeleteThread(true)}
-            >
-              <Trash2 className="mr-2 h-3.5 w-3.5" />
-              Hapus
-            </DropdownMenuItem>
+            {isThreadAuthor && (
+              <DropdownMenuItem onClick={handleOpenEditThread}>
+                <Pencil className="mr-2 h-3.5 w-3.5" />
+                Edit
+              </DropdownMenuItem>
+            )}
+            {canDeleteThread && (
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setConfirmDeleteThread(true)}
+              >
+                <Trash2 className="mr-2 h-3.5 w-3.5" />
+                Hapus
+              </DropdownMenuItem>
+            )}
           </>
         )}
       </DropdownMenuContent>
@@ -795,10 +980,7 @@ export function ThreadDetailPanel({
                 const directParent = child.parent_reply_id
                   ? repliesById.get(child.parent_reply_id)
                   : null
-                const mentionName =
-                  directParent && directParent.id !== group.root.id
-                    ? directParent.author.display_name
-                    : null
+                const mentionName = directParent ? directParent.author.display_name : null
                 return renderReplyRow(child, {
                   isChild: true,
                   showConnector: idx < group.children.length - 1,
@@ -814,9 +996,81 @@ export function ThreadDetailPanel({
 
   const dialogsNode = (
     <>
+      {/* Edit thread dialog */}
+      <Dialog
+        open={editingThread}
+        onOpenChange={(open) => {
+          if (!open && !editThreadBusy) {
+            setEditingThread(false)
+            setEditThreadError(null)
+          }
+        }}
+      >
+        <DialogContent className="w-[calc(100%-2rem)] max-w-lg p-5 sm:max-w-lg sm:p-6">
+          <DialogHeader>
+            <DialogTitle>Edit post</DialogTitle>
+            <DialogDescription>
+              Perbarui tulisanmu lalu simpan perubahan.
+            </DialogDescription>
+          </DialogHeader>
+          <form noValidate onSubmit={handleSaveEditThread} className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex justify-end">
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {editThreadBody.length}/5000
+                </span>
+              </div>
+              <Textarea
+                ref={editThreadRef}
+                value={editThreadBody}
+                onChange={(e) => {
+                  setEditThreadBody(e.target.value.slice(0, 5000))
+                  if (editThreadError) setEditThreadError(null)
+                }}
+                rows={5}
+                maxLength={5000}
+                aria-invalid={Boolean(editThreadError)}
+                className="resize-y"
+              />
+              {editThreadError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {editThreadError}
+                </p>
+              )}
+            </div>
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={editThreadBusy}
+                onClick={() => {
+                  setEditingThread(false)
+                  setEditThreadError(null)
+                }}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={editThreadBusy}>
+                {editThreadBusy ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : (
+                  "Simpan"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Delete thread confirmation dialog */}
       <Dialog open={confirmDeleteThread} onOpenChange={setConfirmDeleteThread}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-sm p-5 sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Hapus post ini?</DialogTitle>
             <DialogDescription>
@@ -851,23 +1105,30 @@ export function ThreadDetailPanel({
           if (!open && !reportBusy) setReportTarget(null)
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md p-5 sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Laporkan konten</DialogTitle>
             <DialogDescription>
               Jelaskan secara singkat kenapa konten ini perlu ditinjau moderator.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmitReport} className="flex flex-col gap-3">
+          <form onSubmit={handleSubmitReport} noValidate className="flex flex-col gap-3">
             <Textarea
               value={reportReason}
-              onChange={(e) => setReportReason(e.target.value.slice(0, 500))}
+              onChange={(e) => {
+                setReportReason(e.target.value.slice(0, 500))
+                if (reportError) setReportError(null)
+              }}
               placeholder="Contoh: spam, kata kasar, atau informasi tidak relevan..."
               rows={3}
               maxLength={500}
-              required
+              aria-invalid={Boolean(reportError)}
             />
-            {reportError && <p className="text-xs text-destructive">{reportError}</p>}
+            {reportError && (
+              <p role="alert" className="text-xs text-destructive">
+                {reportError}
+              </p>
+            )}
             <DialogFooter className="gap-2">
               <Button
                 type="button"
@@ -933,7 +1194,9 @@ export function ThreadDetailPanel({
           </Link>
           <span className="truncate text-xs text-muted-foreground">
             {getCategoryLabel(thread.category)}
-            {thread.hsk_level != null ? ` · HSK ${thread.hsk_level}` : ""}
+            {thread.hsk_level != null && !thread.session_snapshot
+              ? ` · HSK ${thread.hsk_level}`
+              : ""}
           </span>
         </div>
       )}
@@ -955,23 +1218,6 @@ export function ThreadDetailPanel({
 
       {/* Unified Threads container */}
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-        {/* Embedded header strip */}
-        {embedded && (
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
-            <span className="truncate font-medium">
-              {getCategoryLabel(thread.category)}
-              {thread.hsk_level != null ? ` · HSK ${thread.hsk_level}` : ""}
-            </span>
-            <Link
-              href={`/dashboard/forum/${thread.id}`}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Buka penuh
-              <ExternalLink className="h-3 w-3" />
-            </Link>
-          </div>
-        )}
-
         <div className={embedded ? "lg:max-h-[calc(100vh-9.5rem)] lg:overflow-y-auto" : ""}>
           {/* Main post */}
           <article className="p-4 sm:p-5">
@@ -988,20 +1234,32 @@ export function ThreadDetailPanel({
                     {getInitials(thread.author.display_name)}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-sm font-medium text-foreground">
                       {thread.author.display_name}
                     </span>
                     {thread.author.is_admin && (
-                      <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                      <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                         Admin
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-muted-foreground">
-                    {formatForumRelativeTime(thread.created_at)}
-                  </span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    {thread.author.title && (
+                      <span className="inline-flex shrink-0 items-center rounded-md border border-amber-600/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-none font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
+                        {thread.author.title}
+                      </span>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      {formatForumRelativeTime(thread.created_at)}
+                      {isForumEdited(thread.created_at, thread.updated_at) ? " · diedit" : ""}{" "}
+                      · {getCategoryLabel(thread.category)}
+                      {thread.hsk_level != null && !thread.session_snapshot
+              ? ` · HSK ${thread.hsk_level}`
+              : ""}
+                    </span>
+                  </div>
                 </div>
               </div>
 

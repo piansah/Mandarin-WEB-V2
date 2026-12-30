@@ -1447,6 +1447,48 @@ export type Database = {
         }
         Relationships: []
       }
+      user_notifications: {
+        Row: {
+          actor_id: string | null
+          body: string | null
+          category: string
+          created_at: string
+          dedupe_key: string | null
+          href: string
+          id: string
+          is_read: boolean
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          body?: string | null
+          category: string
+          created_at?: string
+          dedupe_key?: string | null
+          href: string
+          id?: string
+          is_read?: boolean
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string | null
+          category?: string
+          created_at?: string
+          dedupe_key?: string | null
+          href?: string
+          id?: string
+          is_read?: boolean
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_search_history: {
         Row: {
           created_at: string | null
@@ -1542,6 +1584,8 @@ export type Database = {
           avatar_url: string | null
           display_name: string
           is_admin: boolean
+          total_xp: number
+          unlocked_tiers: string[] | null
           user_id: string
         }[]
       }
