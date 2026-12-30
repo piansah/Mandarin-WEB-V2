@@ -96,6 +96,7 @@ export default function CeritaCatalogPage() {
   const [coversTimedOut, setCoversTimedOut] = React.useState(false)
   const userIdRef = React.useRef<string | null>(null)
   const pendingFavoriteIdsRef = React.useRef<Set<string>>(new Set())
+  const handledStoryParamRef = React.useRef(false)
 
   const {
     data: stories = [],
@@ -252,6 +253,17 @@ export default function CeritaCatalogPage() {
       setSelectedHsk(0)
     }
   }, [hskLevels, selectedHsk])
+
+  // Open the default metadata sheet when navigated from a Forum story card (?story=<slug>).
+  React.useEffect(() => {
+    if (typeof window === "undefined" || stories.length === 0 || handledStoryParamRef.current) return
+    const slug = new URLSearchParams(window.location.search).get("story")?.trim()
+    handledStoryParamRef.current = true
+    if (!slug) return
+    const matched = stories.find((s) => s.slug === slug)
+    if (matched) setSelectedStory(matched)
+    window.history.replaceState({}, "", "/dashboard/cerita")
+  }, [stories])
 
   const filtered = React.useMemo(
     () => (selectedHsk === 0 ? stories : stories.filter((s) => s.hsk_level === selectedHsk)),
@@ -516,13 +528,14 @@ export default function CeritaCatalogPage() {
           )
         })()}
 
-        <StoryDetailSheet
-          story={selectedStory}
-          liked={selectedStory ? favoriteIds.has(selectedStory.id) : false}
-          onToggleFavorite={(story, e) => void toggleFavorite(story, e)}
-          onClose={() => setSelectedStory(null)}
-        />
       </div>
+
+      <StoryDetailSheet
+        story={selectedStory}
+        liked={selectedStory ? favoriteIds.has(selectedStory.id) : false}
+        onToggleFavorite={(story, e) => void toggleFavorite(story, e)}
+        onClose={() => setSelectedStory(null)}
+      />
     </>
   )
 }

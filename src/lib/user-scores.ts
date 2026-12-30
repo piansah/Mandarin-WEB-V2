@@ -1,5 +1,6 @@
 import { createClient, getClientUserId } from "@/lib/supabase/browser"
 import { localDateString } from "@/lib/local-date"
+import type { Json } from "@/lib/database.types"
 
 // Harus sinkron dengan `type` yang dikenali di
 // supabase/functions/get-user-stats/index.ts
@@ -333,4 +334,54 @@ export async function saveHanziReadProgress(setKey: string, completedIds: number
 
   if (error) throw error
   emitProgressChanged()
+}
+
+export type QuizScoreMeta = {
+  correct: number
+  wrong: number
+  skip: number
+  total: number
+}
+
+export function parseQuizScoreMeta(meta: unknown): QuizScoreMeta | null {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null
+  const m = meta as Record<string, unknown>
+  const { correct, wrong, skip, total } = m
+  if (
+    typeof correct !== "number" || !Number.isFinite(correct) ||
+    typeof wrong !== "number" || !Number.isFinite(wrong) ||
+    typeof skip !== "number" || !Number.isFinite(skip) ||
+    typeof total !== "number" || !Number.isFinite(total)
+  ) {
+    return null
+  }
+  if (correct < 0 || wrong < 0 || skip < 0 || total <= 0) return null
+  return {
+    correct: Math.round(correct),
+    wrong: Math.round(wrong),
+    skip: Math.round(skip),
+    total: Math.round(total),
+  }
+}
+
+/** Backfill missing `meta` stats silently without touching score or claiming daily streak. */
+export async function backfillUserScoreMeta(
+  type: ScoreType,
+  key: string,
+  meta: QuizScoreMeta,
+): Promise<void> {
+  try {
+    const supa = createClient()
+    const userId = await getClientUserId(supa)
+    if (!userId) return
+    await supa
+      .from("user_scores")
+      .update({ meta: meta as unknown as Json })
+      .eq("user_id", userId)
+      .eq("type", type)
+      .eq("key", key)
+      .is("meta", null)
+  } catch {
+    // Abaikan kegagalan jaringan sementara karena backfill bersifat silent.
+  }
 }

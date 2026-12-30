@@ -383,7 +383,7 @@ function ModuleCard({ module: mod }: { module: ModulModuleSummary }) {
   const cardBody = (
     <CardContent className="p-5 flex flex-col h-full">
       <div className="flex justify-between items-start mb-4">
-        <Badge variant="secondary" className="bg-foreground text-background rounded-full hover:bg-foreground hover:text-background">
+        <Badge variant="secondary" className="bg-primary/10 text-primary rounded-full tabular-nums hover:bg-primary/10 hover:text-primary">
           {mod.level.code.replace("hsk", "").toUpperCase()}/{mod.orderIndex}
         </Badge>
         {mod.status === "active" && mod.progressPercent > 0 ? (

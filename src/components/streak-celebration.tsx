@@ -62,6 +62,7 @@ export function StreakCelebration() {
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) setCelebration(null) }}>
       <DialogContent
         showCloseButton={false}
+        data-streak-celebration={open ? "open" : undefined}
         overlayClassName={isRevealing ? styles.revealBackdrop : styles.igniteBackdrop}
         className={`!fixed !inset-0 !left-0 !top-0 !z-[100] !grid !h-dvh !w-screen !max-w-none !-translate-x-0 !-translate-y-0 !gap-0 !overflow-hidden !rounded-none !border-0 !bg-transparent !p-0 !text-foreground !ring-0 !duration-300 ${isRevealing ? styles.revealPopup : styles.ignitePopup}`}
       >

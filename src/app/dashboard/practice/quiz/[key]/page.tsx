@@ -12,7 +12,7 @@ import { speakMandarin } from "@/lib/tts"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
 import { PageLoader, FullscreenLoader } from "@/components/page-loader"
-import { deleteUserScore, saveUserScore } from "@/lib/user-scores"
+import { backfillUserScoreMeta, deleteUserScore, parseQuizScoreMeta, saveUserScore, type QuizScoreMeta } from "@/lib/user-scores"
 import { generateQuizFromCards, type QuizQuestion as GeneratedQuizQuestion, type Card } from "@/lib/quiz-generator"
 import { shuffle } from "@/lib/array-utils"
 import { Button } from "@/components/ui/button"
@@ -192,6 +192,7 @@ export default function QuizPage() {
   // Skor dari database saja (tidak ada detail jawaban) — dipakai saat user
   // membuka quiz di device baru tapi sudah pernah selesai di device lain.
   const [dbOnlyScore, setDbOnlyScore] = React.useState<number | null>(null)
+  const [dbOnlyMeta, setDbOnlyMeta] = React.useState<QuizScoreMeta | null>(null)
 
   const [filterOpen, setFilterOpen] = React.useState(false)
   const filterRef = React.useRef<HTMLDivElement>(null)
@@ -302,7 +303,7 @@ export default function QuizPage() {
       if (!cancelled && user) {
         const { data } = await supa
           .from("user_scores")
-          .select("score")
+          .select("score, meta")
           .eq("user_id", user.id)
           .eq("type", "quiz")
           .eq("key", key)
@@ -312,11 +313,25 @@ export default function QuizPage() {
 
       if (!cancelled && (existingQuiz?.submitted || dbScore)) {
         if (existingQuiz?.submitted && Array.isArray(existingQuiz?.allQ) && existingQuiz.allQ.length > 0) {
+          const localAnswered = (existingQuiz.answered ?? {}) as Answered
+          if (!isPersonal && dbScore && !parseQuizScoreMeta(dbScore.meta)) {
+            const answeredCount = Object.keys(localAnswered).length
+            const correctCount = Object.values(localAnswered).filter(Boolean).length
+            const totalCount = existingQuiz.allQ.length
+            if (answeredCount > 0 && totalCount > 0) {
+              void backfillUserScoreMeta("quiz", key, {
+                correct: correctCount,
+                wrong: answeredCount - correctCount,
+                skip: totalCount - answeredCount,
+                total: totalCount,
+              })
+            }
+          }
           // Ada detail jawaban lokal -> tampilkan dengan detail
           setQuizTitle(deckTitle)
           setQuizSub(deckSub)
           setAllQ(hydrateQuizAnswerDetails(existingQuiz.allQ, cards))
-          setAnswered(existingQuiz.answered ?? {})
+          setAnswered(localAnswered)
           setSubmitted(true)
           setLoading(false)
           return
@@ -330,6 +345,7 @@ export default function QuizPage() {
         setQuizSub(deckSub)
         setAllQ(internalQuiz)
         setDbOnlyScore(dbScore ? dbScore.score : (existingQuiz?.score ?? null))
+        setDbOnlyMeta(dbScore ? parseQuizScoreMeta(dbScore.meta) : null)
         setSubmitted(true)
         setLoading(false)
         return
@@ -440,7 +456,12 @@ export default function QuizPage() {
     if (saved[storageKey]) { saved[storageKey].submitted = true; localStorage.setItem("hsk_quiz_state", JSON.stringify(saved)) }
     // Calculate percentage based on answered questions
     const pct = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0
-    saveUserScore("quiz", key, pct).catch(() => { })
+    saveUserScore("quiz", key, pct, {
+      correct: totalCorrect,
+      wrong: totalAnswered - totalCorrect,
+      skip: totalQuestions - totalAnswered,
+      total: totalQuestions,
+    }).catch(() => { })
 
     // Keep localStorage for permanent history (don't delete)
   }
@@ -462,6 +483,7 @@ export default function QuizPage() {
     }
 
     setDbOnlyScore(null)
+    setDbOnlyMeta(null)
     setAnswered({})
     setSubmitted(false)
 
@@ -542,8 +564,13 @@ export default function QuizPage() {
   /* ── Result screen helper ── */
   const renderQuizResult = (mode: "overlay" | "page") => {
     const isDbOnly = dbOnlyScore !== null && totalAnswered === 0
-    const skip = isDbOnly ? 0 : totalQuestions - totalAnswered
-    const wrong = isDbOnly ? 0 : totalAnswered - totalCorrect
+    const hasDbMeta = isDbOnly && dbOnlyMeta !== null
+    const correct = isDbOnly ? (dbOnlyMeta?.correct ?? 0) : totalCorrect
+    const skip = isDbOnly ? (dbOnlyMeta?.skip ?? 0) : totalQuestions - totalAnswered
+    const wrong = isDbOnly ? (dbOnlyMeta?.wrong ?? 0) : totalAnswered - totalCorrect
+    const answeredCount = isDbOnly
+      ? (dbOnlyMeta ? dbOnlyMeta.correct + dbOnlyMeta.wrong : 0)
+      : totalAnswered
     const pct = isDbOnly
       ? dbOnlyScore
       : totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0
@@ -554,15 +581,15 @@ export default function QuizPage() {
       <SessionResultCard
         mode={mode}
         title={grade}
-        subtitle={isDbOnly ? undefined : `${totalAnswered} soal dijawab`}
+        subtitle={isDbOnly && !hasDbMeta ? undefined : `${answeredCount} soal dijawab`}
         accuracy={pct}
         accuracyColor={pctColor}
         silent={isDbOnly}
         stats={
-          isDbOnly
+          isDbOnly && !hasDbMeta
             ? undefined
             : [
-                { label: "Benar", value: totalCorrect, tone: "positive" },
+                { label: "Benar", value: correct, tone: "positive" },
                 { label: "Salah", value: wrong, tone: "negative" },
                 { label: "Dilewati", value: skip, tone: "warn" },
               ]

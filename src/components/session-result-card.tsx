@@ -1,8 +1,11 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
-import { Zap } from "lucide-react"
+import { Share2, Zap } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { saveForumShareDraft } from "@/lib/forum"
 import {
   playCategoryLandSfx,
   playCounterTickSfx,
@@ -33,6 +36,7 @@ export type SessionResultCardProps = {
   mode?: "overlay" | "page" | "inline"
   wrapperClassName?: string
   silent?: boolean
+  hideShare?: boolean
 }
 
 const CARD_BASE_CLASS =
@@ -69,7 +73,9 @@ export function SessionResultCard({
   mode = "overlay",
   wrapperClassName,
   silent = false,
+  hideShare = false,
 }: SessionResultCardProps) {
+  const router = useRouter()
   const clampedAccuracy = Math.max(0, Math.min(100, Math.round(accuracy)))
   const resolvedColor =
     accuracyColor ??
@@ -376,6 +382,29 @@ export function SessionResultCard({
         )}
 
         <div className="w-full">{actions}</div>
+
+        {mode !== "inline" && !hideShare && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              saveForumShareDraft({
+                session_type: accuracyLabel === "Akurasi" ? "Latihan" : accuracyLabel,
+                title,
+                subtitle: typeof subtitle === "string" ? subtitle : null,
+                accuracy: clampedAccuracy,
+                xp_earned: xpEarned ?? null,
+                stats: statsList,
+              })
+              router.push("/dashboard/forum?share=1")
+            }}
+            className="-mt-3 w-full gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Bagikan ke Forum
+          </Button>
+        )}
       </div>
     </motion.div>
   )

@@ -3,27 +3,33 @@
 import * as React from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import {
+  BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   Heart,
+  Loader2,
   Pause,
   Play,
   Share2,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
+  Zap,
 } from "lucide-react"
 import { PageLoader } from "@/components/page-loader"
 import { useStoryVocab } from "@/components/story-detail-sheet"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { Badge } from "@/components/ui/badge"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { useSupabase } from "@/hooks/use-supabase"
 import { getClientUserId } from "@/lib/supabase/browser"
 import { cancelTTS, hydrateGroupStoredTts, preloadStoredTts, speakMandarin } from "@/lib/tts"
+import { saveForumShareDraft } from "@/lib/forum"
+import { emitProgressChanged, saveUserScore } from "@/lib/user-scores"
 import type { StoryMetadata } from "@/lib/stories"
 
 type StorySentence = {
@@ -51,7 +57,14 @@ const FONT_SIZE_CLASSES: Record<FontSizeKey, { hanzi: string; pinyin: string; ar
 export default function CeritaBacaPage() {
   const params = useParams<{ key: string }>()
   const slug = params?.key ?? ""
+  const router = useRouter()
   const supa = useSupabase()
+  const [finishing, setFinishing] = React.useState(false)
+  const [finishResult, setFinishResult] = React.useState<{
+    xpEarned: number
+    alreadyCompleted: boolean
+    isGuest: boolean
+  } | null>(null)
 
   const [story, setStory] = React.useState<StoryMetadata | null>(null)
   const [sentences, setSentences] = React.useState<StorySentence[]>([])
@@ -330,6 +343,68 @@ export default function CeritaBacaPage() {
     playTokenRef.current += 1
     cancelTTS()
     setIsPlaying(false)
+  }
+
+  async function handleFinishReading() {
+    if (!story || sentences.length === 0 || finishing) return
+    stopPlayback()
+    setFinishing(true)
+    try {
+      const { data: userData } = await supa.auth.getUser()
+      const userId = userData.user?.id
+      if (userId) {
+        await (supa as unknown as {
+          from: (t: string) => {
+            upsert: (row: Record<string, unknown>, opts?: { onConflict?: string }) => Promise<unknown>
+          }
+        })
+          .from("story_progress")
+          .upsert(
+            {
+              user_id: userId,
+              story_id: story.id,
+              last_sentence_index: sentences.length,
+              total_sentences: sentences.length,
+              is_completed: true,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id,story_id" },
+          )
+      }
+
+      const res = await saveUserScore("cerita", story.slug, 100, {
+        title: story.title_id,
+        title_zh: story.title_zh,
+        hsk_level: story.hsk_level,
+        sentence_count: sentences.length,
+      })
+      if (!res.error) {
+        emitProgressChanged()
+      }
+      setFinishResult({
+        xpEarned: res.xpEarned ?? 0,
+        alreadyCompleted: Boolean(res.skipped),
+        isGuest: res.error === "not-authenticated",
+      })
+    } finally {
+      setFinishing(false)
+    }
+  }
+
+  function handleShareStoryToForum() {
+    if (!story) return
+    saveForumShareDraft({
+      session_type: "Membaca Cerita",
+      title: story.title_id,
+      title_zh: story.title_zh,
+      subtitle: `${sentences.length} kalimat · ${story.category}`,
+      hsk_level: story.hsk_level,
+      accuracy: 100,
+      xp_earned: finishResult && finishResult.xpEarned > 0 ? finishResult.xpEarned : 36,
+      cover_url: story.cover_url,
+      story_slug: story.slug,
+    })
+    router.push("/dashboard/forum?share=1")
   }
 
   async function playFrom(startIdx: number) {
@@ -667,6 +742,35 @@ export default function CeritaBacaPage() {
               </button>
             )
           })}
+
+          {/* End-of-story completion trigger */}
+          <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-5 text-center backdrop-blur-sm">
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-semibold text-foreground">Akhir cerita</p>
+              <p className="text-xs text-muted-foreground">
+                Tandai selesai untuk klaim XP dan bagikan ke Forum
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={finishing}
+              onClick={() => void handleFinishReading()}
+              className="gap-1.5"
+            >
+              {finishing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Menyimpan...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  Selesai membaca
+                </>
+              )}
+            </Button>
+          </div>
         </section>
 
         {/* Right: study panel (collapsible on desktop, bottom sheet on mobile) */}
@@ -1085,6 +1189,88 @@ export default function CeritaBacaPage() {
           </div>
         </div>
       </footer>
+
+      {/* Story completion overlay */}
+      {finishResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/75 p-4 backdrop-blur-sm">
+          <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-border/60 bg-card p-6 text-center shadow-2xl">
+            <div className="flex h-28 w-20 items-center justify-center overflow-hidden rounded-xl bg-muted ring-1 ring-black/10 dark:ring-white/10">
+              {story.cover_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={story.cover_url}
+                  alt={story.title_id}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <BookOpen className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
+              )}
+            </div>
+
+            <div className="flex flex-col items-center gap-1">
+              <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                Cerita selesai
+              </span>
+              <h2 className="mt-1 text-lg font-semibold leading-snug text-foreground">
+                {story.title_id}
+              </h2>
+              {story.title_zh && (
+                <p lang="zh-Hans" className="font-hanzi text-sm text-muted-foreground">
+                  {story.title_zh}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                HSK {story.hsk_level} · {sentences.length} kalimat
+              </p>
+            </div>
+
+            {finishResult.xpEarned > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                <Zap className="h-4 w-4" aria-hidden="true" />+{finishResult.xpEarned} XP
+              </span>
+            ) : finishResult.alreadyCompleted ? (
+              <p className="text-xs text-muted-foreground">
+                Sudah pernah ditamatkan · XP sudah diklaim
+              </p>
+            ) : finishResult.isGuest ? (
+              <p className="text-xs text-muted-foreground">
+                Masuk akun untuk menyimpan XP
+              </p>
+            ) : null}
+
+            <div className="flex w-full flex-col gap-2.5">
+              <Button
+                type="button"
+                onClick={handleShareStoryToForum}
+                className="w-full gap-1.5"
+              >
+                <Share2 className="h-4 w-4" />
+                Bagikan ke Forum
+              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setFinishResult(null)
+                    setIndex(0)
+                  }}
+                >
+                  Baca lagi
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.push("/dashboard/cerita")}
+                >
+                  Daftar cerita
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

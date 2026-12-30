@@ -9,7 +9,7 @@ import { useParams, useRouter } from "next/navigation"
 import { CheckCircle2, RotateCcw, Volume2 } from "lucide-react"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
-import { deleteUserScore, saveUserScore } from "@/lib/user-scores"
+import { backfillUserScoreMeta, deleteUserScore, parseQuizScoreMeta, saveUserScore, type QuizScoreMeta } from "@/lib/user-scores"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { shuffle } from "@/lib/array-utils"
 import { PracticeHeader } from "@/components/practice-header"
@@ -210,6 +210,7 @@ export default function CumulativeQuizPracticePage() {
   // Skor dari database saja (tidak ada detail jawaban) — dipakai saat user
   // membuka quiz di device baru tapi sudah pernah selesai di device lain.
   const [dbOnlyScore, setDbOnlyScore] = React.useState<number | null>(null)
+  const [dbOnlyMeta, setDbOnlyMeta] = React.useState<QuizScoreMeta | null>(null)
 
   const [filterOpen, setFilterOpen] = React.useState(false)
   const filterRef = React.useRef<HTMLDivElement>(null)
@@ -298,7 +299,7 @@ export default function CumulativeQuizPracticePage() {
       if (!cancelled && user) {
         const { data } = await supa
           .from("user_scores")
-          .select("score")
+          .select("score, meta")
           .eq("user_id", user.id)
           .eq("type", "kal")
           .eq("key", key)
@@ -311,6 +312,19 @@ export default function CumulativeQuizPracticePage() {
         setQuizSub(setDescription)
 
         if (state?.submitted && savedSectionsAreCurrent) {
+          if (dbScore && !parseQuizScoreMeta(dbScore.meta)) {
+            const answeredCount = Object.keys(savedAnswered).length
+            const correctCount = Object.values(savedAnswered).filter(Boolean).length
+            const totalCount = savedQ.length
+            if (answeredCount > 0 && totalCount > 0) {
+              void backfillUserScoreMeta("kal", key, {
+                correct: correctCount,
+                wrong: answeredCount - correctCount,
+                skip: totalCount - answeredCount,
+                total: totalCount,
+              })
+            }
+          }
           // Ada detail jawaban lokal -> tampilkan dengan detail
           setAllQ(hydrateKalimatQuizDetails(savedQ, items))
           setAnswered(savedAnswered)
@@ -323,6 +337,7 @@ export default function CumulativeQuizPracticePage() {
         const built = buildKalimatQuiz(items)
         setAllQ(built)
         setDbOnlyScore(dbScore ? dbScore.score : (state?.score ?? null))
+        setDbOnlyMeta(dbScore ? parseQuizScoreMeta(dbScore.meta) : null)
         setSubmitted(true)
         setLoading(false)
         return
@@ -426,7 +441,12 @@ export default function CumulativeQuizPracticePage() {
     }
     // Calculate percentage based on answered questions
     const pct = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0
-    saveUserScore("kal", key, pct).catch(() => { })
+    saveUserScore("kal", key, pct, {
+      correct: totalCorrect,
+      wrong: totalAnswered - totalCorrect,
+      skip: total - totalAnswered,
+      total,
+    }).catch(() => { })
   }
 
   async function handleRetry(clearPreviousScore = true) {
@@ -445,6 +465,7 @@ export default function CumulativeQuizPracticePage() {
     }
 
     setDbOnlyScore(null)
+    setDbOnlyMeta(null)
     setAnswered({})
     setSubmitted(false)
 
@@ -527,8 +548,11 @@ export default function CumulativeQuizPracticePage() {
 
   const renderReviewResult = (mode: "overlay" | "page") => {
     const isDbOnly = dbOnlyScore !== null && totalAnswered === 0
-    const skip = isDbOnly ? 0 : total - totalAnswered
-    const wrong = isDbOnly ? 0 : totalAnswered - totalCorrect
+    const hasDbMeta = isDbOnly && dbOnlyMeta !== null
+    const correct = isDbOnly ? (dbOnlyMeta?.correct ?? 0) : totalCorrect
+    const skip = isDbOnly ? (dbOnlyMeta?.skip ?? 0) : total - totalAnswered
+    const wrong = isDbOnly ? (dbOnlyMeta?.wrong ?? 0) : totalAnswered - totalCorrect
+    const totalCount = isDbOnly ? (dbOnlyMeta?.total ?? 0) : total
     const pct = isDbOnly
       ? dbOnlyScore
       : totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0
@@ -540,15 +564,15 @@ export default function CumulativeQuizPracticePage() {
         mode={mode}
         wrapperClassName="flashcard-result"
         title="Sesi Selesai"
-        subtitle={isDbOnly ? undefined : `${total} soal dijawab`}
+        subtitle={isDbOnly && !hasDbMeta ? undefined : `${totalCount} soal dijawab`}
         accuracy={pct}
         accuracyColor={pctColor}
         silent={isDbOnly}
         stats={
-          isDbOnly
+          isDbOnly && !hasDbMeta
             ? undefined
             : [
-                { label: "Benar", value: totalCorrect, tone: "positive" },
+                { label: "Benar", value: correct, tone: "positive" },
                 { label: "Salah", value: wrong, tone: "negative" },
                 { label: "Dilewati", value: skip, tone: "warn" },
               ]

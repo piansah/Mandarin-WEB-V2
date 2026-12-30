@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 import { fetchDashboardStats } from "@/lib/dashboard-stats"
+import { ANNOUNCEMENTS } from "@/lib/announcements"
 import { fetchModulOverview } from "@/lib/modul"
 import { useSupabase } from "@/hooks/use-supabase"
 import { useRouter } from "next/navigation"
@@ -1333,7 +1334,7 @@ export default function DashboardPage() {
               </Card>
             </div>
 
-            {/* Kabar Terbaru (dummy) */}
+            {/* Kabar Terbaru */}
             <div className="min-w-0 space-y-3">
               <div className="flex items-center justify-between px-1">
                 <div>
@@ -1341,7 +1342,7 @@ export default function DashboardPage() {
                   <p className="text-xs text-muted-foreground">Info & pembaruan fitur</p>
                 </div>
                 <Link
-                  href="/dashboard"
+                  href="/dashboard/forum"
                   className="text-xs font-medium text-primary hover:underline"
                 >
                   Lihat semua
@@ -1349,19 +1350,10 @@ export default function DashboardPage() {
               </div>
               <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm overflow-hidden">
                 <CardContent className="p-0 divide-y divide-border/50">
-                  {[
-                    {
-                      title: "Baru: Latihan Mendengar & Transkrip Interaktif",
-                      date: "23 Des",
-                    },
-                    {
-                      title: "Update besar: Beranda baru, SRS, dan mode gelap",
-                      date: "26 Nov",
-                    },
-                  ].map((item) => (
+                  {ANNOUNCEMENTS.slice(0, 3).map((item) => (
                     <Link
-                      key={item.title}
-                      href="/dashboard"
+                      key={item.id}
+                      href={`/dashboard/forum?announcement=${item.id}`}
                       className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-muted/50"
                     >
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -1372,7 +1364,7 @@ export default function DashboardPage() {
                           {item.title}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          Pengumuman · {item.date}
+                          Update Terbaru · {item.shortDate}
                         </p>
                       </div>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

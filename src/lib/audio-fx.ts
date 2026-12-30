@@ -117,6 +117,71 @@ export function playErrorSound() {
   }
 }
 
+// Warm Mandarin pentatonic chime for newly unlocked titles and badges.
+export function playAchievementSound(kind: "title" | "badge" = "badge") {
+  if (typeof window === "undefined") return
+  try {
+    const AudioContext = window.AudioContext || (window as WindowWithWebkit).webkitAudioContext
+    if (!AudioContext) return
+    const ctx = new AudioContext()
+    const now = ctx.currentTime
+    const notes =
+      kind === "title"
+        ? [523.25, 587.33, 659.25, 783.99, 1046.5]
+        : [659.25, 783.99, 880.0, 1046.5]
+    const step = kind === "title" ? 0.085 : 0.08
+    const finalTail = kind === "title" ? 0.75 : 0.6
+
+    // Include 1 extra oscillator for the subtle harmonic shimmer on the final note.
+    let remaining = notes.length + 1
+    const handleEnded = () => {
+      remaining -= 1
+      if (remaining === 0) {
+        setTimeout(() => {
+          void ctx.close()
+        }, 120)
+      }
+    }
+
+    notes.forEach((freq, idx) => {
+      const isLast = idx === notes.length - 1
+      const start = now + idx * step
+      const duration = isLast ? finalTail : 0.34
+      const peak = isLast ? 0.18 : 0.14
+
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = "triangle"
+      osc.frequency.setValueAtTime(freq, start)
+      gain.gain.setValueAtTime(0.0001, start)
+      gain.gain.linearRampToValueAtTime(peak, start + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.onended = handleEnded
+      osc.start(start)
+      osc.stop(start + duration + 0.02)
+
+      if (isLast) {
+        const shimmer = ctx.createOscillator()
+        const shimmerGain = ctx.createGain()
+        shimmer.type = "sine"
+        shimmer.frequency.setValueAtTime(freq * 2, start)
+        shimmerGain.gain.setValueAtTime(0.0001, start)
+        shimmerGain.gain.linearRampToValueAtTime(0.06, start + 0.018)
+        shimmerGain.gain.exponentialRampToValueAtTime(0.0001, start + duration * 0.85)
+        shimmer.connect(shimmerGain)
+        shimmerGain.connect(ctx.destination)
+        shimmer.onended = handleEnded
+        shimmer.start(start)
+        shimmer.stop(start + duration + 0.02)
+      }
+    })
+  } catch (e) {
+    console.error("Achievement sound failed", e)
+  }
+}
+
 class BGMPlayer {
   private ctx: AudioContext | null = null
   private osc: OscillatorNode | null = null

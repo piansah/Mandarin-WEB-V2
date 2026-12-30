@@ -168,7 +168,13 @@ export default function FlashcardPracticePage() {
 
     const total = stats.mudah + stats.lupa + stats.sulit + stats.ingat
     const pct = total > 0 ? Math.round((stats.mudah / total) * 100) : 0
-    saveUserScore("fc_session", String(deckId), pct).catch(() => { })
+    saveUserScore("fc_session", String(deckId), pct, {
+      mudah: stats.mudah,
+      ingat: stats.ingat,
+      sulit: stats.sulit,
+      lupa: stats.lupa,
+      total,
+    }).catch(() => { })
 
     // Reviews are saved immediately during the session, so at completion
     // we only need to save the user score. The session hook handles
