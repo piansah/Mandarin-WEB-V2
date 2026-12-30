@@ -31,7 +31,8 @@ Rencana pengembangan ulang fitur **Membaca (Cerita Interaktif)** terinspirasi da
   - Toggle pinyin & terjemahan Indonesia.
   - Ketuk kata untuk melihat popup arti + pinyin (lookup dari `flashcard_cards`) dan tombol audio TTS.
   - Auto-save progres kalimat terakhir ke `story_progress`.
-- Di akhir cerita: tautan ke **Kuis Pemahaman** (`story_questions`) dengan hasil memakai komponen kartu `ResultSequence` yang sudah ada.
+- Di akhir cerita: tombol **Selesai membaca** menyimpan progres tamat ke `story_progress` dan mencatat `+36 XP` (`user_scores` `type = "cerita"`, tanpa target harian/kunci urutan), lalu menampilkan overlay selesai lengkap dengan tombol **Bagikan ke Forum** (Kartu Cerita bersampul + tautan langsung ke cerita).
+- **Kuis Pemahaman** (`story_questions` / `cerita_quiz`): **ditunda / rencana masa depan** (lihat Bagian 5).
 
 ---
 
@@ -183,3 +184,13 @@ create index if not exists idx_story_reviews_story on public.story_reviews (stor
 4. **Verifikasi**
    - Uji guest mode (bisa baca/preview, simpan progres & favorit diarahkan ke `GuestLoginPrompt`).
    - Uji akurasi segmentasi kata terhadap `flashcard_cards` pada 1–2 cerita HSK 1.
+
+---
+
+## 5. Keputusan Produk & Rencana Masa Depan: Kuis Cerita
+
+- **Status saat ini (Des 2026):** Fitur Membaca fokus pada pengalaman membaca bebas tanpa target harian maupun kunci urutan seperti Modul, Kosakata, Kalimat, dan Mendengarkan. Menamatkan cerita melalui tombol **Selesai membaca** memberikan **`+36 XP`** sekali per cerita (`user_scores` `type = "cerita"`), dan hasilnya dapat dibagikan ke Forum sebagai kartu buku.
+- **Kuis Pemahaman Cerita (ditunda / masih dipertimbangkan):**
+  - Fondasi backend sudah tersedia: tabel `public.story_questions` (saat ini **0 soal** dari 36 cerita terbit) serta perhitungan XP `cerita_quiz` (`+6–20 XP` pada `src/lib/user-scores.ts` dan Edge Function `get-user-stats`).
+  - Pembuatan UI kuis dan pengisian soal ditunda sampai diputuskan apakah Membaca akan tetap murni sebagai ruang baca santai atau ditambah kuis pemahaman opsional.
+  - **Jika nanti dilanjutkan:** isi `story_questions` bertahap (mis. 3–5 soal per cerita HSK 1 terlebih dahulu), pasang tautan kuis opsional di overlay selesai membaca (tanpa menggantikan alur `+36 XP` selesai membaca), lalu sambungkan skor ke `saveUserScore("cerita_quiz", ...)` dan `SessionResultCard`.

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Bell, Video, Lock, Headphones, Code2 } from "lucide-react"
+import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Bell, Video, Lock, Headphones, Code2, MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -36,6 +36,7 @@ const menuItems: SearchResult[] = [
   { type: 'page', title: 'Tulis Hanzi', description: 'Buat lembar latihan menulis Hanzi kustom', url: '/dashboard/tulis-hanzi', icon: <PenLine className="h-4 w-4" /> },
   { type: 'page', title: 'Mini Games', description: 'Permainan untuk belajar Mandarin', url: '/dashboard/games', icon: <Gamepad2 className="h-4 w-4" /> },
   { type: 'page', title: 'Kalimat', description: 'Kumpulan kalimat dari deck kumulatif', url: '/dashboard/estafet', icon: <BookText className="h-4 w-4" /> },
+  { type: 'page', title: 'Forum', description: 'Diskusi, hasil latihan, tips belajar & saran', url: '/dashboard/forum', icon: <MessageSquare className="h-4 w-4" /> },
   { type: 'page', title: 'Favorit', description: 'Kata favorit kamu', url: '/dashboard/favorit', icon: <Star className="h-4 w-4" /> },
   { type: 'page', title: 'Profile', description: 'Profil pengguna', url: '/dashboard/profile', icon: <User className="h-4 w-4" /> },
   { type: 'page', title: 'Settings', description: 'Pengaturan aplikasi', url: '/dashboard/settings', icon: <Settings className="h-4 w-4" /> },

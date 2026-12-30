@@ -1,0 +1,111 @@
+/* (c) 2026 Piansah - Mandarin Journey learning. All rights reserved. */
+/*
+   announcements.ts -- Code-driven official release notes & announcements for Forum and Beranda */
+
+export type AnnouncementTag = "fitur" | "perbaikan" | "info"
+
+export type AnnouncementItem = {
+  id: string
+  version?: string
+  tag: AnnouncementTag
+  date: string
+  dateLabel: string
+  shortDate: string
+  title: string
+  summary: string
+  highlights: string[]
+  image?: string
+  cta?: {
+    label: string
+    href: string
+  }
+}
+
+export const ANNOUNCEMENT_TAG_META: Record<
+  AnnouncementTag,
+  { label: string; className: string }
+> = {
+  fitur: {
+    label: "Pembaruan Fitur",
+    className: "border-primary/30 bg-primary/10 text-primary",
+  },
+  perbaikan: {
+    label: "Perbaikan",
+    className: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  },
+  info: {
+    label: "Info",
+    className: "border-border/60 bg-muted text-muted-foreground",
+  },
+}
+
+// Urutkan dari yang paling baru di atas.
+export const ANNOUNCEMENTS: ReadonlyArray<AnnouncementItem> = [
+  {
+    id: "forum-komunitas-dan-statistik-baru",
+    version: "v2.4",
+    tag: "fitur",
+    date: "2026-12-30",
+    dateLabel: "30 Des 2026",
+    shortDate: "30 Des",
+    title: "Forum Komunitas & Statistik Belajar Baru",
+    summary:
+      "Sekarang kamu bisa berdiskusi langsung dengan sesama pelajar Mandarin, membagikan hasil latihan dari halaman selesai sesi, dan memantau progres mingguan dengan tampilan yang lebih rapi.",
+    highlights: [
+      "Tampilan Forum 2 panel di desktop dengan balasan bergaya Threads yang lebih ringan",
+      "Bagikan hasil latihan langsung dari kartu hasil sesi ke tab Hasil Latihan",
+      "Tab khusus Tips Belajar serta Saran & Masukan dengan status tinjauan tim",
+      "Perbaikan grafik aktivitas 7 hari dan penyeragaman tampilan halaman Statistik",
+    ],
+    cta: {
+      label: "Kirim Saran & Masukan",
+      href: "/dashboard/forum?tab=saran",
+    },
+  },
+  {
+    id: "latihan-mendengarkan-dan-cerita-interaktif",
+    version: "v2.3",
+    tag: "fitur",
+    date: "2026-12-23",
+    dateLabel: "23 Des 2026",
+    shortDate: "23 Des",
+    title: "Latihan Mendengarkan & Cerita Interaktif",
+    summary:
+      "Asah pemahaman percakapan Mandarin sehari-hari lewat sesi mendengarkan terstruktur dan bacaan interaktif lengkap dengan audio serta pengaturan pinyin.",
+    highlights: [
+      "Kontrol mandiri untuk menampilkan atau menyembunyikan pinyin dan arti di soal mendengarkan",
+      "Progres sesi mendengarkan tersimpan ke akun dan otomatis tampil lintas perangkat",
+      "Panel bacaan cerita lebih halus dengan animasi geser di perangkat mobile",
+    ],
+    image: "/dashboard/mendengarkan.jpeg",
+    cta: {
+      label: "Coba Latihan Mendengarkan",
+      href: "/dashboard/latihan-mendengar",
+    },
+  },
+  {
+    id: "beranda-baru-dan-kartu-review-srs",
+    version: "v2.2",
+    tag: "fitur",
+    date: "2026-11-26",
+    dateLabel: "26 Nov 2026",
+    shortDate: "26 Nov",
+    title: "Beranda Baru, Kartu Review SRS & Mode Terang",
+    summary:
+      "Beranda dirancang ulang supaya lebih fokus ke sesi belajarmu hari ini, lengkap dengan kartu kosakata siap ulang dan mode terang sebagai tampilan awal.",
+    highlights: [
+      "Bagian Sesi hari ini merangkum 4 jalur XP utama: Modul, Kosakata, Kalimat, dan Mendengarkan",
+      "Kartu review interaktif dengan gestur geser dan pelafalan audio saat ada kata jatuh tempo",
+      "Navigasi lebih ringkas dengan akses cepat ke Statistik, Forum, dan Ruang belajarmu",
+    ],
+    image: "/dashboard/flashcard.jpeg",
+    cta: {
+      label: "Buka Kosakata & Flashcard",
+      href: "/dashboard/flashcard",
+    },
+  },
+]
+
+export function getAnnouncementById(id: string): AnnouncementItem | null {
+  return ANNOUNCEMENTS.find((item) => item.id === id) ?? null
+}

@@ -10,6 +10,7 @@ import { DashboardHeader } from "@/components/dashboard-header"
 import { PWAInstall } from "@/components/pwa-install"
 import { ActiveStudyTimeTracker } from "@/components/active-study-time-tracker"
 import { StreakCelebration } from "@/components/streak-celebration"
+import { AchievementCelebration } from "@/components/achievement-celebration"
 import { DeveloperModeProvider } from "@/components/developer-mode-provider"
 import { useGuest } from "@/contexts/guest-context"
 // Registrasi window.openBugReportModal — HARUS di-import dari sini (Client
@@ -94,6 +95,7 @@ export function DashboardLayoutClient({
         {/* Disable these trackers for guest users */}
         {!isGuest && <ActiveStudyTimeTracker pathname={pathname} />}
         {!isGuest && <StreakCelebration />}
+        {!isGuest && <AchievementCelebration />}
         <SidebarHoverTrigger />
         <AppSidebar user={guestSidebarUser} defaultIsAdmin={isAdmin} isGuest={isGuest} />
         <SidebarInset className="flex h-svh flex-col overflow-hidden">
