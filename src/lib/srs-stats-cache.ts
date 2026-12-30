@@ -1,4 +1,4 @@
-const CACHE_PREFIX = "mandarin:srs-stats:v1"
+const CACHE_PREFIX = "mandarin:srs-stats:v2"
 const DIRTY_PREFIX = "mandarin:srs-stats-dirty:v1"
 export const SRS_STATS_CHANGED_EVENT = "mandarin:srs-stats-changed"
 

@@ -10,8 +10,15 @@ import Link from "next/link"
 import Image from "next/image"
 import { PageLoader } from "@/components/page-loader"
 import {
+  BarChart3,
   BookA,
+  BookText,
+  Check,
   Flame,
+  FolderOpen,
+  Headphones,
+  Languages,
+  Layers,
   ClipboardList,
   PenLine,
   Shapes,
@@ -31,6 +38,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { SnapCarousel } from "@/components/ui/snap-carousel"
+import { DashboardReviewCard } from "@/components/dashboard-review-card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,12 +68,14 @@ type LevelBreakdown = {
   notStarted: number
   totalCards: number
   due: number
+  dueWords: string[]
 }
 
 type SrsStats = {
   total: number
   mature: number
   due: number
+  dueWords: string[]
   hafalToday: number
   lupaToday: number
   pctToday: number
@@ -154,16 +164,6 @@ export default function DashboardPage() {
   const [nextModule, setNextModule] = React.useState<{ slug: string; title: string } | null>(() => initialNextContent?.nextModule ?? null)
   const [nextEstafet, setNextEstafet] = React.useState<{ key: string; title: string } | null>(() => initialNextContent?.nextEstafet ?? null)
   const [nextListeningSet, setNextListeningSet] = React.useState<CurrentListeningSet | null>(() => initialNextContent?.nextListeningSet ?? null)
-  const desktopSessionsRef = React.useRef<HTMLDivElement | null>(null)
-  const dragStateRef = React.useRef({
-    isDown: false,
-    startX: 0,
-    scrollLeft: 0,
-    lastX: 0,
-    velocity: 0,
-    moved: false,
-    rafId: 0,
-  })
   const [deckQuotaMet, setDeckQuotaMet] = React.useState(() => initialNextContent?.deckQuotaMet ?? false)
   const [runningDeckHsk, setRunningDeckHsk] = React.useState<number | null>(() => {
     if (typeof window !== "undefined") {
@@ -173,6 +173,7 @@ export default function DashboardPage() {
     return null
   })
   const [hskFilterLevel, setHskFilterLevel] = React.useState<number | null>(null)
+  const [showVocabStats, setShowVocabStats] = React.useState(false)
 
   const loadSrsStats = React.useCallback(async (forceRefresh = false) => {
     if (isGuest) return // Skip for guest users
@@ -235,8 +236,9 @@ export default function DashboardPage() {
       const reviewed = [...progressByCard.values()]
       const total = reviewed.length
 
-      // Map only reviewed cards to their level
+      // Map only reviewed cards to their level & hanzi
       const cardLevelMap = new Map<string, number>()
+      const cardHanziMap = new Map<string, string>()
       const reviewedCardIds = reviewed.map((r) => r.card_id).filter(Boolean)
       if (reviewedCardIds.length > 0) {
         // Keep REST query URLs bounded when an account has reviewed many cards.
@@ -244,7 +246,7 @@ export default function DashboardPage() {
           reviewedCardIds.slice(index * 250, (index + 1) * 250),
         )
         const studiedCardBatches = await Promise.all(cardIdBatches.map((cardIds) =>
-          supa.from("flashcard_cards").select("id, set_id").in("id", cardIds),
+          supa.from("flashcard_cards").select("id, set_id, hanzi").in("id", cardIds),
         ))
 
         studiedCardBatches.forEach(({ data: studiedCards, error }) => {
@@ -252,9 +254,20 @@ export default function DashboardPage() {
           studiedCards?.forEach((c) => {
             const lvl = setLevelMap.get(c.set_id)
             if (lvl !== undefined) cardLevelMap.set(c.id, lvl)
+            if (c.hanzi) cardHanziMap.set(c.id, String(c.hanzi).trim())
           })
         })
       }
+
+      const collectDueWords = (rows: typeof reviewed) =>
+        Array.from(
+          new Set(
+            rows
+              .filter((r) => r.next_review && r.next_review <= today)
+              .map((r) => cardHanziMap.get(r.card_id) ?? "")
+              .filter(Boolean),
+          ),
+        ).slice(0, 20)
 
       const todayCards = reviewed.filter((r) => r.last_reviewed === today)
       const hafalToday = todayCards.filter((r) => r.last_quality === 4 || r.last_quality === 5).length
@@ -287,11 +300,12 @@ export default function DashboardPage() {
           totalCards: lvlTotal,
           notStarted: Math.max(0, lvlTotal - lvlCards.length),
           due: lvlDue,
+          dueWords: collectDueWords(lvlCards),
         }
       }
 
       const freshStats: SrsStats = {
-        total, mature: totalHafal, due: dueCount,
+        total, mature: totalHafal, due: dueCount, dueWords: collectDueWords(reviewed),
         hafalToday, lupaToday, pctToday: pct, totalToday,
         mudah, ingat, sulit, lupa, notStarted, totalCards,
         hskLevels, byLevel,
@@ -774,8 +788,8 @@ export default function DashboardPage() {
     ? { id: activeDeckHero.id, title: activeDeckHero.title, hsk_level: activeDeckHero.hsk_level }
     : null)
 
-  const renderSessionCover = (src: string, alt: string, badge: string) => (
-    <div className="relative h-72 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-64">
+  const renderSessionCover = (src: string, alt: string) => (
+    <div className="relative h-72 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-auto md:aspect-[5/4]">
       <Image
         src={src}
         alt={alt}
@@ -784,76 +798,118 @@ export default function DashboardPage() {
         draggable={false}
         className="object-cover object-center"
       />
-      <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-slate-900/10 bg-white/85 px-3 py-1 text-[10px] font-semibold leading-none tracking-wider text-slate-700 shadow-sm backdrop-blur-md transition-colors duration-200 dark:border-white/25 dark:bg-slate-950/60 dark:text-white/95 group-hover/card:border-primary/55 group-hover/card:bg-primary/20 group-focus-within/card:border-primary/55 group-focus-within/card:bg-primary/20 group-focus-visible:border-primary/55 group-focus-visible:bg-primary/20 group-data-[active=true]/slide:border-primary/55 group-data-[active=true]/slide:bg-primary/20">
-        {badge}
-      </span>
     </div>
   )
 
   const sessionCardClass =
     "h-full min-w-0 gap-0 border border-border/60 bg-card py-0 transition-colors duration-200 hover:border-primary focus-within:border-primary group-focus-visible:border-primary group-data-[active=true]/slide:border-primary"
   const sessionCardButtonClass =
-    "mt-auto w-full whitespace-nowrap rounded-md border-border/70 px-2 text-xs bg-secondary text-secondary-foreground shadow-none transition-colors duration-200 hover:bg-primary/90 group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground group-focus-within/card:border-primary group-focus-within/card:bg-primary group-focus-within/card:text-primary-foreground group-focus-visible:border-primary group-focus-visible:bg-primary group-focus-visible:text-primary-foreground group-data-[active=true]/slide:border-primary group-data-[active=true]/slide:bg-primary group-data-[active=true]/slide:text-primary-foreground"
+    "mt-auto w-full whitespace-nowrap rounded-md border-border/70 px-2 text-xs bg-secondary text-secondary-foreground shadow-none transition-colors duration-200 hover:bg-primary/90 hover:text-primary-foreground group-hover/card:border-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground group-focus-within/card:border-primary group-focus-within/card:bg-primary group-focus-within/card:text-primary-foreground group-focus-visible:border-primary group-focus-visible:bg-primary group-focus-visible:text-primary-foreground group-data-[active=true]/slide:border-primary group-data-[active=true]/slide:bg-primary group-data-[active=true]/slide:text-primary-foreground"
+
+  const dailySessionItems = [
+    nextModule && {
+      key: "modul",
+      label: "Modul",
+      title: nextModule.title,
+      status: "Lanjutkan materi",
+      href: `/dashboard/modul/${nextModule.slug}`,
+      icon: FolderOpen,
+      iconClass: "bg-primary/10 text-primary",
+      done: false,
+    },
+    activeDeckHero && {
+      key: "kosakata",
+      label: "Kosakata",
+      title: activeDeckHero.title,
+      status: activeDeckHero.isCompletedToday
+        ? "Target harian selesai"
+        : `${activeDeckHero.stepName} · HSK ${activeDeckHero.hsk_level}`,
+      href: activeDeckHero.actionUrl,
+      icon: Languages,
+      iconClass: "bg-primary/10 text-primary",
+      done: Boolean(activeDeckHero.isCompletedToday),
+    },
+    nextEstafet && {
+      key: "kalimat",
+      label: "Latihan Kalimat",
+      title: nextEstafet.title,
+      status: "Lanjutkan deck kumulatif",
+      href: `/dashboard/flashcard/cumulative/${nextEstafet.key}`,
+      icon: BookText,
+      iconClass: "bg-primary/10 text-primary",
+      done: false,
+    },
+    nextListeningSet && {
+      key: "mendengarkan",
+      label: "Mendengarkan",
+      title: nextListeningSet.title,
+      status: nextListeningSet.isResuming ? "Lanjutkan sesi berjalan" : "Sesi latihan berikutnya",
+      href: `/dashboard/latihan-mendengar/${nextListeningSet.id}`,
+      icon: Headphones,
+      iconClass: "bg-primary/10 text-primary",
+      done: false,
+    },
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item))
 
   const todaySessionCards = [
     <Card key="modul" className={sessionCardClass}>
-      {renderSessionCover("/dashboard/modul.jpeg", "Ilustrasi aktivitas Modul", "MODUL")}
+      {renderSessionCover("/dashboard/modul.jpeg", "Ilustrasi aktivitas Modul")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
-        <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextModule?.title ?? "Modul"}</h2>
-        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextModule ? "Lanjutkan materi belajar pada modul yang tersedia" : "Materi belajar Mandarin"}</p>
+        <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Modul Belajar</h2>
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Pelajari pola kalimat dan materi inti HSK secara bertahap</p>
         <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard("/dashboard/modul")}>Buka Modul</Button>
       </CardContent>
     </Card>,
     <Card key="flashcard" className={sessionCardClass}>
-      {renderSessionCover("/dashboard/flashcard.jpeg", "Ilustrasi aktivitas Flashcard", "FLASHCARD")}
+      {renderSessionCover("/dashboard/flashcard.jpeg", "Ilustrasi aktivitas Flashcard")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
-        <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{activeDeckHero?.title || "Flashcard"}</h2>
-        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{activeDeckHero?.isCompletedToday ? "Target harian selesai" : "Daftar Kosakata dan latihan Flashcard"}</p>
-        <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(activeDeckHero?.actionUrl || "/dashboard/flashcard")}>{activeDeckHero?.isCompletedToday ? "Ulangi Flashcard" : "Lanjutkan Flashcard"}</Button>
+        <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Kosakata & Flashcard</h2>
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Kuasai kosakata HSK lewat kartu kilat dan latihan aktif</p>
+        <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard("/dashboard/flashcard")}>Buka Kosakata</Button>
       </CardContent>
     </Card>,
     <Card key="kalimat" className={sessionCardClass}>
-      {renderSessionCover("/dashboard/kartu_kalimat.jpeg", "Ilustrasi aktivitas Kalimat", "KALIMAT")}
+      {renderSessionCover("/dashboard/kalimat.jpeg", "Ilustrasi aktivitas Kalimat")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
-        <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextEstafet?.title ?? "Kalimat"}</h2>
-        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Latihan kalimat dari kosakata deck kumulatif</p>
-        <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard(nextEstafet ? `/dashboard/flashcard/cumulative/${nextEstafet.key}` : "/dashboard/estafet")}>Buka Kalimat</Button>
+        <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Latihan Kalimat</h2>
+        <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Rangkai dan ucapkan kalimat nyata dari deck kosakatamu</p>
+        <Button data-bottom-accent="off" className={sessionCardButtonClass} onClick={() => navigateFromDashboard("/dashboard/estafet")}>Buka Kalimat</Button>
       </CardContent>
     </Card>,
-    <Link key="mendengarkan" draggable={false} href={nextListeningSet ? `/dashboard/latihan-mendengar/${nextListeningSet.id}` : "/dashboard/latihan-mendengar"} className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <Link key="mendengarkan" draggable={false} href="/dashboard/latihan-mendengar" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
-        {renderSessionCover("/dashboard/mendengarkan.jpeg", "Ilustrasi aktivitas Mendengarkan", "MENDENGARKAN")}
+        {renderSessionCover("/dashboard/mendengarkan.jpeg", "Ilustrasi aktivitas Mendengarkan")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
-          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">{nextListeningSet?.title ?? "Mendengarkan"}</h2>
-          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">{nextListeningSet?.isResuming ? "Lanjutkan sesi yang sedang berjalan" : nextListeningSet ? "Sesi latihan berikutnya" : "Dengarkan percakapan, pahami isi, lalu jawab"}</p>
-          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>{nextListeningSet?.isResuming ? "Lanjutkan Mendengarkan" : "Mulai Mendengarkan"}</span>
+          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Latihan Mendengarkan</h2>
+          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Simak percakapan Mandarin alami lalu uji pemahamanmu</p>
+          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>Buka Mendengarkan</span>
         </CardContent>
       </Card>
     </Link>,
     <Link key="membaca" draggable={false} href="/dashboard/cerita" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
-        {renderSessionCover("/dashboard/membaca.jpeg", "Ilustrasi aktivitas Membaca", "MEMBACA")}
+        {renderSessionCover("/dashboard/membaca.jpeg", "Ilustrasi aktivitas Membaca")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
-          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Membaca</h2>
-          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Baca cerita Mandarin dan pelajari kosakatanya</p>
+          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Cerita Interaktif</h2>
+          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Baca kisah Mandarin lengkap dengan pinyin dan kosakatanya</p>
           <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>Mulai Membaca</span>
         </CardContent>
       </Card>
     </Link>,
     <Link key="video" draggable={false} href="/dashboard/video" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
-        {renderSessionCover("/dashboard/nonton_video.jpeg", "Ilustrasi aktivitas Belajar lewat video", "VIDEO")}
+        {renderSessionCover("/dashboard/video.jpeg", "Ilustrasi aktivitas Belajar lewat video")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
-          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Belajar lewat video</h2>
-          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Tonton video Mandarin dan ikuti transkrip</p>
-          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>Lihat video</span>
+          <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Belajar Lewat Video</h2>
+          <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Tonton video Mandarin lengkap dengan transkrip interaktif</p>
+          <span data-slot="button" data-bottom-accent="off" className={buttonVariants({ className: sessionCardButtonClass })}>Tonton Video</span>
         </CardContent>
       </Card>
     </Link>,
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] overflow-x-hidden px-3 py-5 sm:px-4 sm:py-6 lg:px-5 flex flex-col gap-5 sm:gap-6">
+    <div className="mx-auto w-full max-w-[1440px] overflow-x-hidden px-3 py-5 sm:px-5 sm:py-6 lg:px-10 xl:px-14 flex flex-col gap-5 sm:gap-6">
       <style dangerouslySetInnerHTML={{
         __html: `
         @keyframes flame-pop {
@@ -913,76 +969,76 @@ export default function DashboardPage() {
               </Button>
             </CardContent>
           </Card>
-          <section aria-labelledby="today-session-title" className="order-2 min-w-0 lg:order-none">
+          {!isGuest && dailySessionItems.length > 0 && (
+            <section aria-labelledby="daily-session-title" className="order-2 min-w-0 lg:order-none">
+              <div className="mb-3 flex flex-col gap-1">
+                <h2 id="daily-session-title" className="text-lg font-semibold tracking-tight">Sesi hari ini</h2>
+                <p className="text-xs text-muted-foreground sm:text-sm">Lanjutkan langsung materi dan latihan aktifmu.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                {dailySessionItems.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      className="group flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-border/60 bg-card/70 p-3 transition-all duration-200 hover:border-primary/60 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
+                    >
+                      <span className="flex w-full items-center justify-between sm:w-auto">
+                        <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10 ${item.iconClass}`}>
+                          <Icon className="size-4 sm:size-4.5" aria-hidden="true" />
+                        </span>
+                        <ArrowRight
+                          className="size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary sm:hidden"
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">
+                            {item.label}
+                          </span>
+                          {item.done && (
+                            <span className="shrink-0 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-emerald-600 dark:text-emerald-400">
+                              Selesai
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block line-clamp-2 text-xs font-semibold leading-snug text-foreground sm:truncate sm:text-sm">
+                          {item.title}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground sm:mt-0 sm:text-xs">
+                          {item.status}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        className="hidden size-4 shrink-0 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary sm:block"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+          <section aria-labelledby="learning-spaces-title" className="order-2 min-w-0 lg:order-none">
             <div className="mb-4 flex flex-col gap-1 sm:mb-4">
-              <h2 id="today-session-title" className="text-lg font-semibold tracking-tight">Sesi hari ini</h2>
-              <p className="text-xs text-muted-foreground sm:text-sm">Lanjutkan perjalanan belajarmu dari enam aktivitas utama.</p>
+              <h2 id="learning-spaces-title" className="text-lg font-semibold tracking-tight">Ruang belajarmu</h2>
+              <p className="text-xs text-muted-foreground sm:text-sm">Pilih ruang belajar Mandarin yang ingin kamu buka.</p>
             </div>
-            <SnapCarousel label="Sesi hari ini" peek={52} gap={12} className="-mx-3 w-auto sm:-mx-4 md:hidden">
+            <SnapCarousel label="Ruang belajarmu" peek={52} gap={12} className="-mx-3 w-auto sm:-mx-4 md:hidden">
               {todaySessionCards}
             </SnapCarousel>
-            <div
-              ref={desktopSessionsRef}
-              onMouseDown={(e) => {
-                const el = desktopSessionsRef.current
-                if (!el) return
-                cancelAnimationFrame(dragStateRef.current.rafId)
-                dragStateRef.current = {
-                  isDown: true,
-                  startX: e.pageX - el.offsetLeft,
-                  scrollLeft: el.scrollLeft,
-                  lastX: e.pageX,
-                  velocity: 0,
-                  moved: false,
-                  rafId: 0,
-                }
-              }}
-              onMouseMove={(e) => {
-                const el = desktopSessionsRef.current
-                if (!el || !dragStateRef.current.isDown) return
-                const x = e.pageX - el.offsetLeft
-                const walk = x - dragStateRef.current.startX
-                dragStateRef.current.velocity = e.pageX - dragStateRef.current.lastX
-                dragStateRef.current.lastX = e.pageX
-                if (Math.abs(walk) > 4) dragStateRef.current.moved = true
-                el.scrollLeft = dragStateRef.current.scrollLeft - walk
-              }}
-              onMouseUp={() => {
-                const el = desktopSessionsRef.current
-                dragStateRef.current.isDown = false
-                if (!el) return
-                let vel = dragStateRef.current.velocity
-                const glide = () => {
-                  if (Math.abs(vel) < 0.5) return
-                  el.scrollLeft -= vel
-                  vel *= 0.92
-                  dragStateRef.current.rafId = requestAnimationFrame(glide)
-                }
-                dragStateRef.current.rafId = requestAnimationFrame(glide)
-              }}
-              onMouseLeave={() => {
-                if (dragStateRef.current.isDown) {
-                  dragStateRef.current.isDown = false
-                }
-              }}
-              onClickCapture={(e) => {
-                if (dragStateRef.current.moved) {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  dragStateRef.current.moved = false
-                }
-              }}
-              className="hidden md:flex md:items-stretch md:gap-4 md:overflow-x-auto md:select-none md:cursor-grab active:md:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:md:w-[calc((100%-6rem)/3)] [&>*]:md:shrink-0 [&>*]:md:h-auto"
-            >
+            <div className="hidden md:grid md:grid-cols-3 md:gap-4">
               {todaySessionCards}
             </div>
           </section>
-          <section aria-labelledby="learning-tools-title" className="order-4 mt-6 lg:order-none">
+          <section aria-labelledby="learning-tools-title" className="order-4 mt-2 lg:order-none lg:mt-6">
             <div className="mb-4 flex flex-col gap-1 sm:mb-4">
               <h2 id="learning-tools-title" className="text-lg font-semibold tracking-tight">Alat belajar</h2>
               <p className="text-xs text-muted-foreground sm:text-sm">Gunakan alat tambahan untuk mendukung belajar Mandarinmu.</p>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
               {[
                 { title: "Kamus HSK", desc: "Cari kosakata, pinyin & arti", href: "/dashboard/flashcard?tab=search", icon: BookA },
                 { title: "Tulis Hanzi", desc: "Latihan urutan goresan", href: "/dashboard/tulis-hanzi", icon: PenLine },
@@ -994,16 +1050,19 @@ export default function DashboardPage() {
                   key={title}
                   href={href}
                   data-bottom-accent="off"
-                  className="group flex items-center gap-3.5 rounded-xl border border-border/50 bg-card/60 p-3.5 transition-colors hover:border-primary/40 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex min-w-0 flex-col gap-2 rounded-xl border border-border/50 bg-card/60 p-3 transition-colors hover:border-primary/40 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring last:col-span-2 sm:flex-row sm:items-center sm:gap-3.5 sm:p-3.5 sm:last:col-span-1"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span className="flex w-full items-center justify-between sm:w-auto">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary/15 sm:h-10 sm:w-10">
+                      <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-primary sm:hidden" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">{title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{desc}</p>
+                    <p className="truncate text-xs font-semibold text-foreground sm:text-sm">{title}</p>
+                    <p className="truncate text-[11px] text-muted-foreground sm:text-xs">{desc}</p>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-primary" aria-hidden="true" />
+                  <ArrowUpRight className="hidden h-4 w-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-primary sm:block" aria-hidden="true" />
                 </Link>
               ))}
             </div>
@@ -1088,171 +1147,149 @@ export default function DashboardPage() {
                         <h2 className="text-base font-semibold tracking-tight text-foreground">Kosakata HSK</h2>
                         <p className="text-xs text-muted-foreground">Status penguasaan kosakatamu</p>
                       </div>
-                      {/* HSK Filter Pill Dropdown */}
-                      {(srsStats?.hskLevels && srsStats.hskLevels.length > 0) ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger data-bottom-accent="off" className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 hover:bg-muted/70 text-xs font-semibold text-foreground transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0">
-                            <span>HSK {activeLevel}</span>
-                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="min-w-32 rounded-xl border border-border/50 bg-popover/95 backdrop-blur-md p-1 shadow-md">
-                            {srsStats.hskLevels.map((lvl) => (
-                              <DropdownMenuItem
-                                key={lvl}
-                                onClick={() => setHskFilterLevel(lvl)}
-                                className={`rounded-lg text-xs cursor-pointer py-1.5 px-2.5 font-medium ${activeLevel === lvl ? "bg-accent font-bold" : ""}`}
-                              >
-                                HSK {lvl}
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 text-xs font-semibold text-foreground shrink-0">
-                          HSK {activeLevel}
-                        </span>
-                      )}
+                      {/* Stats toggle + HSK Filter Pill Dropdown */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {activeSrsDue > 0 && (
+                          <button
+                            type="button"
+                            data-bottom-accent="off"
+                            onClick={() => setShowVocabStats(prev => !prev)}
+                            aria-pressed={showVocabStats}
+                            aria-label={showVocabStats ? "Tampilkan kartu review" : "Lihat statistik kosakata"}
+                            title={showVocabStats ? "Kembali ke kartu review" : "Lihat statistik kosakata"}
+                            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-muted/40 text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+                          >
+                            {showVocabStats ? <Layers className="size-3.5" /> : <BarChart3 className="size-3.5" />}
+                          </button>
+                        )}
+                        {(srsStats?.hskLevels && srsStats.hskLevels.length > 0) ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger data-bottom-accent="off" className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 hover:bg-muted/70 text-xs font-semibold text-foreground transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0">
+                              <span>HSK {activeLevel}</span>
+                              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="min-w-32 rounded-xl border border-border/50 bg-popover/95 backdrop-blur-md p-1 shadow-md">
+                              {srsStats.hskLevels.map((lvl) => (
+                                <DropdownMenuItem
+                                  key={lvl}
+                                  onClick={() => {
+                                    setHskFilterLevel(lvl)
+                                    setShowVocabStats(false)
+                                  }}
+                                  className={`rounded-lg text-xs cursor-pointer py-1.5 px-2.5 font-medium ${activeLevel === lvl ? "bg-accent font-bold" : ""}`}
+                                >
+                                  HSK {lvl}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-border/60 bg-muted/40 text-xs font-semibold text-foreground shrink-0">
+                            HSK {activeLevel}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm gap-0">
-                      <CardContent className="pt-4 px-3.5 sm:px-4">
-                        {(() => {
-                          const activeData = activeSrsData ?? srsStats ?? {
-                            mudah: 0,
-                            ingat: 0,
-                            sulit: 0,
-                            lupa: 0,
-                            notStarted: 0,
-                            totalCards: 0,
-                            due: 0,
-                          }
+                    {(() => {
+                      const activeData = activeSrsData ?? srsStats ?? {
+                        mudah: 0,
+                        ingat: 0,
+                        sulit: 0,
+                        lupa: 0,
+                        notStarted: 0,
+                        totalCards: 0,
+                        due: 0,
+                        dueWords: [],
+                      }
+                      const countToReview = activeData.due ?? 0
 
-                          const { mudah, ingat, sulit, lupa, notStarted, totalCards, due } = activeData
-                          const reviewed = mudah + ingat + sulit + lupa
-                          const pctDikuasai = totalCards > 0 ? Math.round(((mudah + ingat) / totalCards) * 100) : 0
-                          const countToReview = due ?? 0
+                      if (countToReview > 0 && !showVocabStats) {
+                        return (
+                          <DashboardReviewCard
+                            dueCount={countToReview}
+                            words={activeData.dueWords ?? []}
+                            onStartReview={() => router.push(`/dashboard/review?hsk=${activeSrsLevel}`)}
+                          />
+                        )
+                      }
 
-                          // Donut chart data
-                          const segments = [
-                            { value: mudah, color: "#22c55e", label: "Mudah" },
-                            { value: ingat, color: "#3b82f6", label: "Ingat" },
-                            { value: sulit, color: "#eab308", label: "Sulit" },
-                            { value: lupa, color: "#ef4444", label: "Lupa" },
-                            { value: notStarted, color: "#374151", label: "Belum" },
-                          ].filter(s => s.value > 0)
+                      const { mudah, ingat, sulit, lupa, totalCards } = activeData
+                      const mastered = mudah + ingat
+                      const reviewed = mudah + ingat + sulit + lupa
+                      const pctDikuasai = totalCards > 0 ? Math.round((mastered / totalCards) * 100) : 0
 
-                          // If no data, show empty gray circle
-                          const hasData = segments.length > 0
+                      const legendItems = [
+                        { label: "Mudah", value: mudah, dot: "bg-emerald-500", pill: "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+                        { label: "Ingat", value: ingat, dot: "bg-blue-500", pill: "bg-blue-500/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
+                        { label: "Sulit", value: sulit, dot: "bg-amber-400", pill: "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
+                        { label: "Lupa", value: lupa, dot: "bg-rose-500", pill: "bg-rose-500/10 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" },
+                      ]
+                      const activeSegments = totalCards > 0 ? legendItems.filter(item => item.value > 0) : []
 
-                          const total = totalCards || 1
-                          const R = 52, cx = 64, cy = 64, strokeW = 16
-                          const circumference = 2 * Math.PI * R
-
-                          let offset = 0
-                          const arcs = segments.map(seg => {
-                            const fraction = seg.value / total
-                            const dash = fraction * circumference
-                            const arc = { ...seg, dash, gap: circumference - dash, offset }
-                            offset += dash
-                            return arc
-                          })
-
-                          const legendItems = [
-                            { label: "Mudah", value: mudah, color: "#22c55e", border: "border-emerald-500/40", bg: "bg-emerald-500/5", text: "text-emerald-500 dark:text-emerald-400" },
-                            { label: "Ingat", value: ingat, color: "#3b82f6", border: "border-blue-500/40", bg: "bg-blue-500/5", text: "text-blue-500 dark:text-blue-400" },
-                            { label: "Sulit", value: sulit, color: "#eab308", border: "border-amber-500/40", bg: "bg-amber-500/5", text: "text-amber-500 dark:text-amber-400" },
-                            { label: "Lupa", value: lupa, color: "#ef4444", border: "border-red-500/40", bg: "bg-red-500/5", text: "text-red-500 dark:text-red-400" },
-                          ]
-
-                          return (
-                            <div className={countToReview === 0 && reviewed > 0
-                              ? "flex min-h-56 flex-col justify-center gap-4"
-                              : "space-y-4"}>
-                              {/* Chart + Legend: mobile stacked (chart on top), desktop row */}
-                              <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3 xl:gap-4">
-                                {/* Donut SVG - Dynamic vector scaling: both ring and text scale perfectly in sync */}
-                                <div className="relative mx-auto sm:mx-0 my-1 sm:my-0 aspect-square w-24 sm:w-[clamp(92px,28%,120px)] max-w-[124px] min-w-[92px] shrink-0 flex items-center justify-center">
-                                  <svg viewBox="0 0 128 128" className="w-full h-full select-none">
-                                    {/* track */}
-                                    <circle cx={cx} cy={cy} r={R} fill="none" stroke="currentColor"
-                                      strokeWidth={strokeW} className="text-muted/30" />
-                                    {hasData && arcs.map((arc, i) => (
-                                      <circle key={i} cx={cx} cy={cy} r={R} fill="none"
-                                        stroke={arc.color} strokeWidth={strokeW}
-                                        strokeDasharray={`${arc.dash} ${arc.gap}`}
-                                        strokeDashoffset={-arc.offset}
-                                        strokeLinecap="butt"
-                                        style={{ transform: "rotate(-90deg)", transformOrigin: "64px 64px" }}
-                                      />
-                                    ))}
-                                    {/* Center text rendered in SVG so it scales vectorially 1:1 with the ring */}
-                                    <text
-                                      x="64"
-                                      y="58"
-                                      textAnchor="middle"
-                                      dominantBaseline="central"
-                                      fill="currentColor"
-                                      className="text-foreground"
-                                      style={{ fontSize: "24px", fontWeight: 700 }}
-                                    >
-                                      {hasData ? pctDikuasai : 0}%
-                                    </text>
-                                    <text
-                                      x="64"
-                                      y="75"
-                                      textAnchor="middle"
-                                      dominantBaseline="central"
-                                      fill="currentColor"
-                                      className="text-muted-foreground"
-                                      style={{ fontSize: "11px", fontWeight: 400 }}
-                                    >
-                                      dikuasai
-                                    </text>
-                                  </svg>
+                      return (
+                        <Card className="border-border/50 bg-card/60 backdrop-blur-md shadow-sm gap-0">
+                          <CardContent className="p-4 sm:p-5">
+                            <div className="space-y-4">
+                              {/* Top hero row */}
+                              <div className="flex items-baseline justify-between gap-2">
+                                <div className="flex items-baseline gap-1.5">
+                                  <span className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                                    {pctDikuasai}%
+                                  </span>
+                                  <span className="text-xs font-medium text-muted-foreground">dikuasai</span>
                                 </div>
-
-                                {/* Legend */}
-                                <div className="w-full flex-1 space-y-1.5 sm:space-y-2 min-w-0">
-                                  {legendItems.map(item => (
-                                    <div key={item.label}
-                                      className={`flex items-center gap-1.5 sm:gap-2 rounded-lg px-2 sm:px-2.5 py-1.5 border ${item.border} ${item.bg}`}
-                                    >
-                                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: item.color }} />
-                                      <span className={`text-xs sm:text-sm font-medium flex-1 min-w-0 ${item.text}`}>
-                                        {item.label}
-                                      </span>
-                                      <span className="text-[11px] sm:text-xs text-muted-foreground whitespace-nowrap shrink-0">{item.value} kata</span>
-                                      <span className="text-[11px] sm:text-xs font-semibold text-muted-foreground w-7 sm:w-8 text-right whitespace-nowrap shrink-0">
-                                        {totalCards > 0 ? Math.round((item.value / totalCards) * 100) : 0}%
-                                      </span>
-                                    </div>
-                                  ))}
-                                  <p className="text-xs text-muted-foreground text-center pt-1">
-                                    {hasData ? `${mudah + ingat} dari ${totalCards} kosakata dikuasai` : "Belum ada kosakata dipelajari"}
-                                  </p>
-                                </div>
+                                <span className="text-xs tabular-nums text-muted-foreground">
+                                  {totalCards > 0 ? `${mastered} / ${totalCards} kata` : "Belum ada data"}
+                                </span>
                               </div>
 
-                              {/* CTA */}
-                              {countToReview > 0 ? (
-                                <Button
-                                  className="dashboard-cta w-full rounded-full"
-                                  onClick={() => router.push(`/dashboard/review?hsk=${activeSrsLevel}`)}
-                                >
-                                  Review Kosakata · {countToReview} kata
-                                </Button>
-                              ) : reviewed === 0 && lupa === 0 ? (
+                              {/* Segmented progress bar */}
+                              <div
+                                role="img"
+                                aria-label={`Penguasaan kosakata HSK ${activeLevel}: ${pctDikuasai}% dikuasai (${mudah} mudah, ${ingat} ingat, ${sulit} sulit, ${lupa} lupa)`}
+                                className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-muted/70"
+                              >
+                                {activeSegments.map(seg => (
+                                  <div
+                                    key={seg.label}
+                                    className={`h-full min-w-[3px] first:rounded-l-full last:rounded-r-full transition-all duration-300 ${seg.dot}`}
+                                    style={{ width: `${(seg.value / totalCards) * 100}%` }}
+                                  />
+                                ))}
+                              </div>
+
+                              {/* Tinted 2x2 legend pills */}
+                              <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                {legendItems.map(item => (
+                                  <div key={item.label} className={`flex min-w-0 items-center gap-2 rounded-full px-3 py-1.5 ${item.pill}`}>
+                                    <span className={`size-2 shrink-0 rounded-full ${item.dot}`} aria-hidden="true" />
+                                    <span className="truncate text-xs font-medium">{item.label}</span>
+                                    <span className="ml-auto shrink-0 text-xs font-bold tabular-nums">
+                                      {item.value}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* Footer: pure statistics when peeking with due > 0 */}
+                              {countToReview > 0 ? null : reviewed === 0 && lupa === 0 ? (
                                 <Button
                                   className="dashboard-cta w-full rounded-full"
                                   onClick={() => router.push('/dashboard/flashcard')}
                                 >
                                   Mulai belajar kosakata
                                 </Button>
-                              ) : null}
+                              ) : (
+                                <p className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/8 px-3 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                                  <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                                  Semua review hari ini selesai
+                                </p>
+                              )}
                             </div>
-                          )
-                        })()}
-                      </CardContent>
-                    </Card>
+                          </CardContent>
+                        </Card>
+                      )
+                    })()}
                   </>
                 )
               })()}

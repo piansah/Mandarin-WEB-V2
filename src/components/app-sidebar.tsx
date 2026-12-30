@@ -4,8 +4,10 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
+  BarChart3,
   LayoutDashboard,
   Languages,
+  MessageSquare,
   Settings,
   UserRound,
   LogOut,
@@ -15,6 +17,7 @@ import {
   BookMarked,
   Headphones,
   Shield,
+  Video,
 } from "lucide-react"
 import {
   Sidebar,
@@ -52,13 +55,34 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { BugReportDialog } from "@/components/bug-report-dialog"
 import { isAdmin } from "@/lib/auth-roles"
 
-const learningItems = [
+const mainItems = [
   {
     title: "Beranda",
     subtitle: "Ringkasan progres belajarmu",
     url: "/dashboard",
     icon: LayoutDashboard,
   },
+  {
+    title: "Statistik",
+    subtitle: "Ringkasan dan detail progres belajar",
+    url: "/dashboard/statistik",
+    icon: BarChart3,
+  },
+  {
+    title: "Forum",
+    subtitle: "Diskusi dan tanya jawab komunitas",
+    url: "/dashboard/forum",
+    icon: MessageSquare,
+  },
+  {
+    title: "Profil",
+    subtitle: "Akun dan pencapaian",
+    url: "/dashboard/profile",
+    icon: UserRound,
+  },
+]
+
+const learningItems = [
   {
     title: "Modul",
     subtitle: "Materi belajar terstruktur",
@@ -90,10 +114,10 @@ const learningItems = [
     icon: BookMarked,
   },
   {
-    title: "Profil",
-    subtitle: "Akun, statistik, dan pencapaian",
-    url: "/dashboard/profile",
-    icon: UserRound,
+    title: "Nonton Video",
+    subtitle: "Tonton video Mandarin dan ikuti transkrip",
+    url: "/dashboard/video",
+    icon: Video,
   },
 ]
 
@@ -120,7 +144,7 @@ export function AppSidebar({
   const pathname = usePathname()
   const activeRoute = pathname.startsWith("/dashboard/flashcard/cumulative")
     ? "/dashboard/estafet"
-    : [...learningItems, ...adminItems]
+    : [...mainItems, ...learningItems, ...adminItems]
         .filter((item) => pathname === item.url || (item.url !== "/dashboard" && pathname.startsWith(`${item.url}/`)))
         .sort((a, b) => b.url.length - a.url.length)[0]?.url
   const isActiveRoute = (url: string) => activeRoute === url
@@ -221,10 +245,46 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        {/* Ruang belajarmu */}
+        {/* Menu utama */}
         <div className="px-3">
           <div className="mb-2 px-2 pt-3 text-[11px] font-medium text-muted-foreground group-data-[collapsed=true]/sidebar:hidden">
             Menu utama
+          </div>
+          <SidebarMenu className="gap-1">
+            {mainItems.map((item) => (
+              <SidebarMenuItem key={item.title}>
+                {(() => {
+                  const active = isActiveRoute(item.url)
+                  return (
+                <SidebarMenuButton
+                  tooltip={item.title}
+                  isActive={active}
+                  data-bottom-accent="off"
+                  render={<Link href={item.url} onClick={closeMobileSidebar} />}
+                  className={`h-9 rounded-lg px-2.5 transition-colors ${
+                    active
+                      ? "!bg-primary/15 !text-primary font-semibold"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  }`}
+                >
+                  <div className="flex w-full min-w-0 items-center gap-2.5">
+                    <item.icon className="h-4 w-4 flex-shrink-0" />
+                    <span className="truncate text-sm group-data-[collapsed=true]/sidebar:hidden">
+                      {item.title}
+                    </span>
+                  </div>
+                </SidebarMenuButton>
+                  )
+                })()}
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </div>
+
+        {/* Ruang belajarmu */}
+        <div className="px-3 mt-5">
+          <div className="mb-2 px-2 text-[11px] font-medium text-muted-foreground group-data-[collapsed=true]/sidebar:hidden">
+            Ruang belajarmu
           </div>
           <SidebarMenu className="gap-1">
             {learningItems.map((item) => (
