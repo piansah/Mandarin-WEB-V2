@@ -1,6 +1,6 @@
 try {
   var theme = localStorage.getItem("theme") || "light";
-  var dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  var dark = window.location.pathname !== "/" && theme === "dark";
   var root = document.documentElement;
   root.classList.remove("light", "dark");
   root.classList.add(dark ? "dark" : "light");

@@ -2,6 +2,8 @@
 
 Dokumen ini merangkum urutan rencana implementasi sistem **In-App Notification**, **Badge Celebration Overlay**, serta dua fitur lanjutan yang terhubung dengannya: **Forum** dan **Kabar Terbaru dari Developer**.
 
+> **Status Dokumen:** Selesai & ditutup (diarsipkan 30 Des 2026). Tabel `public.user_notifications` (RLS, guard update, dan trigger otomatis untuk suka, balasan postingan, balasan komentar/mention, Jawaban Terbaik, serta status saran), `NotificationBell` 2 tab (dropdown `w-96` di desktop & layar penuh instan di mobile), pencatatan badge/gelar baru dari `AchievementCelebration` + SFX, Update Terbaru berbasis kode di `src/lib/announcements.ts` (rilis `v2.5`), dan modul Forum telah selesai.
+
 ---
 
 ## Ringkasan Fitur
@@ -58,7 +60,7 @@ Dokumen ini merangkum urutan rencana implementasi sistem **In-App Notification**
    - Tempat user membaca riwayat update & pengumuman dari developer.
 
 ### Fase 5 — Rencana Lanjutan 2: Forum Diskusi
-> Detail lengkap pengembangan modul Forum telah dipisahkan ke [forum-plan.md](./archive/forum-plan.md).
+> Detail lengkap pengembangan modul Forum telah dipisahkan ke [forum-plan.md](./forum-plan.md).
 
 1. **Tabel Forum** di Supabase:
    - `forum_threads` (`id`, `author_id`, `title`, `body`, `category`, `created_at`)
