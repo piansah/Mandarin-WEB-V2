@@ -11,8 +11,8 @@ export default function SimulasiHskPage() {
   const features = [
     {
       icon: BookOpen,
-      title: "Soal Standar HSK",
-      desc: "Mengikuti format ujian HSK resmi dengan soal mendengarkan, membaca, dan menulis.",
+      title: "Format Latihan Ujian",
+      desc: "Latihan terstruktur mencakup soal mendengarkan, membaca, dan menulis.",
     },
     {
       icon: BarChart3,
@@ -52,7 +52,7 @@ export default function SimulasiHskPage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold">Simulasi Ujian HSK</h1>
-          <p className="text-sm text-muted-foreground">Uji kemampuan Mandarin kamu sesuai standar HSK resmi</p>
+          <p className="text-sm text-muted-foreground">Uji kesiapan bahasa Mandarin kamu secara mandiri</p>
         </div>
       </div>
 

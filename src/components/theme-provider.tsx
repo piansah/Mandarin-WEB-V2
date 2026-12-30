@@ -12,7 +12,8 @@ export function ThemeProvider({
   ...props
 }: React.ComponentProps<typeof NextThemesProvider>) {
   const pathname = usePathname()
-  const activeForcedTheme = pathname === "/" ? "light" : forcedTheme
+  const activeForcedTheme =
+    pathname === "/" || pathname === "/login" ? "light" : forcedTheme
 
   return (
     <NextThemesProvider forcedTheme={activeForcedTheme} {...props}>
