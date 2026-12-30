@@ -2,17 +2,14 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookMarked, BookOpen, BookText, Headphones, Languages, LayoutDashboard, UserRound } from "lucide-react"
+import { BarChart3, LayoutDashboard, MessageSquare, UserRound } from "lucide-react"
 import { useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
 const navigationItems = [
   { label: "Beranda", shortLabel: "Beranda", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Modul", shortLabel: "Modul", href: "/dashboard/modul", icon: BookOpen },
-  { label: "Kosakata", shortLabel: "Kosakata", href: "/dashboard/flashcard", icon: Languages },
-  { label: "Kalimat", shortLabel: "Kalimat", href: "/dashboard/estafet", icon: BookText },
-  { label: "Mendengarkan", shortLabel: "Dengar", href: "/dashboard/latihan-mendengar", icon: Headphones },
-  { label: "Membaca", shortLabel: "Baca", href: "/dashboard/cerita", icon: BookMarked },
+  { label: "Statistik", shortLabel: "Statistik", href: "/dashboard/statistik", icon: BarChart3 },
+  { label: "Forum", shortLabel: "Forum", href: "/dashboard/forum", icon: MessageSquare },
   { label: "Profil", shortLabel: "Profil", href: "/dashboard/profile", icon: UserRound },
 ]
 
@@ -45,7 +42,7 @@ export function MobileBottomNav() {
     <nav
       aria-label="Navigasi utama"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-border bg-background/95 px-1 pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-md",
+        "fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background/95 px-1 pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-md",
         "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
         "[.mobile-search-active_&]:hidden",
       )}
@@ -67,7 +64,8 @@ export function MobileBottomNav() {
               active ? "text-primary" : "text-muted-foreground",
             )}
           >
-            <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+            <Icon className="h-5 w-5" aria-hidden="true" />
+            <span className="truncate text-[11px] font-medium leading-none">{shortLabel}</span>
           </Link>
         )
       })}

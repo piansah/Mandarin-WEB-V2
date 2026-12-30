@@ -26,7 +26,7 @@ import {
   type UserProfile,
 } from "@/lib/user-profile"
 import { TIER_HSK, TIER_IMAGE, TIER_LABEL } from "@/lib/tier-unlock"
-import { Trophy, Star, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings, BarChart3, ArrowRight } from "lucide-react"
+import { Trophy, Star, BookOpen, Target, Award, Camera, Loader2, FolderHeart, Settings } from "lucide-react"
 
 async function compressAvatarImage(file: File): Promise<File> {
   let width = 0
@@ -321,21 +321,6 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       </div>
-
-      <Link
-        href="/dashboard/statistik"
-        data-bottom-accent="off"
-        className="flex min-h-16 items-center gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <BarChart3 className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Statistik belajar</span>
-          <span className="block truncate text-sm text-muted-foreground">Lihat ringkasan dan detail progres belajarmu</span>
-        </span>
-        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      </Link>
 
       {/* Koleksi pribadi */}
       <Card>
