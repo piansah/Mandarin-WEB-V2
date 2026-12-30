@@ -353,7 +353,12 @@ export async function recordSrsReviewBatch(
 ) {
   if (reviews.length === 0) return
 
-  const upserts = reviews.map(review => {
+  const dedupedByCard = new Map<string, typeof reviews[number]>()
+  for (const review of reviews) {
+    dedupedByCard.set(review.cardId, review)
+  }
+
+  const upserts = Array.from(dedupedByCard.values()).map(review => {
     const update = computeSrsUpdate(review.state, review.quality)
     return {
       user_id: userId,

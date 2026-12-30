@@ -600,4 +600,28 @@ describe("recordSrsReviewBatch", () => {
       { cardId: "c1", quality: 4, state: { repetitions: 0, intervalDays: 0, easeFactor: 2.5 } },
     ])).rejects.toThrow()
   })
+
+  it("deduplicates duplicate cardId entries keeping the latest review", async () => {
+    vi.setSystemTime(new Date("2026-10-03T12:00:00+07:00"))
+    const progressUpsert = vi.fn().mockResolvedValue({ error: null })
+    const streakUpsert = vi.fn().mockResolvedValue({ error: null })
+    const fromMock = vi.fn((table: string) =>
+      table === "user_card_progress" ? { upsert: progressUpsert } : { upsert: streakUpsert }
+    )
+    const supa = { from: fromMock } as unknown as SupabaseClient
+
+    await recordSrsReviewBatch(supa, "user-123", [
+      { cardId: "c1", quality: 0, state: { repetitions: 0, intervalDays: 0, easeFactor: 2.5 } },
+      { cardId: "c2", quality: 4, state: { repetitions: 0, intervalDays: 0, easeFactor: 2.5 } },
+      { cardId: "c1", quality: 5, state: { repetitions: 1, intervalDays: 1, easeFactor: 2.5 } },
+    ])
+
+    expect(progressUpsert).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ user_id: "user-123", card_id: "c1", last_quality: 5, last_reviewed: "2026-10-03" }),
+        expect.objectContaining({ user_id: "user-123", card_id: "c2", last_quality: 4, last_reviewed: "2026-10-03" }),
+      ],
+      { onConflict: "user_id,card_id" }
+    )
+  })
 })

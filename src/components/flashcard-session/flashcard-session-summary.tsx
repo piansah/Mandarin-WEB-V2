@@ -166,9 +166,12 @@ export function FlashcardSessionSummary({
         return
       }
       setPendingAction("finish")
-      const ok = await onAwaitSave()
-      setPendingAction(null)
-      if (ok) router.replace("/dashboard")
+      try {
+        const ok = await onAwaitSave()
+        if (ok) router.replace("/dashboard")
+      } finally {
+        setPendingAction(null)
+      }
     }
 
     const handleContinueAction = async () => {
@@ -178,9 +181,12 @@ export function FlashcardSessionSummary({
         return
       }
       setPendingAction("continue")
-      const ok = await onAwaitSave()
-      setPendingAction(null)
-      if (ok) onContinue()
+      try {
+        const ok = await onAwaitSave()
+        if (ok) onContinue()
+      } finally {
+        setPendingAction(null)
+      }
     }
 
     batchStatusNote = (
@@ -194,9 +200,18 @@ export function FlashcardSessionSummary({
     )
 
     actions = isError ? (
-      <Button className="h-11 w-full rounded-xl text-sm font-semibold" onClick={onRetrySave}>
-        Coba simpan lagi
-      </Button>
+      <div className="grid w-full gap-2.5 sm:grid-cols-2">
+        <Button
+          variant="outline"
+          className="h-11 rounded-xl text-sm font-semibold"
+          onClick={() => router.replace("/dashboard")}
+        >
+          Kembali ke Beranda
+        </Button>
+        <Button className="h-11 rounded-xl text-sm font-semibold" onClick={onRetrySave}>
+          Coba simpan lagi
+        </Button>
+      </div>
     ) : hasMore ? (
       <div className="grid w-full gap-2.5 sm:grid-cols-2">
         <Button
