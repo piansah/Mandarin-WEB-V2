@@ -13,7 +13,6 @@ import {
   BarChart3,
   BookA,
   BookText,
-  Check,
   Flame,
   FolderOpen,
   Headphones,
@@ -1271,19 +1270,14 @@ export default function DashboardPage() {
                                 ))}
                               </div>
 
-                              {/* Footer: pure statistics when peeking with due > 0 */}
-                              {countToReview > 0 ? null : reviewed === 0 && lupa === 0 ? (
+                              {/* Footer: pure statistics unless user has no progress yet */}
+                              {countToReview === 0 && reviewed === 0 && lupa === 0 && (
                                 <Button
                                   className="dashboard-cta w-full rounded-full"
                                   onClick={() => router.push('/dashboard/flashcard')}
                                 >
                                   Mulai belajar kosakata
                                 </Button>
-                              ) : (
-                                <p className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/8 px-3 py-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                                  <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                                  Semua review hari ini selesai
-                                </p>
                               )}
                             </div>
                           </CardContent>

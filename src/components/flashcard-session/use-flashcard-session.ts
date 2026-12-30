@@ -21,6 +21,18 @@ type SpeechRecognitionLike = {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
 
+export const COMPLETION_SAVE_TIMEOUT_MS = 12_000
+
+export function withSaveTimeout<T>(promise: Promise<T>, timeoutMs = COMPLETION_SAVE_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Penyimpanan melebihi batas waktu.")), timeoutMs)
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value) },
+      (error) => { clearTimeout(timer); reject(error) },
+    )
+  })
+}
+
 export function useFlashcardSession({
   cards,
   userId,
@@ -252,18 +264,21 @@ export function useFlashcardSession({
     setCompletionSaveStatus("saving")
     const savePromise = (async () => {
       try {
-        const failedReviews = sessionReviews.filter(r => failedCardIdsRef.current.has(r.cardId))
-        if (failedReviews.length > 0 && canSaveSrs) {
-          await recordSrsReviewBatch(supa, userId, failedReviews, sessionId)
-        }
+        await withSaveTimeout((async () => {
+          const failedReviews = sessionReviews.filter(r => failedCardIdsRef.current.has(r.cardId))
+          if (failedReviews.length > 0 && canSaveSrs) {
+            await recordSrsReviewBatch(supa, userId, failedReviews, sessionId)
+          }
 
-        const sessionStats = computeSessionStats(latestRatings, lapsedCardIds)
-        await onComplete?.({ mudah: sessionStats.mudah, lupa: sessionStats.lupa, sulit: sessionStats.sulit, ingat: sessionStats.ingat }, sessionReviews)
+          const sessionStats = computeSessionStats(latestRatings, lapsedCardIds)
+          await onComplete?.({ mudah: sessionStats.mudah, lupa: sessionStats.lupa, sulit: sessionStats.sulit, ingat: sessionStats.ingat }, sessionReviews)
+        })())
         if (typeof window !== "undefined") localStorage.removeItem(key)
         setCompletionSaveStatus("saved")
         return true
       } catch (error) {
         scoreSavedRef.current = false
+        completionSavePromiseRef.current = null
         console.error("Gagal menyimpan hasil sesi flashcard:", error)
         setCompletionSaveStatus("error")
         toast.error("Hasil sesi belum tersimpan. Coba simpan lagi.")
@@ -275,7 +290,11 @@ export function useFlashcardSession({
 
   const ensureCompletionSaved = React.useCallback(async () => {
     if (completionSavePromiseRef.current) {
-      return completionSavePromiseRef.current
+      try {
+        return await completionSavePromiseRef.current
+      } catch {
+        return false
+      }
     }
     return completionSaveStatus !== "error"
   }, [completionSaveStatus])
@@ -781,7 +800,11 @@ export function useFlashcardSession({
     headerStats, resultRingValue,
     completionSaveStatus,
     ensureCompletionSaved,
-    retryCompletionSave: () => setCompletionRetryToken(token => token + 1),
+    retryCompletionSave: () => {
+      completionSavePromiseRef.current = null
+      scoreSavedRef.current = false
+      setCompletionRetryToken(token => token + 1)
+    },
     selectedRating, advance, goToPrevious, hideAnswer, skipCard,
     isRecording, toggleListen, feedback,
     sessionStats
