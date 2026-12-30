@@ -26,7 +26,7 @@ export function LoginForm() {
 
   return (
     <div className="grid gap-6">
-      <Button variant="outline" type="button" disabled={isLoading} onClick={onSubmit} className="h-12 w-full text-base relative">
+      <Button variant="outline" type="button" disabled={isLoading} onClick={onSubmit} className="relative h-11 w-full rounded-lg text-sm font-medium">
         {isLoading ? (
           <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></span>
         ) : (

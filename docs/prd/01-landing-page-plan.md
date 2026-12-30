@@ -1,157 +1,30 @@
 # Landing Page (Home) Plan
 
-## Overview
-Create a welcoming landing page at `/` that introduces the Mandarin Journey platform before requiring login. This page should showcase value proposition, features, and build trust to encourage user sign-up.
+> **Status Dokumen:** Diterapkan (diperbarui 30 Des 2026). Landing page `/` selalu tampil dalam **light mode** (`forcedTheme="light"` di `ThemeProvider`) dengan CTA utama **Mulai tanpa akun** menuju `/dashboard` (Mode Tamu).
 
-## Goals
-- Explain what the platform is (Mandarin learning aligned with HSK 3.0)
-- Showcase key features visually
-- Build trust and credibility
-- Provide clear CTA to start learning
-- Improve conversion from anonymous visitors to registered users
+## Prinsip & Nilai Jual Utama
+- **100% gratis selamanya** tanpa langganan dan tanpa iklan.
+- **Mulai tanpa akun** (Mode Tamu instan di `/dashboard`), login Google hanya saat menyimpan progres lintas perangkat atau berpartisipasi di Forum.
+- **Angka kurikulum nyata (live Supabase):**
+  - **5.400** kosakata HSK 1–6 (270 deck SRS SM-2)
+  - **4.999** kosakata Native & Common
+  - **12.850** contoh kalimat
+  - **9.684** karakter Hanzi + **214** radikal Kangxi
+  - **53** modul terstruktur (400 soal kuis), **36** cerita interaktif (857 kalimat), **14** video (750 segmen), **5** set mendengarkan (50 soal), **32** badge & **25** gelar.
+- Tidak menampilkan fitur yang belum siap (*Simulasi Ujian HSK*, *Quiz Membaca*) maupun angka/testimoni fiktif.
 
-## Page Structure
+## Struktur Halaman (`/`)
+1. **Navbar Sticky Tenang (`HeroSection`):** logo `木 JOURNEY.`, tautan anchor (`Ruang belajar`, `Alat Hanzi`, `Komunitas`, `FAQ`), tautan teks `Masuk`, dan tombol `Mulai tanpa akun`.
+2. **Hero Editorial Terpusat (`HeroSection`):** headline Mandarin Level 1–6 berbahasa Indonesia dengan watermark Hanzi tipis (`学` / `道`), ringkasan skala materi (`5.400`, `4.999`, `12.850`), serta CTA `Mulai tanpa akun` (`/dashboard`) & `Sudah punya akun` (`/login`) tanpa widget preview agar pengunjung langsung masuk ke pengalaman penuh aplikasi.
+3. **Pita Angka Kurikulum (`CurriculumStatsStrip`):** 4 metrik utama `tabular-nums` (`5.400`, `4.999`, `12.850`, `9.684`).
+4. **6 Ruang Belajar (`LearningSpacesSection`):** switcher interaktif di desktop + grid kartu di mobile menggunakan ilustrasi asli `public/dashboard/*.jpeg` (`Modul`, `Kosakata`, `Kalimat`, `Mendengarkan`, `Membaca`, `Nonton Video`).
+5. **Lab Hanzi & Alat Bantu (`ToolsBentoSection`):** bento grid asimetris untuk *Peta Hanzi & 214 Radikal Kangxi*, *4 Nada & Teks ke Pinyin*, *Cetak Lembar Tulis PDF*, serta *Placement Test, Deck Pribadi, Review Cepat, dan 3 Mini Games*.
+6. **Progresi, Lencana & Forum (`ProgressionCommunitySection`):** etalase 5 lencana 3D asli dengan kilau `.badge-coin-shine`, tangga gelar (*Murid Luar* → *Mahaguru Kuil Giok*), serta pratinjau kartu pencapaian Forum & notifikasi 2 tab.
+7. **FAQ, Banner Penutup & Footer (`FaqAndFooterSection`):** akordeon 4 FAQ, banner penutup dengan `public/banner-dashboard_light.jpeg`, dan footer (`/dashboard`, `/login`, `/privacy`, `/terms`).
 
-### Hero Section
-- **Headline:** "Belajar Mandarin Setiap Hari, Satu Karakter Sekali Waktu"
-- **Subheadline:** "Platform belajar Mandarin berbasis HSK 3.0 dengan spaced-repetition, video lessons, dan tracking progres lengkap"
-- **CTA Button:** "Mulai Belajar Gratis" → `/auth/callback` (Google OAuth)
-- **Secondary CTA:** "Pelajari Dulu" → scroll to features section
-- **Visual:** Animated Hanzi character writing or carousel of learning activities
-- **Background:** Dark theme with glowing green crystals (consistent with app aesthetic)
-
-### Value Proposition (3-4 cards)
-1. **Sistem Spaced-Repetition Cerdas**
-   - Belajar efisien dengan algoritma SM-2
-   - Review di waktu yang tepat agar tidak lupa
-   - Icon: Brain/Flashcard
-
-2. **6 Aktivitas Harian**
-   - Modul, Flashcard, Kalimat, Membaca, Mendengarkan, Video
-   - Variasi mencegah kebosanan
-   - Icon: Grid/Calendar
-
-3. **Track Progres Lengkap**
-   - Streak harian, XP, level system
-   - Badge pencapaian
-   - Statistik belajar detail
-   - Icon: Chart/Trophy
-
-### Feature Showcase (Interactive Preview)
-- **Flashcard Preview:** Show sample flashcard with pinyin, meaning, audio
-- **Hanzi Writing:** Mini hanzi-writer demo
-- **Video Lesson:** Thumbnail with transcript preview
-- **Learning Path:** Visual roadmap showing HSK levels progression
-
-### Social Proof / Trust
-- **Stats banner:** "10,000+ kata kosakata", "100+ modul", "50+ video lessons"
-- **Testimonials:** (mock data for now) quotes from learners
-- **HSK Alignment:** Badge "Disusun sesuai kurikulum HSK 3.0"
-
-### How It Works (Step by Step)
-1. **Daftar dengan Google** - One-click OAuth
-2. **Placement Test** - Tentukan level HSK awal
-3. **Sesi Harian** - 6 aktivitas belajar
-4. **Track Progress** - Lihat perkembangan setiap hari
-
-### CTA Section (Bottom)
-- **Headline:** "Siap memulai perjalanan Mandarin kamu?"
-- **CTA Button:** "Daftar Sekarang, Gratis" → `/auth/callback`
-- **Secondary:** "Sudah punya akun? Login" → `/auth/callback`
-
-### Footer
-- Links: About, Privacy Policy, Terms
-- Social links (optional)
-- Copyright notice
-
-## Design Considerations
-
-### Theme
-- Dark theme (consistent with dashboard)
-- Green primary color (glowing green crystals aesthetic)
-- Traditional East Asian elements (subtle)
-
-### Responsive
-- Mobile-first approach
-- Snap carousel for features on mobile
-- Grid layout on desktop
-
-### Animations
-- Hanzi writing animation in hero
-- Fade-in on scroll for sections
-- Hover effects on feature cards
-- Framer Motion for smooth transitions
-
-## Technical Implementation
-
-### File Structure
-```
-src/app/
-├── page.tsx (new landing page)
-├── layout.tsx (update to handle auth state for home vs dashboard)
-└── components/
-    └── landing/
-        ├── hero-section.tsx
-        ├── value-props.tsx
-        ├── feature-showcase.tsx
-        ├── how-it-works.tsx
-        └── cta-section.tsx
-```
-
-### Routing Logic
-- `/` → Landing page (public, no auth required)
-- `/dashboard` → Protected route (requires auth)
-- `src/proxy.ts` → Update redirect logic:
-  - If user authenticated → `/dashboard`
-  - If user not authenticated → `/` (landing page)
-  - First-time users (`has_seen_onboarding = false`) → `/dashboard/placement`
-
-### Content Data
-- Create `src/lib/landing-content.ts` for:
-  - Feature descriptions
-  - Stats data
-  - Testimonials (can start with mock data)
-  - HSK level info
-
-## Dependencies
-- No new dependencies needed (use existing: Framer Motion, Lucide icons, shadcn/ui)
-
-## Success Metrics
-- Track conversion rate from landing page to sign-up
-- Time on page
-- Scroll depth
-- Click-through rate on CTA buttons
-
-## Phased Implementation
-
-### Phase 1: Basic Structure
-- Hero section with CTA
-- Value proposition cards
-- Basic routing logic
-
-### Phase 2: Feature Showcase
-- Interactive flashcard preview
-- Hanzi writer demo
-- Video lesson preview
-
-### Phase 3: Polish
-- Animations
-- Social proof section
-- How it works section
-- Footer
-
-### Phase 4: Optimization
-- Analytics tracking
-- A/B testing for CTAs
-- Performance optimization
-
-## Open Questions
-- Should we allow guest/demo mode without login?
-- Should we show some content preview (e.g., first few HSK 1 words)?
-- Any existing branding assets to use (logos, illustrations)?
-
-## Related Files
-- `src/app/page.tsx` (currently redirects - will be new landing page)
-- `src/proxy.ts` (update routing logic)
-- `src/app/auth/callback/route.ts` (OAuth callback)
-- `src/app/dashboard/page.tsx` (for reference on design system)
+## File Terkait
+- `src/app/page.tsx`
+- `src/components/landing/hero-section.tsx`
+- `src/components/landing/landing-sections.tsx`
+- `src/components/theme-provider.tsx` & `public/initial-theme.js` (memaksa light mode khusus `/`)
+- `src/proxy.ts` (mengizinkan akses tamu ke `/` dan `/dashboard`)

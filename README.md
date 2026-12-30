@@ -9,7 +9,7 @@
 ![Vitest](https://img.shields.io/badge/Vitest-Unit_Tests-FCC72B?logo=vitest)
 ![Playwright](https://img.shields.io/badge/Playwright-E2E-2EAD33?logo=playwright)
 
-A 100% free web-based e-learning platform for **learning Mandarin Chinese, one character a day**, aligned with the **HSK 3.0** curriculum. Visitors can start right away in **Guest Mode** without an account, or sign in with Google to sync progress across devices. Includes **5,400 HSK 1–6 vocabulary words**, **4,999 Native & Common words**, **12,850 example sentences**, **9,684 Hanzi characters**, **53 structured modules**, **36 interactive stories**, and **14 video lessons**. The interface is in Indonesian.
+A 100% free web-based e-learning platform for **learning Mandarin Chinese, one character a day**, organized across 6 study levels (HSK 1–6 vocabulary reference; independent project, not affiliated with CTI/HSK). Visitors can start right away in **Guest Mode** without an account, or sign in with Google to sync progress across devices. Includes **5,400 HSK 1–6 vocabulary words**, **4,999 Native & Common words**, **12,850 example sentences**, **9,684 Hanzi characters**, **53 structured modules**, **36 interactive stories**, and **14 video lessons**. The interface is in Indonesian.
 
 🔗 **Live demo:** https://mandarin-journey.vercel.app
 

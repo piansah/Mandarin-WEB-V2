@@ -10,11 +10,10 @@ import { ServiceWorkerProvider } from "@/components/service-worker-provider"
 import { HanziFontProvider } from "@/components/hanzi-font-provider";
 import { ReactQueryProvider } from "@/components/query-provider";
 import { GuestProvider } from "@/contexts/guest-context";
-import Script from "next/script";
 
 export const metadata: Metadata = {
   title: "Journey Learning - Belajar Bahasa Mandarin Selangkah Demi Selangkah",
-  description: "Platform belajar bahasa modern — dimulai dari Mandarin HSK 3.0, dengan lebih banyak bahasa segera menyusul.",
+  description: "Platform belajar bahasa Mandarin mandiri dari dasar hingga mahir dalam bahasa Indonesia.",
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.svg",
@@ -44,7 +43,6 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Long+Cang&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400&family=Poppins:wght@300;400;500;600;700&display=swap"
           rel="stylesheet"
         />
-        <Script id="initial-theme" src="/initial-theme.js" strategy="beforeInteractive" />
       </head>
       <body
         className="antialiased min-h-screen bg-background font-sans overflow-x-hidden"
