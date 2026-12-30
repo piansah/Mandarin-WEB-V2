@@ -66,6 +66,7 @@ export function useFlashcardSession({
   const [resetSuccess, setResetSuccess] = React.useState(false)
   const [orderedCards, setOrderedCards] = React.useState<SwipeFlashcard[]>([])
   const restoredOrderIdsRef = React.useRef<string[] | null>(null)
+  const prevCardOrderRef = React.useRef(prefs.cardOrder)
 
   React.useEffect(() => {
     setPrefs(loadPrefs())
@@ -74,17 +75,30 @@ export function useFlashcardSession({
   React.useEffect(() => {
     if (cards.length === 0) {
       setOrderedCards([])
+      prevCardOrderRef.current = prefs.cardOrder
       return
     }
-    const restoredIds = restoredOrderIdsRef.current
-    if (restoredIds?.length) {
-      const byId = new Map(cards.map(item => [String(item.id), item]))
-      const restored = restoredIds.map(id => byId.get(id)).filter((item): item is SwipeFlashcard => Boolean(item))
-      const restoredSet = new Set(restored.map(item => String(item.id)))
-      setOrderedCards([...restored, ...cards.filter(item => !restoredSet.has(String(item.id)))])
-      return
-    }
-    setOrderedCards(prefs.cardOrder === "shuffle" ? shuffleArray(cards) : [...cards])
+    const orderChanged = prevCardOrderRef.current !== prefs.cardOrder
+    prevCardOrderRef.current = prefs.cardOrder
+    const byId = new Map(cards.map(item => [String(item.id), item]))
+
+    // Keep current order when cards are enriched in place (e.g. background examples).
+    setOrderedCards(prev => {
+      if (
+        !orderChanged &&
+        prev.length === cards.length &&
+        prev.every(item => byId.has(String(item.id)))
+      ) {
+        return prev.map(item => byId.get(String(item.id)) ?? item)
+      }
+      const restoredIds = restoredOrderIdsRef.current
+      if (restoredIds?.length) {
+        const restored = restoredIds.map(id => byId.get(id)).filter((item): item is SwipeFlashcard => Boolean(item))
+        const restoredSet = new Set(restored.map(item => String(item.id)))
+        return [...restored, ...cards.filter(item => !restoredSet.has(String(item.id)))]
+      }
+      return prefs.cardOrder === "shuffle" ? shuffleArray(cards) : [...cards]
+    })
   }, [cards, prefs.cardOrder])
 
   const disableSwipe = disableSwipeProp || !prefs.swipeEnabled
@@ -327,6 +341,7 @@ export function useFlashcardSession({
   React.useEffect(() => {
     if (typeof window === "undefined" || done || skipPersistRef.current || restoringSessionRef.current) return
     if (!restoreDoneRef.current) return
+    if (idx === 0 && sessionReviews.length === 0 && latestRatings.size === 0 && repeatQueue.length === 0) return
     try {
       const key = sessionStorageKey
       localStorage.setItem(key, JSON.stringify({

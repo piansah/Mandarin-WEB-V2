@@ -403,6 +403,7 @@ export default function CeritaBacaPage() {
       xp_earned: finishResult && finishResult.xpEarned > 0 ? finishResult.xpEarned : 36,
       cover_url: story.cover_url,
       story_slug: story.slug,
+      accent_color: story.accent_color,
     })
     router.push("/dashboard/forum?share=1")
   }

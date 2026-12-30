@@ -62,6 +62,7 @@ export function NewThreadDialog({
   const [body, setBody] = React.useState("")
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
 
   React.useEffect(() => {
     if (!open) return
@@ -92,6 +93,15 @@ export function NewThreadDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (submitting) return
+    if (body.trim().length < 5) {
+      setError(
+        isShareMode
+          ? "Tulis catatan singkat terlebih dahulu (minimal 5 karakter)."
+          : "Isi tulisan minimal 5 karakter.",
+      )
+      textareaRef.current?.focus()
+      return
+    }
     setError(null)
     setSubmitting(true)
     try {
@@ -145,7 +155,7 @@ export function NewThreadDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           {/* Locked session result preview (share mode only) */}
           {isShareMode && initialSnapshot && (
             <SessionSnapshotCard snapshot={initialSnapshot} />
@@ -210,9 +220,13 @@ export function NewThreadDialog({
               </span>
             </div>
             <Textarea
+              ref={textareaRef}
               id="forum-body"
               value={body}
-              onChange={(e) => setBody(e.target.value.slice(0, 5000))}
+              onChange={(e) => {
+                setBody(e.target.value.slice(0, 5000))
+                if (error) setError(null)
+              }}
               placeholder={
                 isTitleShare
                   ? "Ceritakan perjalanan belajarmu sampai meraih gelar ini..."
@@ -224,16 +238,18 @@ export function NewThreadDialog({
               }
               rows={5}
               maxLength={5000}
+              aria-invalid={Boolean(error)}
               className="resize-y"
-              required
             />
+            {error && (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              >
+                {error}
+              </p>
+            )}
           </div>
-
-          {error && (
-            <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {error}
-            </p>
-          )}
 
           <DialogFooter className="gap-2 pt-1">
             <Button

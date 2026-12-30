@@ -177,6 +177,8 @@ export function SwipeFlashcardSession({
           isEmpty
           emptyEmoji={emptyEmoji}
           emptyTitle={emptyTitle}
+          deckTitle={deckTitle}
+          deckLevel={deckLevel}
           mudah={session.sessionStats.mudah}
           sulit={session.sessionStats.sulit}
           ingat={session.sessionStats.ingat}
@@ -205,6 +207,8 @@ export function SwipeFlashcardSession({
             isEmpty={false}
             emptyEmoji={emptyEmoji}
             emptyTitle={emptyTitle}
+            deckTitle={deckTitle}
+            deckLevel={deckLevel}
             mudah={session.sessionStats.mudah}
             sulit={session.sessionStats.sulit}
             ingat={session.sessionStats.ingat}
@@ -235,6 +239,8 @@ export function SwipeFlashcardSession({
           isEmpty={false}
           emptyEmoji={emptyEmoji}
           emptyTitle={emptyTitle}
+          deckTitle={deckTitle}
+          deckLevel={deckLevel}
           mudah={session.sessionStats.mudah}
           sulit={session.sessionStats.sulit}
           ingat={session.sessionStats.ingat}

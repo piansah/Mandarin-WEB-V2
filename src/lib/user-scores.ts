@@ -364,11 +364,42 @@ export function parseQuizScoreMeta(meta: unknown): QuizScoreMeta | null {
   }
 }
 
+export type FlashcardScoreMeta = {
+  mudah: number
+  ingat: number
+  sulit: number
+  lupa: number
+  total: number
+}
+
+export function parseFlashcardScoreMeta(meta: unknown): FlashcardScoreMeta | null {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null
+  const m = meta as Record<string, unknown>
+  const { mudah, ingat, sulit, lupa, total } = m
+  if (
+    typeof mudah !== "number" || !Number.isFinite(mudah) ||
+    typeof ingat !== "number" || !Number.isFinite(ingat) ||
+    typeof sulit !== "number" || !Number.isFinite(sulit) ||
+    typeof lupa !== "number" || !Number.isFinite(lupa) ||
+    typeof total !== "number" || !Number.isFinite(total)
+  ) {
+    return null
+  }
+  if (mudah < 0 || ingat < 0 || sulit < 0 || lupa < 0 || total <= 0) return null
+  return {
+    mudah: Math.round(mudah),
+    ingat: Math.round(ingat),
+    sulit: Math.round(sulit),
+    lupa: Math.round(lupa),
+    total: Math.round(total),
+  }
+}
+
 /** Backfill missing `meta` stats silently without touching score or claiming daily streak. */
 export async function backfillUserScoreMeta(
   type: ScoreType,
   key: string,
-  meta: QuizScoreMeta,
+  meta: QuizScoreMeta | FlashcardScoreMeta,
 ): Promise<void> {
   try {
     const supa = createClient()

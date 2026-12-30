@@ -432,8 +432,8 @@ export default function ProfilePage() {
       <Dialog open={selectedBadge !== null} onOpenChange={(open) => { if (!open) setSelectedBadge(null) }}>
         <DialogContent
           showCloseButton={false}
-          className="max-w-[320px] border border-white/10 bg-card/60 p-5 shadow-xl backdrop-blur-lg sm:max-w-xs"
-          overlayClassName="bg-black/40 backdrop-blur-md"
+          className="max-w-xs border-0 bg-transparent p-6 text-center text-white shadow-none ring-0 sm:max-w-sm"
+          overlayClassName="bg-black/60 backdrop-blur-md supports-backdrop-filter:backdrop-blur-md"
         >
           {selectedBadge && (() => {
             const badge = BADGES[selectedBadge]
@@ -448,8 +448,12 @@ export default function ProfilePage() {
                       style={{ maskImage: `url("${badge.image}")`, WebkitMaskImage: `url("${badge.image}")` }}
                     />
                   </div>
-                  <DialogTitle>{badge.name}</DialogTitle>
-                  <DialogDescription>{badge.description}</DialogDescription>
+                  <DialogTitle className="text-2xl font-semibold tracking-tight text-white drop-shadow-sm">
+                    {badge.name}
+                  </DialogTitle>
+                  <DialogDescription className="text-sm text-white/80">
+                    {badge.description}
+                  </DialogDescription>
                 </DialogHeader>
               </>
             )

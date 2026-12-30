@@ -47,6 +47,7 @@ import {
   fetchForumThreads,
   formatForumRelativeTime,
   getCategoryLabel,
+  isForumEdited,
   toggleForumLike,
   type ForumCategory,
   type ForumSessionSnapshot,
@@ -64,9 +65,9 @@ const PAGE_SIZE = 15
 
 const TABS: ReadonlyArray<{ value: ForumTab; label: string; mobileLabel: string }> = [
   { value: "semua", label: "Semua", mobileLabel: "Semua" },
-  { value: "diskusi", label: "Tanya & Diskusi", mobileLabel: "Diskusi" },
-  { value: "hasil", label: "Hasil Latihan", mobileLabel: "Hasil" },
-  { value: "tips", label: "Tips Belajar", mobileLabel: "Tips" },
+  { value: "diskusi", label: "Tanya & Diskusi", mobileLabel: "Tanya & Diskusi" },
+  { value: "hasil", label: "Pencapaian", mobileLabel: "Pencapaian" },
+  { value: "tips", label: "Tips Belajar", mobileLabel: "Tips Belajar" },
   { value: "saran", label: "Saran & Masukan", mobileLabel: "Saran" },
 ]
 
@@ -75,7 +76,7 @@ const VALID_TAB_VALUES = new Set<string>(TABS.map((t) => t.value))
 const EMPTY_COPY: Record<ForumTab, string> = {
   semua: "Belum ada diskusi di forum. Jadilah yang pertama memulai obrolan.",
   diskusi: "Belum ada pertanyaan di sini. Tanyakan materi HSK atau kosakata yang masih membingungkan.",
-  hasil: "Belum ada hasil latihan yang dibagikan. Selesaikan sesi latihan lalu klik Bagikan ke Forum di halaman hasil.",
+  hasil: "Belum ada pencapaian yang dibagikan. Selesaikan latihan, baca cerita, atau buka badge lalu klik Bagikan ke Forum.",
   tips: "Belum ada tips belajar yang dibagikan. Ceritakan cara belajarmu yang paling efektif.",
   saran: "Belum ada saran atau masukan. Sampaikan ide fitur atau koreksi materi untuk tim.",
 }
@@ -370,22 +371,32 @@ export default function ForumPage() {
                   {getInitials(thread.author.display_name)}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col gap-0.5">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-medium text-foreground">
                     {thread.author.display_name}
                   </span>
                   {thread.author.is_admin && (
-                    <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                    <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                       Admin
                     </span>
                   )}
                 </div>
-                <span className="truncate text-xs text-muted-foreground">
-                  {formatForumRelativeTime(thread.created_at)} ·{" "}
-                  {getCategoryLabel(thread.category)}
-                  {thread.hsk_level != null ? ` · HSK ${thread.hsk_level}` : ""}
-                </span>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  {thread.author.title && (
+                    <span className="inline-flex shrink-0 items-center rounded-md border border-amber-600/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-none font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
+                      {thread.author.title}
+                    </span>
+                  )}
+                  <span className="truncate text-xs text-muted-foreground">
+                    {formatForumRelativeTime(thread.created_at)}
+                    {isForumEdited(thread.created_at, thread.updated_at) ? " · diedit" : ""}{" "}
+                    · {getCategoryLabel(thread.category)}
+                    {thread.hsk_level != null && !thread.session_snapshot
+                      ? ` · HSK ${thread.hsk_level}`
+                      : ""}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -514,7 +525,7 @@ export default function ForumPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Forum</h1>
           <p className="text-sm text-muted-foreground">
-            Update terbaru, diskusi materi, hasil latihan, tips belajar, dan masukan untuk Journey
+            Update terbaru, diskusi materi, pencapaian, tips belajar, dan masukan untuk Journey
           </p>
         </div>
         <Button type="button" onClick={() => handleOpenComposer()} className="w-fit gap-1.5">
@@ -527,7 +538,7 @@ export default function ForumPage() {
       <div
         role="tablist"
         aria-label="Kategori forum"
-        className="flex items-center justify-center gap-4 border-b border-border/60 sm:justify-start sm:gap-5"
+        className="flex items-center justify-between gap-2.5 overflow-x-auto border-b border-border/60 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:justify-start sm:gap-5"
       >
         {TABS.map((tab) => {
           const active = category === tab.value
@@ -539,7 +550,7 @@ export default function ForumPage() {
               aria-selected={active}
               data-bottom-accent="off"
               onClick={() => setCategory(tab.value)}
-              className={`relative -mb-px whitespace-nowrap border-b-2 px-0.5 pt-1 pb-2.5 text-xs font-medium transition-colors sm:text-sm ${
+              className={`relative -mb-px whitespace-nowrap border-b-2 px-0.5 pt-1 pb-2.5 text-[11px] font-medium transition-colors sm:text-sm ${
                 active
                   ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -567,10 +578,10 @@ export default function ForumPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className={`grid gap-2 sm:flex sm:items-center ${showHskFilter ? "grid-cols-2" : "grid-cols-1"}`}>
           {showHskFilter && (
             <Select value={hskFilter} onValueChange={setHskFilter}>
-              <SelectTrigger aria-label="Filter level HSK" className="h-9 w-[132px] rounded-lg">
+              <SelectTrigger aria-label="Filter level HSK" className="h-9 w-full rounded-lg sm:w-[132px]">
                 <SelectValue placeholder="Semua HSK" />
               </SelectTrigger>
               <SelectContent>
@@ -585,7 +596,7 @@ export default function ForumPage() {
           )}
 
           <Select value={sort} onValueChange={(v) => setSort(v as ForumSort)}>
-            <SelectTrigger aria-label="Urutkan diskusi" className="h-9 w-[160px] rounded-lg">
+            <SelectTrigger aria-label="Urutkan diskusi" className="h-9 w-full rounded-lg sm:w-[160px]">
               <SelectValue placeholder="Aktif terbaru" />
             </SelectTrigger>
             <SelectContent>

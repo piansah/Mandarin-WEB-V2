@@ -12,10 +12,6 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ANNOUNCEMENT_TAG_META, type AnnouncementItem } from "@/lib/announcements"
 
-function isFeedbackCta(item: AnnouncementItem): boolean {
-  return Boolean(item.cta?.href.includes("tab=saran"))
-}
-
 export function AnnouncementFeedCard({
   item,
   olderItems = [],
@@ -154,7 +150,7 @@ export function AnnouncementFeedCard({
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               )}
-              {onOpenFeedback && !isFeedbackCta(item) && (
+              {onOpenFeedback && (
                 <Button
                   type="button"
                   size="sm"
@@ -165,7 +161,7 @@ export function AnnouncementFeedCard({
                   }}
                   className="text-xs"
                 >
-                  Beri masukan
+                  Beri saran &amp; masukan
                 </Button>
               )}
             </div>
@@ -399,7 +395,7 @@ export function AnnouncementDetailPanel({
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 )}
-                {onOpenFeedback && !isFeedbackCta(item) && (
+                {onOpenFeedback && (
                   <Button
                     type="button"
                     size="sm"
@@ -407,7 +403,7 @@ export function AnnouncementDetailPanel({
                     onClick={onOpenFeedback}
                     className="text-xs"
                   >
-                    Beri masukan
+                    Beri saran &amp; masukan
                   </Button>
                 )}
               </div>

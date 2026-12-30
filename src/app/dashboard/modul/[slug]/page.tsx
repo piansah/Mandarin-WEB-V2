@@ -13,6 +13,7 @@ import { PageLoader } from "@/components/page-loader"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { playErrorSound, playQuizCorrectSound, playSuccessSound } from "@/lib/audio-fx"
 import { fetchModuleQuiz, fetchSavedModuleQuizResult, saveQuizResult, type ModulQuiz, type ModulQuizResult } from "@/lib/modul"
@@ -488,6 +489,12 @@ export default function ModulKuisPage() {
         mode={mode}
         title={passed ? "Kuis Selesai" : "Perlu Mengulang"}
         subtitle={`${savedQuizResult?.questionCount ?? questions.length} soal dijawab · Batas lulus ${quiz.passingScore}%`}
+        shareMeta={{
+          sessionType: "Latihan Modul",
+          title: quiz.title,
+          subtitle: `${savedQuizResult?.questionCount ?? questions.length} soal dijawab`,
+          hskLevel: extractHskLevel(quiz.levelLabel),
+        }}
         statusNote={
           syncError ? (
             <p className="mt-1 text-xs text-amber-500">Nilai hanya tersedia di perangkat ini: {syncError}</p>

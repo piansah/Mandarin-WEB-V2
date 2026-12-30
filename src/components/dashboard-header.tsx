@@ -2,12 +2,12 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Bell, Video, Lock, Headphones, Code2, MessageSquare } from "lucide-react"
+import { Search, PanelLeft, BookOpen, ArrowRight, Home, Layers, BookText, Star, User, Settings, Loader2, PenLine, Network, Gamepad2, Video, Lock, Headphones, Code2, MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { DashboardThemeToggle } from "@/components/dashboard-theme-toggle"
+import { NotificationBell } from "@/components/notification-bell"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useSupabase } from "@/hooks/use-supabase"
 import { fetchUnlockedTiers, unlockedHSKFromTiers } from "@/lib/tier-unlock"
@@ -372,23 +372,7 @@ export function DashboardHeader({ isGuest = false }: { isGuest?: boolean } = {})
         {/* Notifikasi & Theme Toggle - Sembunyikan jika mobile search aktif */}
         {!mobileSearchActive && (
           <div className="flex items-center gap-2 shrink-0">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label="Notifikasi"
-                title="Notifikasi"
-                className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-              >
-                <Bell className="h-4 w-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-80 p-0">
-                <div className="flex items-center justify-between border-b px-3.5 py-2.5">
-                  <span className="text-sm font-semibold">Notifikasi</span>
-                </div>
-                <div className="px-3.5 py-6 text-center text-xs text-muted-foreground">
-                  Belum ada notifikasi baru.
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <NotificationBell isGuest={isGuest} />
             <DashboardThemeToggle />
             {isGuest && (
               <Button

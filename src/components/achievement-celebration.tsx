@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { playAchievementSound } from "@/lib/audio-fx"
 import { saveForumShareDraft } from "@/lib/forum"
+import { recordAchievementNotifications } from "@/lib/notifications"
 import { fetchUserProfile } from "@/lib/user-profile"
 import { PROGRESS_CHANGED_EVENT } from "@/lib/user-scores"
 import {
@@ -91,6 +92,7 @@ export function AchievementCelebration() {
       })
 
       if (unlocked.length > 0) {
+        void recordAchievementNotifications(profile.userId, unlocked)
         enqueueWhenStreakIdle(unlocked)
       }
     } catch {
@@ -187,13 +189,13 @@ export function AchievementCelebration() {
     >
       <DialogContent
         showCloseButton={false}
-        overlayClassName="bg-background/85 backdrop-blur-xl supports-backdrop-filter:backdrop-blur-xl"
-        className="max-w-sm border-0 bg-transparent p-6 text-center text-foreground shadow-none ring-0"
+        overlayClassName="bg-black/60 backdrop-blur-md supports-backdrop-filter:backdrop-blur-md"
+        className="max-w-sm border-0 bg-transparent p-6 text-center text-white shadow-none ring-0"
       >
         {currentItem && (
           <div className="flex flex-col items-center gap-4">
             {queue.length > 1 && (
-              <span className="rounded-full bg-muted/80 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-white/85">
                 {activeIndex + 1} / {queue.length}
               </span>
             )}
@@ -218,32 +220,32 @@ export function AchievementCelebration() {
                 </div>
 
                 <div className="flex flex-col items-center gap-1.5">
-                  <span className="text-xs font-medium text-primary">
+                  <span className="text-xs font-medium text-emerald-300">
                     Badge baru terbuka
                   </span>
-                  <DialogTitle className="text-2xl font-semibold tracking-tight text-foreground">
+                  <DialogTitle className="text-2xl font-semibold tracking-tight text-white drop-shadow-sm">
                     {currentItem.name}
                   </DialogTitle>
-                  <DialogDescription className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+                  <DialogDescription className="max-w-xs text-sm leading-relaxed text-white/80">
                     {currentItem.description}
                   </DialogDescription>
                 </div>
               </>
             ) : (
               <div className="flex flex-col items-center gap-3 py-2">
-                <span className="text-xs font-medium text-primary">
+                <span className="text-xs font-medium text-emerald-300">
                   Gelar baru terbuka
                 </span>
                 <DialogTitle className="flex justify-center">
                   <Badge
                     variant="secondary"
-                    className="h-auto gap-1.5 border border-amber-600/25 bg-amber-500/10 px-4 py-2 text-base font-semibold text-amber-800 shadow-xs sm:text-lg dark:border-amber-300/25 dark:bg-amber-500/15 dark:text-amber-300 [&>svg]:size-4!"
+                    className="h-auto gap-1.5 border border-amber-300/40 bg-amber-500/20 px-4 py-2 text-base font-semibold text-amber-200 backdrop-blur-sm sm:text-lg [&>svg]:size-4!"
                   >
                     <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {currentItem.name}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription className="text-sm tabular-nums text-muted-foreground">
+                <DialogDescription className="text-sm tabular-nums text-white/80">
                   Level {currentItem.level} · {currentItem.totalScore.toLocaleString("id-ID")} XP
                 </DialogDescription>
               </div>
@@ -260,9 +262,10 @@ export function AchievementCelebration() {
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
+                data-bottom-accent="off"
                 onClick={handleCloseOrNext}
-                className="w-full"
+                className="w-full border border-white/25 bg-white/12 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white"
               >
                 {hasNext ? "Berikutnya" : "Tutup"}
               </Button>

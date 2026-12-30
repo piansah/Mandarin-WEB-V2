@@ -2,7 +2,7 @@
 
 Dokumen ini merinci fitur **Forum Komunitas** di `/dashboard/forum` dan `/dashboard/forum/[threadId]`.
 
-> **Status Dokumen:** Fase 1–3 selesai diimplementasikan. Fase 4 (integrasi notifikasi real-time ke dropdown Header) masih menunggu jadwal pengembangan berikutnya.
+> **Status Dokumen:** Selesai & ditutup (diarsipkan 30 Des 2026). Fitur inti Forum (2 panel desktop, balasan Threads dengan auto-mention, Edit/Hapus post & balasan, pil Gelar penulis, 4 jenis kartu share berwarna soft + pratinjau lencana, serta Update Terbaru berbasis kode) telah selesai. Integrasi notifikasi real-time ke lonceng header (Fase 4) dilacak terpisah di `02-notification-forum-devnews-plan.md`.
 
 ---
 
@@ -21,16 +21,16 @@ Menyediakan ruang komunitas terstruktur bagi pelajar Mandarin (`/dashboard/forum
 
 | Modul / File Terkait | Peran / Integrasi |
 | --- | --- |
-| `SessionResultCard` ([session-result-card.tsx](../../src/components/session-result-card.tsx)) | Tombol **"Bagikan ke Forum"** menyimpan ringkasan hasil ke `sessionStorage` dan membuka composer `/dashboard/forum?share=1`. |
+| `SessionResultCard` ([session-result-card.tsx](../../../src/components/session-result-card.tsx)) | Tombol **"Bagikan ke Forum"** menyimpan ringkasan hasil ke `sessionStorage` dan membuka composer `/dashboard/forum?share=1`. |
 | Profil & Role User (`user_profile`) | Identitas penulis ditampilkan melalui RPC aman `get_forum_authors(uuid[])` (tanpa mengekspos email/data pribadi). Moderasi memeriksa `role in ('admin', 'superadmin')`. |
-| Navigasi & Pencarian ([dashboard-header.tsx](../../src/components/dashboard-header.tsx)) | Menyediakan shortcut menu Forum di pencarian global. |
+| Navigasi & Pencarian ([dashboard-header.tsx](../../../src/components/dashboard-header.tsx)) | Menyediakan shortcut menu Forum di pencarian global. |
 | Notifikasi Header | *(Fase 4 — mendatang)* Integrasi balasan & mention ke dropdown `Bell`. |
 
 ---
 
 ## 3. Skema Data & Keamanan (Supabase Postgres + RLS)
 
-Migrasi: [20261230124500_create_forum_tables.sql](../../supabase/migrations/20261230124500_create_forum_tables.sql)
+Migrasi: [20261230124500_create_forum_tables.sql](../../../supabase/migrations/20261230124500_create_forum_tables.sql)
 
 ### Tabel Utama
 1. **`forum_threads`**: `id`, `author_id`, `category` (`diskusi` | `hasil` | `tips` | `saran`), `title`, `body`, `hsk_level` (1–6 opsional), `session_snapshot` (`jsonb`), `feedback_status` (`ditinjau` | `direncanakan` | `selesai` opsional), `is_pinned`, `is_locked`, `solved_reply_id`, `reply_count`, `like_count`, `last_activity_at`, `created_at`, `updated_at`.
@@ -54,11 +54,11 @@ Migrasi: [20261230124500_create_forum_tables.sql](../../supabase/migrations/2026
 
 ### ✅ Fase 1 — Fondasi Database, RLS, & Helper Data
 - Migrasi SQL + RLS + trigger + RPC `get_forum_authors` diterapkan ke Supabase.
-- Data layer [src/lib/forum.ts](../../src/lib/forum.ts) dengan validasi input, sanitasi `session_snapshot`, dan helper share draft.
-- Unit test [src/test/forum.test.ts](../../src/test/forum.test.ts).
+- Data layer [src/lib/forum.ts](../../../src/lib/forum.ts) dengan validasi input, sanitasi `session_snapshot`, dan helper share draft.
+- Unit test [src/test/forum.test.ts](../../../src/test/forum.test.ts).
 
 ### ✅ Fase 2 — Daftar Topik & Buat Topik (`/dashboard/forum`)
-- Feed 5 tab (`Semua`, `Tanya & Diskusi`, `Hasil Latihan`, `Tips Belajar`, `Saran & Masukan`), filter HSK 1–6, pencarian debounced, sorting (*Aktif terbaru*, *Terbaru*, *Terpopuler*, *Belum terjawab*), pagination, tombol suka/dukung, dan modal ([new-thread-dialog.tsx](../../src/components/forum/new-thread-dialog.tsx)) dengan 3 kategori manual atau mode share terkunci ke *Hasil Latihan* + [session-snapshot-card.tsx](../../src/components/forum/session-snapshot-card.tsx).
+- Feed 5 tab (`Semua`, `Tanya & Diskusi`, `Hasil Latihan`, `Tips Belajar`, `Saran & Masukan`), filter HSK 1–6, pencarian debounced, sorting (*Aktif terbaru*, *Terbaru*, *Terpopuler*, *Belum terjawab*), pagination, tombol suka/dukung, dan modal ([new-thread-dialog.tsx](../../../src/components/forum/new-thread-dialog.tsx)) dengan 3 kategori manual atau mode share terkunci ke *Hasil Latihan* + [session-snapshot-card.tsx](../../../src/components/forum/session-snapshot-card.tsx).
 
 ### ✅ Fase 3 — Detail Topik, Balasan & Bagikan Hasil (`/dashboard/forum/[threadId]`)
 - Halaman detail topik, balasan bersarang (quote parent), tanda *Jawaban Terbaik* (tab `diskusi`), lapor konten, hapus konten, kontrol moderasi admin (`pin`, `lock`, `feedback_status`).

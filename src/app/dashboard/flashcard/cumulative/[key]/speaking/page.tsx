@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
@@ -306,6 +307,12 @@ export default function SpeakingPracticePage() {
           mode="overlay"
           title="Latihan Selesai"
           subtitle={`${completedCount} dari ${items.length} kalimat selesai`}
+          shareMeta={{
+            sessionType: "Latihan Berbicara",
+            title: set.title,
+            subtitle: `${completedCount} dari ${items.length} kalimat selesai`,
+            hskLevel: extractHskLevel(set.title) ?? extractHskLevel(set.subtitle),
+          }}
           accuracy={resultPct}
           accuracyColor={resultPctColor}
           stats={[

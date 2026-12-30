@@ -15,6 +15,7 @@ import { ReportModal } from "@/components/report-modal"
 import { SwipeToReport } from "@/components/swipe-to-like"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import {
   Drawer,
   DrawerClose,
@@ -450,6 +451,12 @@ export default function CumulativeFlashcardSessionPage() {
                 wrapperClassName="md:col-span-2"
                 title="Semua kalimat telah dibaca"
                 subtitle={`${completedCount} dari ${items.length} kalimat selesai`}
+                shareMeta={{
+                  sessionType: "Kartu Kalimat",
+                  title: set?.title || "Kartu Kalimat",
+                  subtitle: `${completedCount} dari ${items.length} kalimat selesai`,
+                  hskLevel: set?.hsk_level ?? extractHskLevel(set?.title),
+                }}
                 accuracy={100}
                 accuracyColor="#34d399"
                 stats={[

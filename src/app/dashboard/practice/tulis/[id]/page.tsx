@@ -24,6 +24,7 @@ import { speakMandarin } from "@/lib/tts"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { saveUserScore } from "@/lib/user-scores"
 import { fetchWordExamplesForWords } from "@/lib/word-example-fallback"
 import styles from "./page.module.css"
@@ -490,6 +491,12 @@ export default function TulisHanziPage() {
           mode="overlay"
           title="Latihan Selesai"
           subtitle={`${total} kosakata ditulis`}
+          shareMeta={{
+            sessionType: "Latihan Menulis",
+            title: deckTitle,
+            subtitle: `${total} kosakata ditulis`,
+            hskLevel: extractHskLevel(deckLevel),
+          }}
           accuracy={pct}
           accuracyColor={ringColor}
           accuracyLabel="Akurasi Bersih"

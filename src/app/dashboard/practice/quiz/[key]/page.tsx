@@ -11,6 +11,7 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { PageLoader, FullscreenLoader } from "@/components/page-loader"
 import { backfillUserScoreMeta, deleteUserScore, parseQuizScoreMeta, saveUserScore, type QuizScoreMeta } from "@/lib/user-scores"
 import { generateQuizFromCards, type QuizQuestion as GeneratedQuizQuestion, type Card } from "@/lib/quiz-generator"
@@ -582,9 +583,14 @@ export default function QuizPage() {
         mode={mode}
         title={grade}
         subtitle={isDbOnly && !hasDbMeta ? undefined : `${answeredCount} soal dijawab`}
+        shareMeta={{
+          sessionType: "Quiz Deck",
+          title: quizTitle || "Quiz Deck",
+          subtitle: isDbOnly && !hasDbMeta ? (quizSub || null) : `${answeredCount} soal dijawab`,
+          hskLevel: extractHskLevel(quizSub),
+        }}
         accuracy={pct}
         accuracyColor={pctColor}
-        silent={isDbOnly}
         stats={
           isDbOnly && !hasDbMeta
             ? undefined

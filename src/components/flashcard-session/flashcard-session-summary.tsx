@@ -6,6 +6,7 @@ import { motion } from "framer-motion"
 import { CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SessionResultCard } from "@/components/session-result-card"
+import { extractHskLevel } from "@/lib/forum"
 import { getStudyTip } from "./utils"
 import { useGuest } from "@/contexts/guest-context"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
@@ -24,6 +25,8 @@ type Props = {
   studyOnly?: boolean
   studiedCount?: number
   overlay?: boolean
+  deckTitle?: string
+  deckLevel?: string
   reviewBatch?: {
     sessionNumber: number
     totalSessions: number
@@ -56,6 +59,8 @@ export function FlashcardSessionSummary({
   studyOnly = false,
   studiedCount = 0,
   overlay = false,
+  deckTitle,
+  deckLevel,
   reviewBatch,
 }: Props) {
   const router = useRouter()
@@ -262,6 +267,14 @@ export function FlashcardSessionSummary({
       statusNote={batchStatusNote}
       accuracy={finalAccuracy}
       accuracyColor={ringColor}
+      shareMeta={{
+        sessionType: reviewBatch ? "Review Flashcard" : "Flashcard",
+        title: reviewBatch
+          ? `Sesi ${reviewBatch.sessionNumber} dari ${reviewBatch.totalSessions}`
+          : deckTitle || "Flashcard",
+        subtitle: ratedLabel,
+        hskLevel: extractHskLevel(deckLevel),
+      }}
       stats={[
         { label: "Mudah", value: mudah, tone: "positive" },
         { label: "Ingat", value: ingat, tone: "neutral" },
