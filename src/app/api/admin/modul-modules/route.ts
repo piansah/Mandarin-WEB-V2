@@ -16,8 +16,8 @@ export async function GET(request: NextRequest) {
 
     const supa = await createClient()
     const { searchParams } = new URL(request.url)
-    const page = parseInt(searchParams.get("page") || "1")
-    const limit = parseInt(searchParams.get("limit") || "10")
+    const page = Math.max(1, Number.parseInt(searchParams.get("page") || "1", 10) || 1)
+    const limit = Math.min(100, Math.max(1, Number.parseInt(searchParams.get("limit") || "10", 10) || 10))
     const search = searchParams.get("search") || ""
     const levelId = searchParams.get("level_id") || ""
 
@@ -66,9 +66,18 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { level_id, title, slug, description, summary, order_index, part_count, has_quiz, is_published } = body
 
-    if (!level_id || !title || !slug) {
+    if (typeof level_id !== "string" || !level_id.trim() || typeof title !== "string" || !title.trim() || typeof slug !== "string" || !slug.trim()) {
       return NextResponse.json(
         { error: "level_id, title, and slug are required" },
+        { status: 400 }
+      )
+    }
+
+    const orderIndex = order_index === undefined || order_index === null ? 0 : Number(order_index)
+    const partCount = part_count === undefined || part_count === null ? 0 : Number(part_count)
+    if (!Number.isInteger(orderIndex) || orderIndex < 0 || !Number.isInteger(partCount) || partCount < 0) {
+      return NextResponse.json(
+        { error: "order_index and part_count must be non-negative integers" },
         { status: 400 }
       )
     }
@@ -77,15 +86,15 @@ export async function POST(request: NextRequest) {
     const { data, error } = await supa
       .from("modul_modules")
       .insert({
-        level_id,
-        title,
-        slug,
-        description: description || null,
-        summary: summary || null,
-        order_index: order_index || 0,
-        part_count: part_count || 0,
-        has_quiz: has_quiz || false,
-        is_published: is_published !== undefined ? is_published : true
+        level_id: level_id.trim(),
+        title: title.trim(),
+        slug: slug.trim(),
+        description: typeof description === "string" && description.trim() ? description.trim() : null,
+        summary: typeof summary === "string" && summary.trim() ? summary.trim() : null,
+        order_index: orderIndex,
+        part_count: partCount,
+        has_quiz: Boolean(has_quiz),
+        is_published: is_published !== undefined ? Boolean(is_published) : true
       })
       .select()
       .single()

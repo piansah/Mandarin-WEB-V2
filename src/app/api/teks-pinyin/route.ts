@@ -6,16 +6,67 @@ function syllables(value: string) {
 
 export async function GET() {
   const supabase = await createClient()
-  const { count, error } = await supabase.from("cerita_paragraphs")
-    .select("id", { count: "exact", head: true }).neq("hanzi_text", "")
+  const supa = supabase as unknown as {
+    from: (t: string) => {
+      select: (c: string, o?: { count?: "exact"; head?: boolean }) => {
+        eq: (k: string, v: unknown) => {
+          neq: (k2: string, v2: unknown) => {
+            order: (c2: string) => {
+              range: (from: number, to: number) => {
+                maybeSingle: () => Promise<{ data: { hanzi: string; story_id: string; order_index: number } | null; error: { message: string } | null }>
+              }
+            }
+          } & Promise<{ count: number | null; error: { message: string } | null }>
+        }
+        neq: (k: string, v: unknown) => Promise<{ count: number | null; error: { message: string } | null }>
+      }
+    }
+  }
+
+  const { count, error } = await supa
+    .from("story_sentences")
+    .select("id, stories!inner(is_published)", { count: "exact", head: true })
+    .eq("stories.is_published", true)
+    .neq("hanzi", "")
   if (error) return Response.json({ error: "Contoh tidak dapat dimuat." }, { status: 503 })
   if (!count) return Response.json({ error: "Belum ada contoh." }, { status: 404 })
+
   const offset = Math.floor(Math.random() * count)
-  const { data, error: itemError } = await supabase.from("cerita_paragraphs")
-    .select("hanzi_text").neq("hanzi_text", "").order("id").range(offset, offset).maybeSingle()
-  if (itemError || !data?.hanzi_text) return Response.json({ error: "Contoh tidak dapat dimuat." }, { status: 503 })
-  if (Array.from(data.hanzi_text).length > 2000) return Response.json({ error: "Paragraf melebihi 2.000 karakter. Coba contoh lagi." }, { status: 422 })
-  return Response.json({ text: data.hanzi_text })
+  const { data, error: itemError } = await supa
+    .from("story_sentences")
+    .select("hanzi, story_id, order_index, stories!inner(is_published)")
+    .eq("stories.is_published", true)
+    .neq("hanzi", "")
+    .order("id")
+    .range(offset, offset)
+    .maybeSingle()
+
+  if (itemError || !data?.hanzi) return Response.json({ error: "Contoh tidak dapat dimuat." }, { status: 503 })
+
+  // Ambil hingga 3 kalimat berurutan dari cerita yang sama agar contoh terasa utuh.
+  const { data: siblings } = await (supabase as unknown as {
+    from: (t: string) => {
+      select: (c: string) => {
+        eq: (k: string, v: string) => {
+          gte: (k2: string, v2: number) => {
+            order: (c2: string) => {
+              limit: (n: number) => Promise<{ data: Array<{ hanzi: string }> | null }>
+            }
+          }
+        }
+      }
+    }
+  })
+    .from("story_sentences")
+    .select("hanzi")
+    .eq("story_id", data.story_id)
+    .gte("order_index", data.order_index)
+    .order("order_index")
+    .limit(3)
+
+  const combined = (siblings?.length ? siblings.map((s) => s.hanzi.trim()).filter(Boolean).join(" ") : data.hanzi.trim())
+    .slice(0, 2000)
+  return Response.json({ text: combined })
 }
 
 export async function POST(request: Request) {

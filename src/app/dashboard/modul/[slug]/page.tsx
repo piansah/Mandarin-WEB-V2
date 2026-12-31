@@ -66,6 +66,16 @@ function completeFillBlankSentence(questionText: string, correctAnswer: string):
   return prompt.replace(/__+|_{2,}/g, correctAnswer).replace(/\s+/g, "").trim()
 }
 
+type Matching = NonNullable<ModulQuiz["questions"][number]["matching"]>
+
+// Bandingkan teks, bukan id, supaya item kembar boleh dipasangkan silang.
+function isPairCorrect(matching: Matching, leftId: string, rightId: string | undefined): boolean {
+  const textOf = (id: string | undefined) => matching.right.find((item) => item.id === id)?.text
+  const expected = matching.correctPairs.find((pair) => pair.leftId === leftId)
+  const picked = textOf(rightId)
+  return Boolean(expected && picked !== undefined && textOf(expected.rightId) === picked)
+}
+
 function answerIsCorrect(question: ModulQuiz["questions"][number], answer: string | undefined): boolean {
   if (answer === undefined) return false
   if (question.questionType === "word_order") {
@@ -76,8 +86,9 @@ function answerIsCorrect(question: ModulQuiz["questions"][number], answer: strin
     const submitted = parsedAnswer(answer)
     if (!submitted || typeof submitted !== "object" || Array.isArray(submitted) || !question.matching) return false
     const pairs = submitted as Record<string, string>
-    return question.matching.correctPairs.every((pair) => pairs[pair.leftId] === pair.rightId)
-      && Object.keys(pairs).length === question.matching.correctPairs.length
+    const matching = question.matching
+    return matching.correctPairs.every((pair) => isPairCorrect(matching, pair.leftId, pairs[pair.leftId]))
+      && Object.keys(pairs).length === matching.correctPairs.length
   }
   if (question.questionType === "speaking") {
     const result = parsedAnswer(answer)
@@ -280,7 +291,8 @@ export default function ModulKuisPage() {
       answerValue = JSON.stringify(wordAnswer)
     } else if (currentQuestion.questionType === "matching") {
       if (!currentQuestion.matching?.left.length || currentQuestion.matching.correctPairs.length !== currentQuestion.matching.left.length || Object.keys(matchingAnswer).length !== currentQuestion.matching.left.length) return
-      const wrongPairs = currentQuestion.matching.correctPairs.filter((pair) => matchingAnswer[pair.leftId] !== pair.rightId)
+      const matching = currentQuestion.matching
+      const wrongPairs = matching.correctPairs.filter((pair) => !isPairCorrect(matching, pair.leftId, matchingAnswer[pair.leftId]))
       if (wrongPairs.length) {
         setMatchingWrongLeftIds(wrongPairs.map((pair) => pair.leftId))
         setMatchingWrongRightIds(wrongPairs.map((pair) => matchingAnswer[pair.leftId]).filter(Boolean))
@@ -395,8 +407,7 @@ export default function ModulKuisPage() {
     const rightId = side === "right" ? id : pendingMatch.id
     setPendingMatch(null)
 
-    const correctPair = matching.correctPairs.find((pair) => pair.leftId === leftId)
-    if (correctPair?.rightId !== rightId) {
+    if (!isPairCorrect(matching, leftId, rightId)) {
       playAnswerFeedback(false)
       setMatchingWrongLeftIds([leftId])
       setMatchingWrongRightIds([rightId])

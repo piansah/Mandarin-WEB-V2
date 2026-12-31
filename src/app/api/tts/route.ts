@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { after } from "next/server"
 import { EdgeTTS } from "node-edge-tts"
+import { createClient as createServerSupabase } from "@/lib/supabase/server"
 import { MAX_STORED_CHARS, TTS_BUCKET, sanitizeTtsGroup, ttsStorageKey } from "@/lib/tts-key"
 import { createListeningAdminClient } from "@/lib/listening-practice-server"
 
@@ -26,6 +27,40 @@ const encoder = new TextEncoder()
 type EdgeWaiter = { isLatest: () => boolean; signal: AbortSignal; resolve: (release: (() => void) | null) => void; onAbort: () => void }
 let edgeSlotBusy = false
 const edgeWaiters: EdgeWaiter[] = []
+
+const RATE_LIMIT_WINDOW_MS = 60_000
+const RATE_LIMIT_NORMAL_MAX = 90
+const RATE_LIMIT_BATCH_MAX = 10
+const RATE_LIMIT_MAX_ENTRIES = 1_000
+const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>()
+
+function checkRateLimit(request: Request, scope: "normal" | "batch"): Response | null {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+  const ip = forwarded || request.headers.get("x-real-ip")?.trim() || "unknown"
+  const key = `${scope}:${ip}`
+  const now = Date.now()
+  const max = scope === "batch" ? RATE_LIMIT_BATCH_MAX : RATE_LIMIT_NORMAL_MAX
+
+  let bucket = rateLimitBuckets.get(key)
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS }
+    if (rateLimitBuckets.size >= RATE_LIMIT_MAX_ENTRIES) {
+      const oldestKey = rateLimitBuckets.keys().next().value
+      if (oldestKey) rateLimitBuckets.delete(oldestKey)
+    }
+    rateLimitBuckets.set(key, bucket)
+  }
+
+  bucket.count += 1
+  if (bucket.count > max) {
+    const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))
+    return Response.json(
+      { error: "Terlalu banyak permintaan audio. Coba lagi sebentar." },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    )
+  }
+  return null
+}
 
 // Setelah Edge menolak dengan 429, jangan kirim request baru selama jeda ini.
 const RATE_LIMIT_COOLDOWN_MS = 4_000
@@ -73,7 +108,7 @@ async function isKnownText(text: string) {
   // Teks pilihan jawaban juga boleh disimpan ke Storage.
   const choiceResult = await listeningAdmin.from("listening_questions")
     .select("set_id")
-    .contains("choices", JSON.stringify([{ hanzi: text }]))
+    .contains("answers_json", { choices: [{ hanzi: text }] })
     .limit(1)
   if (choiceResult.error) console.warn("TTS choice lookup failed:", choiceResult.error.message)
   else if (choiceResult.data?.length) return true
@@ -430,6 +465,11 @@ export async function POST(request: Request) {
   }
 
   if (body.batch === true) {
+    const batchLimited = checkRateLimit(request, "batch")
+    if (batchLimited) return batchLimited
+    const serverSupa = await createServerSupabase()
+    const { data: { user } } = await serverSupa.auth.getUser()
+    if (!user) return Response.json({ error: "Silakan masuk untuk menjalankan batch TTS." }, { status: 401 })
     if (!Array.isArray(body.texts) || body.texts.length > 30 || !body.texts.every(text => typeof text === "string")) {
       return Response.json({ error: "texts must contain at most 30 strings" }, { status: 400 })
     }
@@ -450,6 +490,9 @@ export async function POST(request: Request) {
     }
     return Response.json({ results })
   }
+
+  const normalLimited = checkRateLimit(request, "normal")
+  if (normalLimited) return normalLimited
 
   const text = typeof body.text === "string" ? body.text.trim() : ""
   const voice = typeof body.voice === "string" && allowedVoices.has(body.voice)

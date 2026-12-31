@@ -16,8 +16,8 @@ export async function GET(request: NextRequest) {
 
     const supa = await createClient()
     const { searchParams } = new URL(request.url)
-    const page = parseInt(searchParams.get("page") || "1")
-    const limit = parseInt(searchParams.get("limit") || "10")
+    const page = Math.max(1, Number.parseInt(searchParams.get("page") || "1", 10) || 1)
+    const limit = Math.min(100, Math.max(1, Number.parseInt(searchParams.get("limit") || "10", 10) || 10))
     const search = searchParams.get("search") || ""
 
     const from = (page - 1) * limit
@@ -61,9 +61,17 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { code, label, description, order_index } = body
 
-    if (!code || !label) {
+    if (typeof code !== "string" || !code.trim() || typeof label !== "string" || !label.trim()) {
       return NextResponse.json(
         { error: "code and label are required" },
+        { status: 400 }
+      )
+    }
+
+    const orderIndex = order_index === undefined || order_index === null ? 0 : Number(order_index)
+    if (!Number.isInteger(orderIndex) || orderIndex < 0) {
+      return NextResponse.json(
+        { error: "order_index must be a non-negative integer" },
         { status: 400 }
       )
     }
@@ -72,10 +80,10 @@ export async function POST(request: NextRequest) {
     const { data, error } = await supa
       .from("modul_levels")
       .insert({
-        code,
-        label,
-        description: description || null,
-        order_index: order_index || 0
+        code: code.trim(),
+        label: label.trim(),
+        description: typeof description === "string" && description.trim() ? description.trim() : null,
+        order_index: orderIndex
       })
       .select()
       .single()

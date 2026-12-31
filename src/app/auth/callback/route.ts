@@ -4,36 +4,7 @@
 
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-
-/**
- * Pastikan parameter `next` hanya mengarah ke path internal situs ini.
- *
- * Mencegah open redirect, contoh serangan:
- *   ?next=@evil.com   -> https://situs-kita@evil.com (host sebenarnya: evil.com)
- *   ?next=//evil.com  -> protocol-relative URL
- *   ?next=/\evil.com  -> browser menganggap "\" sama dengan "/"
- *   ?next=https://evil.com
- *
- * Kalau tidak valid, fallback ke "/".
- */
-function getSafeNextPath(rawNext: string | null, origin: string): string {
-  const fallback = '/'
-  if (!rawNext) return fallback
-
-  // Harus diawali satu "/" saja, bukan "//" dan tanpa backslash.
-  if (!rawNext.startsWith('/') || rawNext.startsWith('//') || rawNext.includes('\\')) {
-    return fallback
-  }
-
-  // Lapis kedua: parse sebagai URL dan pastikan origin-nya tetap origin kita.
-  try {
-    const parsed = new URL(rawNext, origin)
-    if (parsed.origin !== origin) return fallback
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`
-  } catch {
-    return fallback
-  }
-}
+import { getSafeNextPath } from '@/lib/safe-redirect'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
