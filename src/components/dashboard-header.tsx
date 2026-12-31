@@ -118,7 +118,22 @@ export function DashboardHeader({ isGuest = false }: { isGuest?: boolean } = {})
             console.error("Failed to load module access for search", error)
             return null
           }),
-          supa.from("cerita_sets").select("key, title, title_zh").ilike("title", pattern).limit(5),
+          (supa as unknown as {
+            from: (t: string) => {
+              select: (c: string) => {
+                eq: (k: string, v: boolean) => {
+                  or: (filter: string) => {
+                    limit: (n: number) => Promise<{ data: Array<{ slug: string; title_id: string; title_zh: string | null }> | null }>
+                  }
+                }
+              }
+            }
+          })
+            .from("stories")
+            .select("slug, title_id, title_zh")
+            .eq("is_published", true)
+            .or(`title_id.ilike.${pattern},title_zh.ilike.${pattern}`)
+            .limit(5),
           getUserScoresByType("quiz"),
           fetchUnlockedTiers(),
         ])
@@ -185,12 +200,12 @@ export function DashboardHeader({ isGuest = false }: { isGuest?: boolean } = {})
           })
 
         if (storiesResponse.data && Array.isArray(storiesResponse.data)) {
-          storiesResponse.data.forEach((story: { key: string; title: string; title_zh: string | null }) => {
+          storiesResponse.data.forEach((story: { slug: string; title_id: string; title_zh: string | null }) => {
             results.push({
               type: 'story',
-              title: story.title,
+              title: story.title_id,
               description: story.title_zh || '',
-              url: `/dashboard/cerita/${story.key}`,
+              url: `/dashboard/cerita/${story.slug}`,
               icon: <BookOpen className="h-4 w-4" />,
               category: 'Cerita'
             })

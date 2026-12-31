@@ -32,13 +32,6 @@ export function LoginClient() {
               JOURNEY<span className="ml-0.5 text-lg text-primary">.</span>
             </span>
           </Link>
-
-          <Link
-            href="/dashboard"
-            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Mulai tanpa akun
-          </Link>
         </div>
       </header>
 

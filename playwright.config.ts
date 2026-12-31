@@ -1,9 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
-import * as dotenv from 'dotenv';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
-// Baca .env.test file
-dotenv.config({ path: path.resolve(__dirname, '.env.test') });
+// Baca .env.test file memakai API bawaan Node 22 (tanpa dependency dotenv).
+const envTestPath = path.resolve(__dirname, '.env.test');
+if (fs.existsSync(envTestPath)) {
+  process.loadEnvFile(envTestPath);
+}
 
 export default defineConfig({
   testDir: './e2e',

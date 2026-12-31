@@ -306,7 +306,19 @@ export async function fetchDashboardStats(options: {
         ? supa.from("grammar_patterns").select("key, title").in("key", grammarKeys)
         : Promise.resolve({ data: [] }),
       ceritaKeys.length > 0
-        ? supa.from("cerita_sets").select("key, title").in("key", ceritaKeys)
+        ? (supa as unknown as {
+            from: (t: string) => {
+              select: (c: string) => {
+                in: (k: string, v: string[]) => Promise<{ data: { slug: string; title_id: string }[] | null }>
+              }
+            }
+          })
+            .from("stories")
+            .select("slug, title_id")
+            .in("slug", ceritaKeys)
+            .then(({ data }) => ({
+              data: (data ?? []).map((row) => ({ key: row.slug, title: row.title_id })),
+            }))
         : Promise.resolve({ data: [] }),
       moduleIds.length > 0
         ? supa.from("modul_modules").select("id, title").in("id", moduleIds)

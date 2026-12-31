@@ -48,14 +48,22 @@ export async function PUT(
     const { code, label, description, order_index } = body
     const { id } = await params
 
+    if (typeof code !== "string" || !code.trim() || typeof label !== "string" || !label.trim()) {
+      return NextResponse.json({ error: "code and label are required" }, { status: 400 })
+    }
+    const orderIndex = order_index === undefined || order_index === null ? 0 : Number(order_index)
+    if (!Number.isInteger(orderIndex) || orderIndex < 0) {
+      return NextResponse.json({ error: "order_index must be a non-negative integer" }, { status: 400 })
+    }
+
     const supa = await createClient()
     const { data, error } = await supa
       .from("modul_levels")
       .update({
-        code,
-        label,
-        description: description || null,
-        order_index: order_index || 0
+        code: code.trim(),
+        label: label.trim(),
+        description: typeof description === "string" && description.trim() ? description.trim() : null,
+        order_index: orderIndex
       })
       .eq("id", id)
       .select()
