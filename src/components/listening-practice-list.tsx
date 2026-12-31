@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { GuestLimitBanner, GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuest } from "@/contexts/guest-context"
 
 type ListeningSet = {
   id: string
@@ -26,10 +28,13 @@ type ListeningSet = {
   best_score?: number | null
   locked_by_previous_session: boolean
   previous_session_title: string | null
+  locked_by_guest?: boolean
 }
 
 export function ListeningPracticeList() {
   const developerMode = useDeveloperMode()
+  const { isGuest } = useGuest()
+  const [guestPromptOpen, setGuestPromptOpen] = React.useState(false)
   const [selectedHsk, setSelectedHsk] = React.useState(1)
 
   const { data: sets = [], isLoading: loading, error: queryError, refetch } = useQuery({
@@ -68,6 +73,10 @@ export function ListeningPracticeList() {
         </div>
         <p className="text-sm text-muted-foreground">Dengarkan percakapan Mandarin, lalu pilih jawaban yang paling tepat.</p>
       </header>
+
+      {isGuest && !developerMode.enabled && (
+        <GuestLimitBanner message="Mode tamu: 3 sesi pertama mendengarkan HSK 1 terbuka. Masuk gratis untuk membuka semua sesi." />
+      )}
 
       {error ? (
         <Card><CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -123,15 +132,26 @@ export function ListeningPracticeList() {
                       </div>
                       <div className="mt-auto flex items-center gap-2">
                         {!set.is_unlocked && !developerMode.enabled ? (
-                          <Button
-                            type="button"
-                            data-bottom-accent="off"
-                            className="w-full bg-muted text-muted-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))] disabled:opacity-100"
-                            disabled
-                            title={lockedTitle}
-                          >
-                            <Lock className="size-4" /> Terkunci
-                          </Button>
+                          set.locked_by_guest || isGuest ? (
+                            <Button
+                              type="button"
+                              data-bottom-accent="off"
+                              className="w-full bg-muted text-muted-foreground hover:bg-muted/80 shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))]"
+                              onClick={() => setGuestPromptOpen(true)}
+                            >
+                              <Lock className="size-4" /> Terkunci
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              data-bottom-accent="off"
+                              className="w-full bg-muted text-muted-foreground shadow-[0_4px_0_color-mix(in_oklch,var(--muted-foreground)_35%,var(--background))] disabled:opacity-100"
+                              disabled
+                              title={lockedTitle}
+                            >
+                              <Lock className="size-4" /> Terkunci
+                            </Button>
+                          )
                         ) : ready ? (
                           <Link href={`/dashboard/latihan-mendengar/${set.id}`} className={buttonVariants({ className: "w-full" })}>
                             Mulai sesi <ArrowRight className="size-4" />
@@ -149,6 +169,14 @@ export function ListeningPracticeList() {
             </section>
           )}
         </div>
+      )}
+
+      {guestPromptOpen && (
+        <GuestLoginPrompt
+          mode="locked"
+          description="Tanpa akun, kamu bisa mencoba 3 sesi mendengarkan pertama HSK 1. Masuk gratis untuk membuka semua sesi dan menyimpan skormu."
+          onBack={() => setGuestPromptOpen(false)}
+        />
       )}
     </main>
   )

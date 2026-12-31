@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation"
 import { ArrowLeft, CheckCircle2, Mic, RotateCcw, Volume2, XCircle } from "lucide-react"
 import { PageLoader } from "@/components/page-loader"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
 import { extractHskLevel } from "@/lib/forum"
@@ -122,6 +123,7 @@ export default function ModulKuisPage() {
   const params = useParams<{ slug: string }>()
   const router = useRouter()
   const { isGuest } = useGuest()
+  const guestLock = useGuestSessionLock("modul", params.slug)
   const [quiz, setQuiz] = React.useState<ModulQuiz | null>(null)
   const [savedQuizResult, setSavedQuizResult] = React.useState<ModulQuizResult | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -469,7 +471,17 @@ export default function ModulKuisPage() {
     saveState({}, 0)
   }
 
-  if (loading) return <PageLoader />
+  if (guestLock.checking || loading) return <PageLoader />
+
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 modul pertama HSK 1. Masuk gratis untuk membuka seluruh modul dan menyimpan progresmu."
+        backHref="/dashboard/modul"
+      />
+    )
+  }
 
   if (error || !quiz) {
     return (

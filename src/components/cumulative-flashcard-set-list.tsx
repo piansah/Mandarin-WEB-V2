@@ -12,6 +12,9 @@ import { useUnlockedHSK, clampToUnlockedLevel, lockedLevelMessage } from "@/lib/
 import { getHanziReadProgressBySet, getUserScoresByType } from "@/lib/user-scores";
 import { toast } from "sonner";
 import { useDeveloperMode } from "@/components/developer-mode-provider";
+import { GuestLimitBanner, GuestLoginPrompt } from "@/components/guest-login-prompt";
+import { useGuest } from "@/contexts/guest-context";
+import { getGuestAllowedHanziSetKeys } from "@/lib/guest-access";
 
 export type CumulativeFlashcardSet = {
   key: string;
@@ -30,14 +33,19 @@ export function CumulativeFlashcardSetList({
 }) {
   const unlockedHSK = useUnlockedHSK();
   const developerMode = useDeveloperMode();
+  const { isGuest } = useGuest();
+  const [guestPromptOpen, setGuestPromptOpen] = React.useState(false);
+  const guestModeActive = isGuest && !developerMode.enabled;
+  const guestAllowedKeys = React.useMemo(() => getGuestAllowedHanziSetKeys(sets), [sets]);
+  const effectiveUnlockedHSK = guestModeActive ? [1] : unlockedHSK;
   const levels = [...new Set(sets.map((set) => set.hsk_level))].sort(
     (a, b) => a - b,
   );
   const [selectedLevel, setSelectedLevel] = React.useState(
     levels.includes(1) ? 1 : levels[0],
   );
-  const effectiveLevel = unlockedHSK ? clampToUnlockedLevel(selectedLevel, unlockedHSK) : selectedLevel;
-  const isLevelLocked = !!unlockedHSK && !unlockedHSK.includes(effectiveLevel);
+  const effectiveLevel = effectiveUnlockedHSK ? clampToUnlockedLevel(selectedLevel, effectiveUnlockedHSK) : selectedLevel;
+  const isLevelLocked = !!effectiveUnlockedHSK && !effectiveUnlockedHSK.includes(effectiveLevel);
   const visibleSets = sets.filter((set) => set.hsk_level === effectiveLevel);
 
   const { data: quizScores = {} } = useQuery({
@@ -96,11 +104,14 @@ export function CumulativeFlashcardSetList({
 
   return (
     <section className="flex flex-col gap-5">
+      {guestModeActive && (
+        <GuestLimitBanner message="Mode tamu: 3 sesi pertama kalimat HSK 1 terbuka. Masuk gratis untuk membuka semua sesi." />
+      )}
       <HskLevelFilter
         levels={levels}
         selectedLevel={effectiveLevel}
         onChange={setSelectedLevel}
-        unlockedLevels={unlockedHSK ?? undefined}
+        unlockedLevels={effectiveUnlockedHSK ?? undefined}
       />
 
       {isLevelLocked ? (
@@ -117,7 +128,11 @@ export function CumulativeFlashcardSetList({
               ? true
               : (quizScores[String(set.unlock_after)] ?? 0) >= 80;
 
-            const isLocked = !developerMode.enabled && !isUnlockedByQuiz;
+            const isLocked = developerMode.enabled
+              ? false
+              : guestModeActive
+                ? !guestAllowedKeys.has(set.key)
+                : !isUnlockedByQuiz;
 
             const cardInner = (
               <Card className={`flex h-full flex-col border-border/50 bg-card/50 backdrop-blur-sm transition-all ${isLocked ? "opacity-55" : "hover:border-primary/40 hover:shadow-md hover:shadow-primary/5"}`}>
@@ -170,6 +185,10 @@ export function CumulativeFlashcardSetList({
                   key={set.key}
                   className="block cursor-pointer"
                   onClick={() => {
+                    if (guestModeActive) {
+                      setGuestPromptOpen(true);
+                      return;
+                    }
                     const requiredDeckId = set.unlock_after;
                     const deckScore = quizScores[String(requiredDeckId)];
                     if (deckScore !== undefined && deckScore < 80) {
@@ -203,6 +222,14 @@ export function CumulativeFlashcardSetList({
             );
           })}
         </div>
+      )}
+
+      {guestPromptOpen && (
+        <GuestLoginPrompt
+          mode="locked"
+          description="Tanpa akun, kamu bisa mencoba 3 sesi kalimat pertama HSK 1. Masuk gratis untuk membuka seluruh latihan kalimat dan menyimpan progresmu."
+          onBack={() => setGuestPromptOpen(false)}
+        />
       )}
     </section>
   );

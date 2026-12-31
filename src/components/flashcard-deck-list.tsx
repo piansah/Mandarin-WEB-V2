@@ -13,6 +13,9 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { useUnlockedHSK, clampToUnlockedLevel, lockedLevelMessage } from "@/lib/tier-unlock"
 import { toast } from "sonner"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { GuestLimitBanner, GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuest } from "@/contexts/guest-context"
+import { getGuestAllowedFlashcardSetIds } from "@/lib/guest-access"
 
 export type FlashcardSet = {
   id: number
@@ -26,10 +29,15 @@ export type FlashcardSet = {
 export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: FlashcardSet[]; vocabCountByLevel?: Record<number, number> }) {
   const unlockedHSK = useUnlockedHSK()
   const developerMode = useDeveloperMode()
+  const { isGuest } = useGuest()
+  const [guestPromptOpen, setGuestPromptOpen] = React.useState(false)
+  const guestModeActive = isGuest && !developerMode.enabled
+  const guestAllowedIds = React.useMemo(() => getGuestAllowedFlashcardSetIds(sets), [sets])
+  const effectiveUnlockedHSK = guestModeActive ? [1] : unlockedHSK
   const levels = [...new Set(sets.map(set => set.hsk_level ?? 1))].sort((a, b) => a - b)
   const [selectedLevel, setSelectedLevel] = React.useState(1)
-  const effectiveLevel = unlockedHSK ? clampToUnlockedLevel(selectedLevel, unlockedHSK) : selectedLevel
-  const isLevelLocked = !!unlockedHSK && !unlockedHSK.includes(effectiveLevel)
+  const effectiveLevel = effectiveUnlockedHSK ? clampToUnlockedLevel(selectedLevel, effectiveUnlockedHSK) : selectedLevel
+  const isLevelLocked = !!effectiveUnlockedHSK && !effectiveUnlockedHSK.includes(effectiveLevel)
   const decks = sets.filter(deck => (deck.hsk_level ?? 1) === effectiveLevel)
   const totalVocabCount = vocabCountByLevel?.[effectiveLevel] ?? 0
 
@@ -51,11 +59,14 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
 
   return (
     <section className="flex flex-col gap-5">
+      {guestModeActive && (
+        <GuestLimitBanner message="Mode tamu: 3 sesi pertama kosakata HSK 1 terbuka. Masuk gratis untuk membuka semua deck." />
+      )}
       <HskLevelFilter
         levels={levels}
         selectedLevel={effectiveLevel}
         onChange={setSelectedLevel}
-        unlockedLevels={unlockedHSK ?? undefined}
+        unlockedLevels={effectiveUnlockedHSK ?? undefined}
         label={`HSK ${effectiveLevel} - ${totalVocabCount} Kosakata`}
       />
 
@@ -71,7 +82,11 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
             const prevDeck = index > 0 ? decks[index - 1] : null
             const prevDone = !prevDeck ? true : (quizScores[String(prevDeck.id)] ?? 0) >= 80
             // Before mount, treat as unlocked to match server-rendered HTML and avoid hydration mismatch
-            const isLocked = !developerMode.enabled && mounted && !prevDone
+            const isLocked = developerMode.enabled
+              ? false
+              : guestModeActive
+                ? !guestAllowedIds.has(deck.id)
+                : mounted && !prevDone
 
             const cardInner = (
               <Card
@@ -121,6 +136,10 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
                 key={deck.id}
                 className="block cursor-pointer"
                 onClick={() => {
+                  if (guestModeActive) {
+                    setGuestPromptOpen(true)
+                    return
+                  }
                   const prevDeck = index > 0 ? decks[index - 1] : null
                   if (prevDeck) {
                     const prevScore = quizScores[String(prevDeck.id)]
@@ -143,6 +162,14 @@ export function FlashcardDeckList({ sets, vocabCountByLevel }: { sets: Flashcard
             return deckCard
           })}
         </div>
+      )}
+
+      {guestPromptOpen && (
+        <GuestLoginPrompt
+          mode="locked"
+          description="Tanpa akun, kamu bisa mencoba 3 deck pertama HSK 1. Masuk gratis untuk membuka seluruh kosakata HSK 1–6 dan menyimpan progresmu."
+          onBack={() => setGuestPromptOpen(false)}
+        />
       )}
     </section>
   )

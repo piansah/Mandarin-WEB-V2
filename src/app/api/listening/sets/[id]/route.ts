@@ -4,6 +4,7 @@ import { createListeningAdminClient, isRecord } from "@/lib/listening-practice-s
 import { getListeningCharacterByVoice, type ListeningVoiceCode } from "@/lib/listening-characters"
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { isDeveloperModeEnabled } from "@/lib/developer-mode-server"
+import { getGuestAllowedListeningSetIds } from "@/lib/guest-access"
 import type { Json } from "@/lib/database.types"
 
 type Choice = { key: string; hanzi?: string; pinyin?: string; translation_id?: string }
@@ -179,7 +180,6 @@ export async function GET(_request: Request, context: RouteContext<"/api/listeni
   const { id } = await context.params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return Response.json({ error: "Silakan masuk untuk membuka latihan." }, { status: 401 })
   const admin = createListeningAdminClient()
   if (!admin) return Response.json({ error: "Koneksi data latihan belum tersedia." }, { status: 503 })
 
@@ -191,15 +191,25 @@ export async function GET(_request: Request, context: RouteContext<"/api/listeni
   if (!set) return Response.json({ error: "Sesi Latihan tidak ditemukan." }, { status: 404 })
 
   const developerBypass = await isDeveloperModeEnabled()
-  const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)
-  if (!unlockResult.data) return Response.json({ error: unlockResult.error }, { status: 503 })
-  const unlockStatus = unlockResult.data.get(id)
-  if (!unlockStatus?.is_unlocked) {
-    return Response.json({
-      error: unlockStatus?.locked_by_previous_session
-        ? `Selesaikan sesi sebelumnya${unlockStatus.previous_session_title ? ` (${unlockStatus.previous_session_title})` : ""} untuk membuka paket ini.`
-        : `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
-    }, { status: 403 })
+  if (!user) {
+    const guestAllowedIds = getGuestAllowedListeningSetIds(sets ?? [])
+    if (!developerBypass && !guestAllowedIds.has(id)) {
+      return Response.json({
+        error: "Mode tamu hanya dapat membuka 3 sesi pertama HSK 1. Masuk untuk membuka sesi lainnya.",
+        code: "GUEST_LOCKED",
+      }, { status: 401 })
+    }
+  } else {
+    const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)
+    if (!unlockResult.data) return Response.json({ error: unlockResult.error }, { status: 503 })
+    const unlockStatus = unlockResult.data.get(id)
+    if (!unlockStatus?.is_unlocked) {
+      return Response.json({
+        error: unlockStatus?.locked_by_previous_session
+          ? `Selesaikan sesi sebelumnya${unlockStatus.previous_session_title ? ` (${unlockStatus.previous_session_title})` : ""} untuk membuka paket ini.`
+          : `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
+      }, { status: 403 })
+    }
   }
 
   const questionsQuery = admin.from("listening_questions")
@@ -225,7 +235,7 @@ export async function GET(_request: Request, context: RouteContext<"/api/listeni
     return Response.json({ error: "Paket ini belum memiliki 10 soal dengan format yang bisa dibaca." }, { status: 409 })
   }
 
-  const answerSessionToken = createAnswerSessionToken(user.id, id)
+  const answerSessionToken = createAnswerSessionToken(user?.id ?? "guest", id)
   if (!answerSessionToken) return Response.json({ error: "Sesi latihan belum dapat disiapkan." }, { status: 503 })
 
   return Response.json({ set, questions: safeQuestions, answer_session_token: answerSessionToken })
@@ -235,13 +245,13 @@ export async function POST(request: Request, context: RouteContext<"/api/listeni
   const { id: setId } = await context.params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return Response.json({ error: "Silakan masuk untuk memeriksa jawaban." }, { status: 401 })
+  const sessionSubject = user?.id ?? "guest"
   const body = await request.json().catch(() => null) as { question_id?: unknown; choice_key?: unknown; answer_session_token?: unknown } | null
   if (typeof body?.question_id !== "string" || typeof body.choice_key !== "string") {
     return Response.json({ error: "Pilih salah satu jawaban." }, { status: 400 })
   }
   const answerSessionToken = typeof body.answer_session_token === "string" ? body.answer_session_token : null
-  if (answerSessionToken && !isValidAnswerSessionToken(answerSessionToken, user.id, setId)) {
+  if (answerSessionToken && !isValidAnswerSessionToken(answerSessionToken, sessionSubject, setId)) {
     return Response.json({ error: "Sesi latihan kedaluwarsa. Muat ulang Sesi Latihan." }, { status: 403 })
   }
 
@@ -260,15 +270,25 @@ export async function POST(request: Request, context: RouteContext<"/api/listeni
     if (!set) return Response.json({ error: "Sesi Latihan tidak ditemukan." }, { status: 404 })
 
     const developerBypass = await isDeveloperModeEnabled()
-    const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)
-    if (!unlockResult.data) return Response.json({ error: unlockResult.error }, { status: 503 })
-    const unlockStatus = unlockResult.data.get(setId)
-    if (!unlockStatus?.is_unlocked) {
-      return Response.json({
-        error: unlockStatus?.locked_by_previous_session
-          ? `Selesaikan sesi sebelumnya${unlockStatus.previous_session_title ? ` (${unlockStatus.previous_session_title})` : ""} untuk membuka paket ini.`
-          : `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
-      }, { status: 403 })
+    if (!user) {
+      const guestAllowedIds = getGuestAllowedListeningSetIds(sets ?? [])
+      if (!developerBypass && !guestAllowedIds.has(setId)) {
+        return Response.json({
+          error: "Mode tamu hanya dapat membuka 3 sesi pertama HSK 1. Masuk untuk membuka sesi lainnya.",
+          code: "GUEST_LOCKED",
+        }, { status: 401 })
+      }
+    } else {
+      const unlockResult = await getListeningUnlockStatuses(supabase, user.id, sets ?? [], "listening", [], developerBypass)
+      if (!unlockResult.data) return Response.json({ error: unlockResult.error }, { status: 503 })
+      const unlockStatus = unlockResult.data.get(setId)
+      if (!unlockStatus?.is_unlocked) {
+        return Response.json({
+          error: unlockStatus?.locked_by_previous_session
+            ? `Selesaikan sesi sebelumnya${unlockStatus.previous_session_title ? ` (${unlockStatus.previous_session_title})` : ""} untuk membuka paket ini.`
+            : `Selesaikan quiz Flashcard Deck ${unlockStatus?.unlock_after_deck ?? 5} untuk membuka paket ini.`,
+        }, { status: 403 })
+      }
     }
   }
 

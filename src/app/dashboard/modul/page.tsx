@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { BookOpen, Video, Search, PlayCircle, Lock, CheckCircle2, Map, ChevronUp } from "lucide-react"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { GuestLimitBanner, GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuest } from "@/contexts/guest-context"
 
 import { fetchModulOverview, type ModulOverview, type ModulModuleSummary } from "@/lib/modul"
 
@@ -22,6 +24,8 @@ type FilterKey = "active" | "all" | "completed" | "not_started"
 
 export default function ModulPage() {
   const developerMode = useDeveloperMode()
+  const { isGuest } = useGuest()
+  const [guestPromptOpen, setGuestPromptOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<FilterKey>("active")
   const [selectedHsk, setSelectedHsk] = React.useState("all")
@@ -100,6 +104,9 @@ export default function ModulPage() {
 
   return (
     <div className="flex flex-col p-6 gap-8 text-foreground">
+      {isGuest && !developerMode.enabled && (
+        <GuestLimitBanner message="Mode tamu: 3 modul pertama HSK 1 terbuka. Masuk gratis untuk membuka semua modul." />
+      )}
 
       {/* Banner Langkah Berikutnya */}
       {nextStep ? (
@@ -358,18 +365,39 @@ export default function ModulPage() {
               {/* Grid Modul */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {levelModules.map((mod) => (
-                  <ModuleCard key={mod.id} module={mod} />
+                  <ModuleCard
+                    key={mod.id}
+                    module={mod}
+                    isGuest={isGuest}
+                    onGuestLockClick={() => setGuestPromptOpen(true)}
+                  />
                 ))}
               </div>
             </div>
           ))}
         </div>
       </div>
+
+      {guestPromptOpen && (
+        <GuestLoginPrompt
+          mode="locked"
+          description="Tanpa akun, kamu bisa mencoba 3 modul pertama HSK 1. Masuk gratis untuk membuka seluruh modul dan menyimpan progresmu."
+          onBack={() => setGuestPromptOpen(false)}
+        />
+      )}
     </div>
   )
 }
 
-function ModuleCard({ module: mod }: { module: ModulModuleSummary }) {
+function ModuleCard({
+  module: mod,
+  isGuest,
+  onGuestLockClick,
+}: {
+  module: ModulModuleSummary
+  isGuest: boolean
+  onGuestLockClick: () => void
+}) {
   const developerMode = useDeveloperMode()
   const statusIcon =
     mod.status === "completed" ? (
@@ -411,6 +439,24 @@ function ModuleCard({ module: mod }: { module: ModulModuleSummary }) {
   )
 
   if (mod.status === "locked" && !developerMode.enabled) {
+    if (isGuest) {
+      return (
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={onGuestLockClick}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault()
+              onGuestLockClick()
+            }
+          }}
+          className="relative overflow-hidden opacity-60 cursor-pointer hover:opacity-80 hover:border-primary/40 transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {cardBody}
+        </Card>
+      )
+    }
     return (
       <Card className="relative overflow-hidden opacity-60 cursor-not-allowed shadow-sm">
         {cardBody}

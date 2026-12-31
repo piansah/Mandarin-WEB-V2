@@ -269,6 +269,7 @@ export function ListeningPracticeSession() {
   const [data, setData] = React.useState<SessionData | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [guestLocked, setGuestLocked] = React.useState(false)
   const [index, setIndex] = React.useState(0)
   const [choice, setChoice] = React.useState<string | null>(null)
   const [checked, setChecked] = React.useState<CheckedAnswer | null>(null)
@@ -309,6 +310,7 @@ export function ListeningPracticeSession() {
     setProgressRestored(false)
     setLoading(true)
     setLoadError(null)
+    setGuestLocked(false)
     setData(null)
     setIndex(0)
     setChoice(null)
@@ -321,6 +323,10 @@ export function ListeningPracticeSession() {
     fetch(`/api/listening/sets/${encodeURIComponent(setId)}`, { cache: "no-store" })
       .then(async response => {
         const result = await response.json().catch(() => null)
+        if (response.status === 401 || result?.code === "GUEST_LOCKED") {
+          if (active) setGuestLocked(true)
+          return
+        }
         if (!response.ok) throw new Error(result?.error ?? "Sesi gagal dimuat.")
         if (!isSessionData(result)) throw new Error("Format Sesi Latihan tidak valid.")
         let stored: SavedListeningProgress | null = null
@@ -760,7 +766,7 @@ export function ListeningPracticeSession() {
       setChecked(checkedResult)
       setAnswersByQuestion(current => ({ ...current, [question.id]: { choiceKey: choice, checked: checkedResult } }))
       setCorrectCount(nextCorrectCount)
-      if (index === total - 1) {
+      if (index === total - 1 && !isGuest) {
         setSavingScore(true)
         void saveUserScore("listening_session", `set:${setId}`, Math.round(nextCorrectCount / total * 100), {
           correct_count: nextCorrectCount,
@@ -861,6 +867,16 @@ export function ListeningPracticeSession() {
   }
 
   if (loading) return <PageLoader />
+
+  if (guestLocked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 sesi mendengarkan pertama HSK 1. Masuk gratis untuk membuka semua sesi dan menyimpan skormu."
+        backHref="/dashboard/latihan-mendengar"
+      />
+    )
+  }
 
   if (loadError || !data) return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">

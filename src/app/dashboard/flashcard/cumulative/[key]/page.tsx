@@ -32,6 +32,8 @@ import { segmentSentenceByPinyin } from "@/lib/hanzi-segmentation"
 import { saveUserScore, getEstafetPracticeScores, getHanziReadProgressBySet, saveHanziReadProgress, deleteUserScore } from "@/lib/user-scores"
 import { checkUserContentReports } from "@/lib/bug-reports"
 import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 import styles from "./page.module.css"
 
 type HanziSet = {
@@ -58,6 +60,7 @@ export default function CumulativeFlashcardSessionPage() {
   const router = useRouter()
   const key = params.key
   const supa = useSupabase()
+  const guestLock = useGuestSessionLock("kalimat", key)
   React.useEffect(() => {
     window.localStorage.setItem("last_opened_hanzi_set", key)
   }, [key])
@@ -315,7 +318,16 @@ export default function CumulativeFlashcardSessionPage() {
     setReportModal({ isOpen: false, itemId: null, itemLabel: "" })
   }
 
-  if (loading) return <PageLoader />
+  if (guestLock.checking || loading) return <PageLoader />
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 sesi kalimat pertama HSK 1. Masuk gratis untuk membuka seluruh latihan kalimat dan menyimpan progresmu."
+        backHref="/dashboard/estafet"
+      />
+    )
+  }
   if (error || !set) return <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-background p-6 text-center"><p className="text-sm text-red-400">{error ?? "Set kalimat tidak ditemukan."}</p><Button variant="outline" onClick={() => router.push("/dashboard/flashcard/cumulative")}>Kembali</Button></div>
 
   const practiceDrawerContent = (

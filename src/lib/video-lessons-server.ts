@@ -1,5 +1,5 @@
 import "server-only"
-import type { SupabaseClient } from "@supabase/supabase-js"
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import type { VideoLesson, VideoSegment } from "@/lib/video-lessons"
 
@@ -22,4 +22,17 @@ type VideoDatabase = {
 // The generated database types can be refreshed after the migration is applied.
 export async function videoClient() {
   return await createClient() as unknown as SupabaseClient<VideoDatabase>
+}
+
+// Read-only catalog client so guests can preview locked video metadata on /dashboard/video
+// without opening RLS on video_lessons or video_segments.
+export async function videoCatalogClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (url && secret) {
+    return createSupabaseClient<VideoDatabase>(url, secret, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    }) as unknown as SupabaseClient<VideoDatabase>
+  }
+  return await videoClient()
 }

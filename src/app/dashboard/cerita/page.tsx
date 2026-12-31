@@ -3,10 +3,14 @@
 import * as React from "react"
 import Image from "next/image"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { BookMarked, Clock, Heart } from "lucide-react"
+import { BookMarked, Clock, Heart, Lock } from "lucide-react"
 import { PageLoader } from "@/components/page-loader"
 import { HskLevelFilter } from "@/components/hsk-level-filter"
 import { StoryDetailSheet } from "@/components/story-detail-sheet"
+import { GuestLimitBanner, GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { useGuest } from "@/contexts/guest-context"
+import { getGuestAllowedStoryIds } from "@/lib/guest-access"
 import { useSupabase } from "@/hooks/use-supabase"
 import { getClientUserId } from "@/lib/supabase/browser"
 import type { StoryMetadata } from "@/lib/stories"
@@ -88,6 +92,10 @@ function StoryShelfRow({ children }: { children: React.ReactNode }) {
 export default function CeritaCatalogPage() {
   const supa = useSupabase()
   const queryClient = useQueryClient()
+  const developerMode = useDeveloperMode()
+  const { isGuest } = useGuest()
+  const guestModeActive = isGuest && !developerMode.enabled
+  const [guestPromptOpen, setGuestPromptOpen] = React.useState(false)
   const [selectedHsk, setSelectedHsk] = React.useState<number>(0)
   const [groupBy, setGroupBy] = React.useState<"genre" | "author">("genre")
   const [selectedStory, setSelectedStory] = React.useState<StoryMetadata | null>(null)
@@ -181,6 +189,10 @@ export default function CeritaCatalogPage() {
 
   async function toggleFavorite(story: StoryMetadata, e: React.MouseEvent) {
     e.stopPropagation()
+    if (guestModeActive) {
+      setGuestPromptOpen(true)
+      return
+    }
     if (pendingFavoriteIdsRef.current.has(story.id)) return
 
     let userId = userIdRef.current ?? (await getClientUserId(supa))
@@ -243,6 +255,11 @@ export default function CeritaCatalogPage() {
     }
   }
 
+  const guestAllowedStoryIds = React.useMemo(
+    () => getGuestAllowedStoryIds(stories),
+    [stories]
+  )
+
   const hskLevels = React.useMemo(
     () => Array.from(new Set(stories.map((s) => s.hsk_level))).sort((a, b) => a - b),
     [stories]
@@ -261,9 +278,15 @@ export default function CeritaCatalogPage() {
     handledStoryParamRef.current = true
     if (!slug) return
     const matched = stories.find((s) => s.slug === slug)
-    if (matched) setSelectedStory(matched)
+    if (matched) {
+      if (guestModeActive && !guestAllowedStoryIds.has(matched.id)) {
+        setGuestPromptOpen(true)
+      } else {
+        setSelectedStory(matched)
+      }
+    }
     window.history.replaceState({}, "", "/dashboard/cerita")
-  }, [stories])
+  }, [stories, guestModeActive, guestAllowedStoryIds])
 
   const filtered = React.useMemo(
     () => (selectedHsk === 0 ? stories : stories.filter((s) => s.hsk_level === selectedHsk)),
@@ -290,6 +313,10 @@ export default function CeritaCatalogPage() {
             Jelajahi cerita dalam bahasa Mandarin sesuai level HSK dan pelajari kosakata di dalamnya.
           </p>
         </div>
+
+        {guestModeActive && (
+          <GuestLimitBanner message="Mode tamu: hanya 3 cerita pertama HSK 1 yang terbuka. Masuk gratis untuk membuka seluruh perpustakaan cerita." />
+        )}
 
         {/* Filter HSK (shared house component) */}
         {hskLevels.length > 0 && (
@@ -319,32 +346,41 @@ export default function CeritaCatalogPage() {
           const renderStoryCard = (story: StoryCatalogItem) => {
             const liked = favoriteIds.has(story.id)
             const available = isStoryAvailable(story)
+            const guestLocked = guestModeActive && !guestAllowedStoryIds.has(story.id)
+            const interactive = available || guestLocked
+            const handleCardClick = () => {
+              if (guestLocked) {
+                setGuestPromptOpen(true)
+                return
+              }
+              if (available) setSelectedStory(story)
+            }
             return (
               <div
                 key={story.id}
-                role={available ? "button" : undefined}
-                tabIndex={available ? 0 : undefined}
-                aria-disabled={!available || undefined}
+                role={interactive ? "button" : undefined}
+                tabIndex={interactive ? 0 : undefined}
+                aria-disabled={!interactive || undefined}
                 data-bottom-accent="off"
-                onClick={available ? () => setSelectedStory(story) : undefined}
+                onClick={interactive ? handleCardClick : undefined}
                 onKeyDown={
-                  available
+                  interactive
                     ? (e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault()
-                        setSelectedStory(story)
+                        handleCardClick()
                       }
                     }
                     : undefined
                 }
-                className={`group flex h-full flex-col gap-2.5 rounded-xl text-left ${available
+                className={`group flex h-full flex-col gap-2.5 rounded-xl text-left ${interactive
                     ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     : "cursor-default"
                   }`}
               >
                 <div className="relative aspect-[3/4] w-full [perspective:900px]">
                   {/* Lapisan ketebalan lembaran buku di sisi kanan (muncul saat hover / tap hold) */}
-                  {available && (
+                  {available && !guestLocked && (
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-y-[3px] right-0 w-2.5 translate-x-0 rounded-r-[2px] bg-[repeating-linear-gradient(90deg,#f5f0e6_0px,#f5f0e6_1.5px,#d6cec0_1.5px,#d6cec0_3px)] opacity-0 shadow-md transition-[transform,opacity] duration-300 ease-out group-hover:translate-x-2 group-hover:opacity-100 group-active:translate-x-2 group-active:opacity-100"
@@ -352,9 +388,9 @@ export default function CeritaCatalogPage() {
                   )}
                   <div
                     style={{ backgroundColor: story.accent_color || undefined }}
-                    className={`relative h-full w-full origin-left overflow-hidden rounded-[4px] rounded-l-[2px] border border-white/10 bg-muted/40 shadow-[2px_6px_16px_rgba(0,0,0,0.35)] ${available
+                    className={`relative h-full w-full origin-left overflow-hidden rounded-[4px] rounded-l-[2px] border border-white/10 bg-muted/40 shadow-[2px_6px_16px_rgba(0,0,0,0.35)] ${available && !guestLocked
                         ? "transition-[transform,box-shadow] duration-300 ease-out group-hover:-translate-y-0.5 group-hover:[transform:rotateY(-12deg)] group-hover:shadow-[8px_12px_22px_rgba(0,0,0,0.45)] group-active:-translate-y-0.5 group-active:[transform:rotateY(-12deg)] group-active:shadow-[8px_12px_22px_rgba(0,0,0,0.45)]"
-                        : "opacity-80"
+                        : "opacity-75"
                       }`}
                   >
                     {story.cover_url ? (
@@ -383,8 +419,14 @@ export default function CeritaCatalogPage() {
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-[linear-gradient(90deg,rgba(255,255,255,0.22)_0%,rgba(0,0,0,0.28)_30%,rgba(255,255,255,0.16)_52%,rgba(0,0,0,0.1)_72%,transparent_100%)]"
                     />
+                    {guestLocked && (
+                      <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold leading-none text-white backdrop-blur-sm">
+                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                        Kunci
+                      </span>
+                    )}
                     <span
-                      className={`pointer-events-none absolute right-2 top-2 rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-semibold leading-none tracking-wide text-white/90 backdrop-blur-sm ${available ? "transition-opacity duration-200 group-hover:opacity-0 group-active:opacity-0" : ""
+                      className={`pointer-events-none absolute right-2 top-2 rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-semibold leading-none tracking-wide text-white/90 backdrop-blur-sm ${available && !guestLocked ? "transition-opacity duration-200 group-hover:opacity-0 group-active:opacity-0" : ""
                         }`}
                     >
                       HSK {story.hsk_level}
@@ -536,6 +578,14 @@ export default function CeritaCatalogPage() {
         onToggleFavorite={(story, e) => void toggleFavorite(story, e)}
         onClose={() => setSelectedStory(null)}
       />
+
+      {guestPromptOpen && (
+        <GuestLoginPrompt
+          mode="locked"
+          description="Tanpa akun, kamu bisa membaca 3 cerita pertama HSK 1. Masuk gratis untuk membuka seluruh koleksi cerita Mandarin."
+          onBack={() => setGuestPromptOpen(false)}
+        />
+      )}
     </>
   )
 }

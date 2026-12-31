@@ -3,6 +3,7 @@ import { createListeningAdminClient, isRecord } from "@/lib/listening-practice-s
 import { getListeningUnlockStatuses } from "@/lib/listening-unlocks"
 import { isDeveloperModeEnabled } from "@/lib/developer-mode-server"
 import { getListeningCharacterByVoice, type ListeningVoiceCode } from "@/lib/listening-characters"
+import { getGuestAllowedListeningSetIds } from "@/lib/guest-access"
 
 const VOICE_CODE_BY_ID: Record<string, ListeningVoiceCode> = {
   "zh-CN-YunxiNeural": "A",
@@ -48,7 +49,6 @@ function collectSetCharacters(questionRows: { set_id: string; question_json: unk
 export async function GET() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return Response.json({ error: "Silakan masuk untuk membuka latihan." }, { status: 401 })
 
   const admin = createListeningAdminClient()
   if (!admin) return Response.json({ error: "Koneksi data latihan belum tersedia." }, { status: 503 })
@@ -69,6 +69,34 @@ export async function GET() {
 
   const listeningSets = setsResult.data ?? []
   const developerBypass = await isDeveloperModeEnabled()
+
+  const totalCounts = new Map<string, number>()
+  for (const row of questionsResult.data ?? []) {
+    totalCounts.set(row.set_id, (totalCounts.get(row.set_id) ?? 0) + 1)
+  }
+  const charactersBySet = collectSetCharacters(questionsResult.data ?? [])
+
+  if (!user) {
+    const guestAllowedIds = getGuestAllowedListeningSetIds(listeningSets)
+    return Response.json({
+      data: listeningSets.map(set => {
+        const isUnlocked = developerBypass || guestAllowedIds.has(set.id)
+        return {
+          ...set,
+          question_count: totalCounts.get(set.id) ?? 0,
+          characters: [...(charactersBySet.get(set.id)?.values() ?? [])],
+          unlock_after_deck: 0,
+          is_unlocked: isUnlocked,
+          is_completed: false,
+          best_score: null,
+          locked_by_previous_session: false,
+          previous_session_title: null,
+          locked_by_guest: !isUnlocked,
+        }
+      }),
+    })
+  }
+
   const unlockResult = await getListeningUnlockStatuses(supabase, user.id, listeningSets, "listening", [], developerBypass)
   if (!unlockResult.data) {
     return Response.json({ error: unlockResult.error ?? "Progres sesi belum dapat dibaca." }, { status: 503 })
@@ -90,12 +118,6 @@ export async function GET() {
     }
   }
 
-  const totalCounts = new Map<string, number>()
-  for (const row of questionsResult.data ?? []) {
-    totalCounts.set(row.set_id, (totalCounts.get(row.set_id) ?? 0) + 1)
-  }
-  const charactersBySet = collectSetCharacters(questionsResult.data ?? [])
-
   return Response.json({
     data: listeningSets.map(set => ({
       ...set,
@@ -107,6 +129,7 @@ export async function GET() {
       best_score: bestScoreBySet.get(set.id) ?? null,
       locked_by_previous_session: unlockStatuses.get(set.id)?.locked_by_previous_session ?? false,
       previous_session_title: unlockStatuses.get(set.id)?.previous_session_title ?? null,
+      locked_by_guest: false,
     })),
   })
 }

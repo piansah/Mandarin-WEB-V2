@@ -26,6 +26,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { createClient } from "@/lib/supabase/browser"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { useGuest } from "@/contexts/guest-context"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 import styles from "./page.module.css"
 import { toast } from "sonner"
 
@@ -181,6 +185,9 @@ export default function QuizPage() {
   const searchParams = useSearchParams()
   const isPersonal = searchParams.get("personal") === "true"
   const supa = useSupabase()
+  const { isGuest } = useGuest()
+  const developerMode = useDeveloperMode()
+  const guestLock = useGuestSessionLock("kosakata", key, { skip: isPersonal })
 
   const [loading, setLoading] = React.useState(true)
   const [hasCards, setHasCards] = React.useState(false)
@@ -623,9 +630,30 @@ export default function QuizPage() {
     )
   }
 
+  if (isGuest && isPersonal && !developerMode.enabled) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        title="Latih deck pribadimu"
+        description="Masuk gratis untuk membuat dan melatih deck kosakata pribadimu."
+        backHref="/dashboard/flashcard"
+      />
+    )
+  }
+
   /* ── Loading ── */
-  if (loading) {
+  if (guestLock.checking || loading) {
     return <FullscreenLoader />
+  }
+
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 deck pertama HSK 1. Masuk gratis untuk membuka seluruh kosakata HSK 1–6 dan menyimpan progresmu."
+        backHref="/dashboard/flashcard"
+      />
+    )
   }
 
   /* ── Empty / DB-only result without loaded questions ── */

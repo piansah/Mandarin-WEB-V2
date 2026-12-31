@@ -11,6 +11,7 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { backfillUserScoreMeta, deleteUserScore, parseQuizScoreMeta, saveUserScore, type QuizScoreMeta } from "@/lib/user-scores"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 import { shuffle } from "@/lib/array-utils"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
@@ -200,6 +201,7 @@ export default function CumulativeQuizPracticePage() {
   const router = useRouter()
   const supa = useSupabase()
   const { isGuest } = useGuest()
+  const guestLock = useGuestSessionLock("kalimat", key)
 
   const [loading, setLoading] = React.useState(true)
   const [quizTitle, setQuizTitle] = React.useState("")
@@ -607,8 +609,18 @@ export default function CumulativeQuizPracticePage() {
   }
 
   /* ── Loading ── */
-  if (loading) {
+  if (guestLock.checking || loading) {
     return <FullscreenLoader />
+  }
+
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 sesi kalimat pertama HSK 1. Masuk gratis untuk membuka seluruh latihan kalimat dan menyimpan progresmu."
+        backHref="/dashboard/estafet"
+      />
+    )
   }
 
   /* ── Empty / DB-only result without loaded questions ── */

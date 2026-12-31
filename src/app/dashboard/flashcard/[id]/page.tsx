@@ -38,6 +38,9 @@ import { listFavorites, toggleFavorite } from "@/lib/personal-decks"
 import { toast } from "sonner"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuest } from "@/contexts/guest-context"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 
 type EstafetPracticeSet = {
   key: string
@@ -57,7 +60,9 @@ export default function FlashcardDeckPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const developerMode = useDeveloperMode()
+  const { isGuest } = useGuest()
   const deckId = Number(params.id)
+  const guestLock = useGuestSessionLock("kosakata", deckId)
 
   const supa = useSupabase()
   const [deck, setDeck] = React.useState<DeckMeta | null>(null)
@@ -114,8 +119,8 @@ export default function FlashcardDeckPage() {
   const [estafetScores, setEstafetScores] = React.useState<Record<string, number | null>>({})
 
   const quizDone = quizScore !== null
-  const quizUnlocked = developerMode.enabled || flashcardDone
-  const postQuizUnlocked = developerMode.enabled || quizDone
+  const quizUnlocked = developerMode.enabled || isGuest || flashcardDone
+  const postQuizUnlocked = developerMode.enabled || isGuest || quizDone
 
   const refreshScores = React.useCallback(async () => {
     if (!deckId) return
@@ -391,7 +396,17 @@ export default function FlashcardDeckPage() {
     }
   }, [selectedCard])
 
-  if (loading) return <PageLoader />
+  if (guestLock.checking || loading) return <PageLoader />
+
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 deck pertama HSK 1. Masuk gratis untuk membuka seluruh kosakata HSK 1–6 dan menyimpan progresmu."
+        backHref="/dashboard/flashcard"
+      />
+    )
+  }
 
   if (error) {
     return (
