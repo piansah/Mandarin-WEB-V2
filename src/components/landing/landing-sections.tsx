@@ -135,11 +135,11 @@ const TONE_PILLS = [
 ] as const
 
 const SHOWCASE_BADGES = [
-  { name: "Streak 7 Hari", src: "/badge/streak/7_hari.png?v=20261223-3" },
-  { name: "1.000 Kosakata", src: "/badge/kata/vocabulary_1000.png?v=20261223-4" },
-  { name: "Modul Pemula", src: "/badge/modul/modul_pemula.png" },
-  { name: "10 Quiz Sempurna", src: "/badge/quiz%20deck/10_quiz_sempurna.png" },
-  { name: "Cendekia Giok", src: "/badge/tier/cendekia_giok.png" },
+  { name: "Streak 7 Hari", src: "/badge/streak/7_hari.png?v=20261231-2" },
+  { name: "1.000 Kosakata", src: "/badge/kata/vocabulary_1000.png?v=20261231-2" },
+  { name: "Modul Pemula", src: "/badge/modul/modul_pemula.png?v=20261231-2" },
+  { name: "10 Quiz Sempurna", src: "/badge/quiz%20deck/10_quiz_sempurna.png?v=20261231-2" },
+  { name: "Cendekia Giok", src: "/badge/tier/cendekia_giok.png?v=20261231-2" },
 ] as const
 
 const TITLE_LADDER = [

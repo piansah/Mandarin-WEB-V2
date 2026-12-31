@@ -1,6 +1,6 @@
 # Landing Page (Home) Plan
 
-> **Status Dokumen:** Diterapkan (diperbarui 30 Des 2026). Landing page `/` selalu tampil dalam **light mode** (`forcedTheme="light"` di `ThemeProvider`) dengan CTA utama **Mulai tanpa akun** menuju `/dashboard` (Mode Tamu).
+> **Status Dokumen:** Selesai & Diarsipkan (31 Des 2026). Landing page `/` selalu tampil dalam **light mode** (`forcedTheme="light"` di `ThemeProvider`) dengan CTA utama **Mulai tanpa akun** menuju `/dashboard` (Mode Tamu).
 
 ## Prinsip & Nilai Jual Utama
 - **100% gratis selamanya** tanpa langganan dan tanpa iklan.
@@ -23,8 +23,9 @@
 7. **FAQ, Banner Penutup & Footer (`FaqAndFooterSection`):** akordeon 4 FAQ, banner penutup dengan `public/banner-dashboard_light.jpeg`, dan footer (`/dashboard`, `/login`, `/privacy`, `/terms`).
 
 ## File Terkait
-- `src/app/page.tsx`
+- `src/app/(landing)/page.tsx`
+- `src/app/(landing)/loading.tsx`
 - `src/components/landing/hero-section.tsx`
 - `src/components/landing/landing-sections.tsx`
-- `src/components/theme-provider.tsx` & `public/initial-theme.js` (memaksa light mode khusus `/`)
+- `src/components/theme-provider.tsx` (memaksa light mode khusus `/`, `/login`, `/terms`, `/privacy`)
 - `src/proxy.ts` (mengizinkan akses tamu ke `/` dan `/dashboard`)

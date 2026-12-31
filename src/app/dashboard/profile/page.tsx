@@ -398,7 +398,7 @@ export default function ProfilePage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-2 sm:p-5">
-          <section aria-label="Badge yang dimiliki" className="grid grid-cols-3 items-start justify-items-center gap-1 sm:flex sm:flex-wrap sm:items-start sm:justify-start sm:gap-2">
+          <section aria-label="Badge yang dimiliki" className="grid grid-cols-3 items-start justify-items-center gap-x-1 gap-y-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 sm:gap-x-2 sm:gap-y-4">
             {profile.badges.map((badgeKey) => {
               const badge = BADGES[badgeKey]
               return (

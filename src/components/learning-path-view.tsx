@@ -149,24 +149,21 @@ export function LearningPathView({
       >
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-4">
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={spotlightStep.tierImage}
-                alt={spotlightStep.tierLabel}
-                className="size-12 shrink-0 object-contain"
-              />
-              <div className="min-w-0">
+            <div className="flex flex-col items-start gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                  {spotlightStep.tierLabel}
+                </span>
                 <p className="text-xs text-muted-foreground">
-                  Langkahmu sekarang · Tahap {spotlightStep.hskLevel} · {spotlightStep.tierLabel}
+                  Langkahmu sekarang · Tahap {spotlightStep.hskLevel}
                 </p>
-                <h2
-                  id="spotlight-heading"
-                  className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
-                >
-                  {spotlightStep.title}
-                </h2>
               </div>
+              <h2
+                id="spotlight-heading"
+                className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
+              >
+                {spotlightStep.title}
+              </h2>
             </div>
 
             <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
