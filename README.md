@@ -28,7 +28,7 @@ A 100% free web-based e-learning platform for **learning Mandarin Chinese, one c
 - **Cumulative Sentences / Estafet (`/dashboard/estafet`)** — 5,400 sentences (90 decks) with Sentence Cards, Sentence Quiz, and speaking practice (`/dashboard/flashcard/cumulative/[key]`).
 - **Listening Practice (`/dashboard/latihan-mendengar`)** — character-voiced dialogues (5 sets, 50 questions) with playback speed control and independent pinyin/translation toggles (`/api/listening/sets`).
 - **Video Lessons (`/dashboard/video`)** — 14 Mandarin video lessons (750 synchronized multi-line transcript segments with pinyin and Indonesian translation).
-- **Interactive Stories (`/dashboard/cerita`, `/dashboard/cerita/[key]/baca`)** — 36 published stories (857 sentences), `StoryDetailSheet` (`?story=<slug>`), automatic vocabulary segmentation against `flashcard_cards`, tap-word lookup + TTS audio, favorites, reader reviews with helpful votes, and `+36 XP` reading completion with book-palette Forum share cards. *(Reading comprehension quizzes are planned separately in `docs/prd/04-quiz-membaca-plan.md`.)*
+- **Interactive Stories (`/dashboard/cerita`, `/dashboard/cerita/[key]/baca`)** — 36 published stories (857 sentences), `StoryDetailSheet` (`?story=<slug>`), automatic vocabulary segmentation against `flashcard_cards`, tap-word lookup + TTS audio, favorites, reader reviews with helpful votes, and `+36 XP` reading completion with book-palette Forum share cards. *(Reading comprehension quizzes are planned separately in `docs/prd/03-quiz-membaca-plan.md`.)*
 - **Placement Test (`/dashboard/placement`)** for unlocking starting tiers & **HSK Exam Simulation (`/dashboard/simulasi-hsk`, concept/coming soon)**.
 - **Personal Decks & Favorites** — create custom themes, decks, and cards (`/dashboard/personal-cards`), plus saved vocabulary (`/dashboard/favorit`).
 
@@ -43,7 +43,7 @@ A 100% free web-based e-learning platform for **learning Mandarin Chinese, one c
 - **Tone & Pronunciation Practice (`/dashboard/practice/nada`, `/dashboard/practice/tulis`, `/dashboard/practice/quiz`)** using Web Speech recognition and Mandarin neural Text-to-Speech.
 - **Mandarin Neural TTS (`/api/tts`)** — server-side synthesis via `node-edge-tts` (`8` `zh-CN` neural voices) with Supabase Storage caching (`tts` bucket for curated texts up to 300 chars) and Web Audio / browser TTS fallback.
 - **OCR Scanner** — extract Chinese text from images using `tesseract.js`.
-- **Mini-Games (`/dashboard/games`)** — *Ular Tebak Hanzi* (Snake), *Cocokkan Hanzi* (Match), and *Flashcard Speedrun*. *(Currently hidden from the main dashboard cards while awaiting the overhaul in `docs/prd/02-minigames-update-plan.md`, though still reachable via header search and `/dashboard/games`.)*
+- **Mini-Games (`/dashboard/games`)** — *Ular Tebak Hanzi* (Snake), *Cocokkan Hanzi* (Match), and *Flashcard Speedrun*. *(Currently hidden from the main dashboard cards while awaiting the overhaul in `docs/prd/01-minigames-update-plan.md`, though still reachable via header search and `/dashboard/games`.)*
 
 ### Motivation, Tracking & Platform
 - Daily **streaks** (`claim_daily_streak_celebration` RPC), active study time tracking, synced **XP** (`sync_user_stats_xp`), statistics dashboard (`/dashboard/statistik`), profile badges & tiers, and customizable Hanzi display fonts.
@@ -232,12 +232,12 @@ npm run db:push           # Push local migrations in supabase/migrations/ to Sup
 ## 🛣️ Planned Work & Roadmap (`docs/prd/`)
 
 Active plans in `docs/prd/`:
-- [Landing Page Plan](./docs/prd/01-landing-page-plan.md) — upgrading `/` into an interactive, editorial light-mode showcase featuring live Flashcard & Hanzi demos and real curriculum counts
-- [Mini Games Update Plan](./docs/prd/02-minigames-update-plan.md) — account-synced stage progress, fair XP rules, TTS pronunciation & mobile swipe controls, Game Hub redesign, and dashboard re-entry
-- [Hybrid Supabase + Cloudflare R2 Plan](./docs/prd/03-hybrid-supabase-r2-migration-plan.md) — future storage split (Supabase for auth/DB/RLS, R2 Free Tier for audio, images, videos, and files)
-- [Quiz Membaca Plan](./docs/prd/04-quiz-membaca-plan.md) — optional comprehension quizzes for interactive stories (`story_questions` / `cerita_quiz`)
+- [Mini Games Update Plan](./docs/prd/01-minigames-update-plan.md) — account-synced stage progress, fair XP rules, TTS pronunciation & mobile swipe controls, Game Hub redesign, and dashboard re-entry
+- [Hybrid Supabase + Cloudflare R2 Plan](./docs/prd/02-hybrid-supabase-r2-migration-plan.md) — future storage split (Supabase for auth/DB/RLS, R2 Free Tier for audio, images, videos, and files)
+- [Quiz Membaca Plan](./docs/prd/03-quiz-membaca-plan.md) — optional comprehension quizzes for interactive stories (`story_questions` / `cerita_quiz`)
 
 Completed & archived plans in `docs/prd/archive/`:
+- [Landing Page Plan](./docs/prd/archive/landing-page-plan.md) — always-light editorial landing page `/` featuring live curriculum counts, 6 learning spaces, Hanzi tools, 3D badges & title ladder, and FAQ
 - [Forum Diskusi Plan](./docs/prd/archive/forum-plan.md) — community forum (`/dashboard/forum`), Threads-style replies, moderation, Gelar pills & share cards
 - [Notification & Dev News Plan](./docs/prd/archive/notification-forum-devnews-plan.md) — 2-tab header notification center, badge/title celebration modal with SFX, and code-driven developer updates
 
