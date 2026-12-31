@@ -408,7 +408,7 @@ export default function ProfilePage() {
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {group.title}
                   </h3>
-                  <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                  <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary tabular-nums">
                     {ownedBadges.length}/{group.badges.length}
                   </span>
                 </div>

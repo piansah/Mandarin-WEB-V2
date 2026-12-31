@@ -20,9 +20,9 @@ A 100% free web-based e-learning platform for **learning Mandarin Chinese, one c
 ## ✨ Features
 
 ### Dashboard & Learning Experience
-- **Landing Page (`/`) & Guest Mode** — always-light entry page with direct `Mulai tanpa akun` guest access to `/dashboard`; login is only prompted when saving progress or posting to the community.
+- **Landing Page (`/`) & Guest Mode** — always-light entry page with direct `Mulai tanpa akun` guest access to `/dashboard`; guests can try up to 3 sessions per space (video catalog visible but locked) and are prompted to sign in when saving progress, unlocking full access, or posting to the community.
 - **Beranda (`/dashboard`)** — *Sesi hari ini* (4 daily XP paths: *Modul, Kosakata, Kalimat, Mendengarkan*), due-card SRS review card, *Kabar terbaru* (up to 5 official developer updates), and *Ruang belajarmu* (6 learning spaces).
-- **Learning Path (`/dashboard/path`)** — structured linear progression across levels and study milestones.
+- **Learning Path (`/dashboard/path`)** — redesigned roadmap with spotlight active stage, SVG progress ring, 6-stage HSK stepper (`一`–`六`), 5-pillar breakdown (*Modul, Kosakata, Kalimat, Mendengarkan, Membaca*), and interactive syllabus.
 - **Structured Modules (`/dashboard/modul`)** — 53 modules with levels, multi-part lessons, tags, bookmarks, and 400 per-module quiz questions.
 - **Flashcards & Kosakata (`/dashboard/flashcard`, `/dashboard/review`)** — 5,400 HSK 1–6 words (270 decks) + 4,999 Native & Common compounds, customized SM-2 SRS (*Lupa* / *Sulit* / *Ingat* / *Mudah*), 4 practice modes per deck (*Flashcard, Quiz Deck, Latihan Nada, Tulis Hanzi*), Fast Review (`/dashboard/review/fast`), and cross-device score breakdown sync via `user_scores.meta`.
 - **Cumulative Sentences / Estafet (`/dashboard/estafet`)** — 5,400 sentences (90 decks) with Sentence Cards, Sentence Quiz, and speaking practice (`/dashboard/flashcard/cumulative/[key]`).
@@ -35,12 +35,12 @@ A 100% free web-based e-learning platform for **learning Mandarin Chinese, one c
 ### Community, Notifications & Gamification
 - **Forum Komunitas (`/dashboard/forum`, `/dashboard/forum/[threadId]`)** — 5 tabs (*Semua, Tanya & Diskusi, Pencapaian, Tips Belajar, Saran & Masukan*), 2-panel desktop split view, Threads-style nested replies with auto-mention, Edit/Delete for posts and replies, author *Gelar* pill via safe `get_forum_authors` RPC, soft-tinted share cards (exercise results, stories, badges, titles) with tappable badge preview modals, admin moderation (pin/lock/feedback status), and code-driven official updates (`src/lib/announcements.ts`).
 - **2-Tab Notification Center (`NotificationBell`)** — header bell with unread badge, 2 tabs (*Pencapaian & Update* + *Forum*), `w-96` desktop popover and instant fullscreen mobile dialog, backed by `public.user_notifications` + Postgres triggers (likes, post replies, comment replies/mentions, *Jawaban Terbaik*, feedback status updates) and local read tracking for code-driven announcements.
-- **Achievement Celebration & Progression** — 32 badges & 25 tiered titles (*Murid Luar* → *Mahaguru Kuil Giok*), cardless dark-blur celebration modal (`AchievementCelebration`) with victory SFX, 1-click Forum share, and automatic notification recording.
+- **Achievement Celebration & Progression** — **6 tiers (1 per HSK level)**: *Murid Baru* (HSK 1) → *Pelajar Aksara* (HSK 2) → *Perajut Kalimat* (HSK 3) → *Penutur Mahir* (HSK 4) → *Cendekia Hanzi* (HSK 5) → *Master Mandarin* (HSK 6), **36 transparent 2D badges** (6 per category, grouped cleanly as 1×6 on desktop and 3×2 on mobile), cardless dark-blur celebration modal (`AchievementCelebration`) with victory SFX, 1-click Forum share, and automatic notification recording.
 
 ### Practice & Study Tools
-- **Hanzi Writing (`/dashboard/tulis-hanzi`)** & stroke practice powered by `hanzi-writer`, with custom printable PDF worksheet generation (`jsPDF`).
+- **Hanzi Writing (`/dashboard/tulis-hanzi`)** & **2-Panel Deck Writing (`/dashboard/practice/tulis/[id]`)** — `hanzi-writer` canvas with light/dark-aware ink & Tianzige grid, step-by-step `StrokeOrderDisplay`, deck word jumper, SFX feedback, sticky footer, and direct link to pre-loaded printable PDF worksheets (`/dashboard/tulis-hanzi?deck=<id>` via `jsPDF`).
 - **Hanzi Map (`/dashboard/peta-hanzi`)**, **Kangxi Radicals (`/dashboard/radikal`)**, and **Hanzi-to-Pinyin Converter (`/dashboard/teks-pinyin`)**.
-- **Tone & Pronunciation Practice (`/dashboard/practice/nada`, `/dashboard/practice/tulis`, `/dashboard/practice/quiz`)** using Web Speech recognition and Mandarin neural Text-to-Speech.
+- **Tone & Pronunciation Practice (`/dashboard/practice/nada/[id]`, `/dashboard/practice/quiz/[key]`)** — listening-first *Dengarkan* mode (default) & *Hanzi* mode, `Normal (0.9)` / `0.6×` playback speed, pitch contour SVG feedback, automatic tone sandhi notes (`不`, `一`, `3+3`), interactive 4-tone reference strip locked to Wang Yue (`zh-CN-XiaoxiaoNeural`), answer SFX, keyboard shortcuts (`1–4`, `R`, `Space`), and sticky footer navigation.
 - **Mandarin Neural TTS (`/api/tts`)** — server-side synthesis via `node-edge-tts` (`8` `zh-CN` neural voices) with Supabase Storage caching (`tts` bucket for curated texts up to 300 chars) and Web Audio / browser TTS fallback.
 - **OCR Scanner** — extract Chinese text from images using `tesseract.js`.
 - **Mini-Games (`/dashboard/games`)** — *Ular Tebak Hanzi* (Snake), *Cocokkan Hanzi* (Match), and *Flashcard Speedrun*. *(Currently hidden from the main dashboard cards while awaiting the overhaul in `docs/plans/01-minigames-update-plan.md`, though still reachable via header search and `/dashboard/games`.)*
@@ -223,7 +223,7 @@ npm run db:push           # Push local migrations in supabase/migrations/ to Sup
 
 ## ✅ Testing & CI
 
-- **Unit & Component Tests (`src/test/`, Vitest)** — covers SRS (`srs.test.ts`), mastery/saved counting (`count-saved.test.ts`), dashboard stats (`dashboard-stats.test.ts`, `stats-library.test.ts`), profile badges (`user-profile.test.ts`), achievement unlocks (`achievement-unlock.test.ts`), result SFX (`result-sfx.test.ts`), user scores meta (`user-scores.test.ts`), Forum (`forum.test.ts`), notifications (`notifications.test.ts`), Hanzi map (`hanzi-map.test.ts`), video lessons (`video-lessons.test.ts`), and mobile carousel (`snap-carousel.test.tsx`). Run with `npm run test`.
+- **Unit & Component Tests (`src/test/`, Vitest)** — 19 suites (218 tests) covering SRS (`srs.test.ts`), guest access limits (`guest-access.test.ts`), learning path (`path.test.ts`), security helpers & module status (`security-and-modul.test.ts`), mastery/saved counting (`count-saved.test.ts`), dashboard stats (`dashboard-stats.test.ts`, `stats-library.test.ts`), profile badges (`user-profile.test.ts`), achievement unlocks (`achievement-unlock.test.ts`), result SFX (`result-sfx.test.ts`), user scores meta (`user-scores.test.ts`), Forum (`forum.test.ts`), notifications (`notifications.test.ts`), Hanzi map (`hanzi-map.test.ts`), video lessons (`video-lessons.test.ts`), and mobile carousel (`snap-carousel.test.tsx`). Run with `npm run test`.
 - **E2E Tests (`e2e/`, Playwright)** — configured in `playwright.config.ts` (`baseURL: http://localhost:3000`, `NEXT_PUBLIC_TEST_MODE=true`) for home smoke test (`home.spec.ts`) and admin CRUD (`admin-crud.spec.ts`). Run with `npm run test:e2e`.
 - **CI (`.github/workflows/ci.yml` & `playwright.yml`)** — runs ESLint, `tsc --noEmit`, Vitest, and Playwright on pushes/PRs to `main`/`master`. Database migration push in `ci.yml` is manual-only (`workflow_dispatch`, dry-run by default).
 
@@ -238,14 +238,15 @@ Active plans in `docs/plans/`:
 - [Teman & Peringkat Plan](./docs/plans/04-teman-dan-peringkat-plan.md) — two-way friendships, learner search, weekly & all-time XP leaderboard (`/dashboard/peringkat`), public learner profile dialog, and friend notifications
 
 Completed & archived plans in `docs/plans/archive/`:
-- [Landing Page Plan](./docs/plans/archive/landing-page-plan.md) — always-light editorial landing page `/` featuring live curriculum counts, 6 learning spaces, Hanzi tools, 3D badges & title ladder, and FAQ
+- [Landing Page Plan](./docs/plans/archive/landing-page-plan.md) — always-light editorial landing page `/` featuring live curriculum counts, 6 learning spaces, Hanzi tools, 2D badges & title ladder, and FAQ
 - [Forum Diskusi Plan](./docs/plans/archive/forum-plan.md) — community forum (`/dashboard/forum`), Threads-style replies, moderation, Gelar pills & share cards
 - [Notification & Dev News Plan](./docs/plans/archive/notification-forum-devnews-plan.md) — 2-tab header notification center, badge/title celebration modal with SFX, and code-driven developer updates
 
 Additional engineering items:
 - [ ] Request/form validation (Zod) and DB `CHECK` constraints for admin-edited content
 - [ ] Optimize oversized static assets in `public/` (PNG/JPEG → WebP)
-- [x] Guest/demo mode for first-time visitors
+- [x] Guest/demo mode with per-space session limits for first-time visitors
+- [x] Security audit cleanup (score range `CHECK` constraint, HTTP security headers, `/test-login` gating, safe OAuth redirects, trigger `search_path` locking, and TTS rate limiting)
 - [ ] Export the full base schema into `supabase/migrations/` for clean one-command reproducibility
 
 ---
