@@ -6,6 +6,7 @@
 
 import * as React from "react"
 import { PageLoader } from "@/components/page-loader"
+import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
   RotateCcw,
@@ -14,13 +15,17 @@ import {
   Flame,
   ListChecks,
   CheckCircle2,
-  XCircle,
   Layers,
   Inbox,
+  Printer,
+  Volume2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { LightningProgressBar } from "@/components/ui/lightning-progress-bar"
+import { StrokeOrderDisplay } from "@/components/hanzi-practice-sheet/stroke-order-display"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
+import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
@@ -55,43 +60,20 @@ type HanziWriterLike = {
   destroy?: () => void
 }
 
-// Badge hasil SVG (bukan emoji) — dipakai di layar akhir & state kosong,
-// pola sama persis dengan ResultBadge di halaman Nada, biar ketiga
-// halaman latihan (Nada/Flashcard/Tulis) konsisten secara visual.
-function CompletionBadge({ clean }: { clean: boolean }) {
+// Garis bantu 田字格 (Tianzige) di belakang kanvas HanziWriter
+function TianzigeGrid() {
   return (
-    <div className="relative flex items-center justify-center h-14 w-14">
-      {clean && (
-        <svg
-          viewBox="0 0 100 100"
-          className="absolute inset-0 h-full w-full text-emerald-500 animate-in zoom-in-50 fade-in duration-500"
-        >
-          {Array.from({ length: 8 }).map((_, i) => {
-            const angle = (i / 8) * Math.PI * 2
-            const x1 = 50 + Math.cos(angle) * 36
-            const y1 = 50 + Math.sin(angle) * 36
-            const x2 = 50 + Math.cos(angle) * 47
-            const y2 = 50 + Math.sin(angle) * 47
-            return (
-              <line
-                key={i}
-                x1={x1} y1={y1} x2={x2} y2={y2}
-                stroke="currentColor"
-                strokeWidth="4"
-                strokeLinecap="round"
-                opacity={0.55}
-              />
-            )
-          })}
-        </svg>
-      )}
-      <div
-        className={`relative z-10 flex items-center justify-center h-11 w-11 rounded-full animate-in zoom-in-75 duration-300 ${clean ? "bg-emerald-500/15 text-emerald-500" : "bg-amber-500/15 text-amber-400"
-          }`}
-      >
-        {clean ? <CheckCircle2 className="h-6 w-6" /> : <XCircle className="h-6 w-6" />}
-      </div>
-    </div>
+    <svg
+      viewBox="0 0 260 260"
+      className="pointer-events-none absolute inset-3 h-[260px] w-[260px] text-border"
+      aria-hidden="true"
+    >
+      <rect x="0.5" y="0.5" width="259" height="259" fill="none" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1" />
+      <line x1="130" y1="0" x2="130" y2="260" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="5 5" />
+      <line x1="0" y1="130" x2="260" y2="130" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="5 5" />
+      <line x1="0" y1="0" x2="260" y2="260" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="4 6" />
+      <line x1="260" y1="0" x2="0" y2="260" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="4 6" />
+    </svg>
   )
 }
 
@@ -127,6 +109,8 @@ export default function TulisHanziPage() {
   const [cleanCount, setCleanCount] = React.useState(0)
   const [answered, setAnswered] = React.useState(0)
   const [streak, setStreak] = React.useState(0)
+  const [lastResult, setLastResult] = React.useState<"correct" | "wrong" | null>(null)
+  const [completedIds, setCompletedIds] = React.useState<Set<number>>(() => new Set())
 
   const [writerReady, setWriterReady] = React.useState(false)
   const [strictMode, setStrictMode] = React.useState(false)
@@ -231,8 +215,10 @@ export default function TulisHanziPage() {
 
   const card = cards[idx]
   const total = cards.length
-  const progress = total > 0 ? (idx / total) * 100 : 0
+  const totalChars = React.useMemo(() => cards.reduce((sum, c) => sum + c.chars.length, 0), [cards])
+  const progress = total > 0 ? (answered / total) * 100 : 0
   const accuracy = answered > 0 ? Math.round((cleanCount / answered) * 100) : 0
+  const printHref = `/dashboard/tulis-hanzi?deck=${deckId}${isPersonal ? "&personal=true" : ""}`
 
   // Toleransi kesalahan per KOSAKATA (bukan per karakter) buat status
   // "Bersih"/streak. Kosakata multi-karakter jauh lebih rawan kena 1-2
@@ -256,6 +242,7 @@ export default function TulisHanziPage() {
         mistakeRef.current = currentStrokeMistakes
         charMistakesRef.current += 1
         setMistakeCount(currentStrokeMistakes)
+        playWrongSfx()
 
         if (strictModeRef.current && currentStrokeMistakes >= 3) {
           mistakeRef.current = 0
@@ -291,13 +278,21 @@ export default function TulisHanziPage() {
         speakMandarin(currentCard.hanzi)
 
         const isClean = wordMistakesRef.current + charMistakesRef.current <= WORD_MISTAKE_TOLERANCE
+        playCorrectSfx()
         setAnswered(a => a + 1)
         setCorrect(c => c + 1)
+        setCompletedIds(prev => {
+          const next = new Set(prev)
+          next.add(currentCard.id)
+          return next
+        })
         if (isClean) {
           setCleanCount(c => c + 1)
           setStreak(s => s + 1)
+          setLastResult("correct")
         } else {
           setStreak(0)
+          setLastResult("wrong")
         }
 
         setTimeout(() => {
@@ -342,18 +337,19 @@ export default function TulisHanziPage() {
         !containerRef.current?.contains(targetDiv)
       ) return
 
+      const isDark = document.documentElement.classList.contains("dark")
       const writer = HanziWriter.create(targetDiv, char, {
         width: 260,
         height: 260,
         padding: 26,
-        strokeColor: "#e8e8f4",
-        outlineColor: strictModeRef.current ? "rgba(0,0,0,0)" : "#2a2a3e",
-        drawingColor: "#4ade80",
+        strokeColor: isDark ? "#e8e8f4" : "#0f172a",
+        outlineColor: strictModeRef.current ? "rgba(0,0,0,0)" : isDark ? "#2a2a3e" : "#cbd5e1",
+        drawingColor: isDark ? "#4ade80" : "#10b981",
         drawingWidth: 6,
         showOutline: !strictModeRef.current,
         showCharacter: false,
         highlightOnComplete: true,
-        highlightColor: "#4ade80",
+        highlightColor: isDark ? "#4ade80" : "#10b981",
       })
       writerRef.current = writer
       setWriterReady(true)
@@ -426,6 +422,16 @@ export default function TulisHanziPage() {
     setCleanCount(0)
     setAnswered(0)
     setStreak(0)
+    setLastResult(null)
+    setCompletedIds(new Set())
+  }
+
+  function handleNextOrSkip() {
+    if (idx + 1 >= total) setDone(true)
+    else {
+      setIdx(i => i + 1)
+      setCharIdx(0)
+    }
   }
 
   // Shortcut keyboard: Space = panduan animasi (paling sering dipakai
@@ -548,11 +554,14 @@ export default function TulisHanziPage() {
         className={`flex flex-col flex-1 relative z-10 min-h-0${done ? " pointer-events-none" : ""}`}
         aria-hidden={done || undefined}
       >
-        {/* Header — pakai PracticeHeader (pola identik Nada/Flashcard, sekarang lewat komponen bersama) */}
+        {/* Header — pakai PracticeHeader + LightningProgressBar (seragam dengan Latihan Nada) */}
         <PracticeHeader
           title={deckTitle}
           subtitle={deckLevel}
           showStats
+          collapsibleStats
+          streakCount={streak}
+          lastAnswerResult={lastResult}
           stats={[
             { icon: CheckCircle2, label: "Akurasi Sesi", value: `${accuracy}%`, progressPercent: accuracy },
             {
@@ -562,177 +571,277 @@ export default function TulisHanziPage() {
             },
             { icon: ListChecks, label: "Sisa Kartu", value: total - idx },
           ]}
-        />
+        >
+          <LightningProgressBar
+            progress={progress}
+            streak={streak}
+            lastAnswerResult={lastResult}
+            badgeContent={`${idx + 1}/${total}`}
+            animKey={answered}
+          />
+        </PracticeHeader>
 
-        <div className="flex items-center gap-3 px-4 pt-2 pb-2 shrink-0">
-          <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
-          </div>
-          <span className="text-sm text-muted-foreground font-medium tabular-nums shrink-0">{idx + 1}/{total}</span>
-        </div>
-
-        {/*
-          Satu kolom vertikal: info kosakata -> kanvas -> tombol kontrol ->
-          contoh kalimat di paling bawah. Contoh kalimat sengaja diletakkan
-          SETELAH tombol (bukan jadi kolom sisi kanan) supaya alur baca
-          konsisten satu arah dari atas ke bawah, dan kolom kanan yang
-          kosong di desktop nggak bikin layout terasa timpang.
-        */}
-        <div className="flex-1 flex flex-col items-center justify-start gap-5 px-4 sm:px-6 pt-4 md:pt-8 pb-4">
-          <div className="w-full max-w-sm md:max-w-md mx-auto flex flex-col items-center gap-4">
-            <div className="flex flex-col items-center gap-1 text-center">
-              {/*
-                Kosakata multi-karakter (mis. "你好") ditulis satu-satu di
-                kanvas yang sama tapi tetap dihitung SATU kartu — indikator
-                ini SEKALIGUS jadi tampilan hanzi utama (bukan lagi
-                duplikat di bawah teks besar terpisah) yang menandai
-                karakter mana yang sedang aktif ditulis.
-              */}
-              {card.chars.length > 1 ? (
-                <div className="flex items-center gap-1.5 font-hanzi text-3xl">
-                  {card.chars.map((ch, i) => (
-                    <span
-                      key={i}
-                      className={
-                        i === charIdx
-                          ? "text-foreground"
-                          : i < charIdx
-                            ? "text-muted-foreground/40"
-                            : "text-muted-foreground/70"
-                      }
-                    >
-                      {ch}
-                    </span>
-                  ))}
+        {/* Layout 2 panel di desktop: Kiri = latihan & panduan interaktif, Kanan = urutan goresan + cetak PDF */}
+        <div className="flex-1 flex flex-col items-center justify-start px-4 sm:px-6 pt-4 md:pt-6 pb-8">
+          <div className="mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-6">
+            {/* Panel Kiri: Info kosakata + Kanvas Tianzige + Kontrol + Contoh */}
+            <div className="flex flex-col gap-2.5 w-full">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
+                Latihan Menulis
+              </h2>
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-card/80 p-5 w-full">
+              <div className="flex flex-col items-center gap-1 text-center">
+                <div className="flex items-center gap-2">
+                  {card.chars.length > 1 ? (
+                    <div className="flex items-center gap-1.5 font-hanzi text-3xl">
+                      {card.chars.map((ch, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setCharIdx(i)}
+                          className={`cursor-pointer transition-colors ${
+                            i === charIdx
+                              ? "text-foreground"
+                              : i < charIdx
+                                ? "text-muted-foreground/40 hover:text-muted-foreground"
+                                : "text-muted-foreground/70 hover:text-foreground"
+                          }`}
+                        >
+                          {ch}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="font-hanzi text-3xl text-foreground">{card.hanzi}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => speakMandarin(card.hanzi)}
+                    className="p-1.5 rounded-full bg-primary/10 hover:bg-primary/20 text-primary transition-colors cursor-pointer"
+                    title="Dengarkan pelafalan"
+                    aria-label={`Dengarkan pelafalan ${card.hanzi}`}
+                  >
+                    <Volume2 className="h-4 w-4" />
+                  </button>
                 </div>
-              ) : (
-                <span className="font-hanzi text-3xl text-foreground">{card.hanzi}</span>
-              )}
-              <TonePinyin text={card.pinyin} className="text-lg text-primary font-medium" />
-              <span className="text-base text-muted-foreground">{card.arti}</span>
-              {/* Badge jumlah goresan — diposisikan presisi di bawah arti, bukan nempel di sebelah hanzi */}
-              {strokeCount !== null && (
-                <span className="flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-muted/50 text-[11px] font-semibold text-muted-foreground">
-                  <Layers className="h-3 w-3" />
-                  {strokeCount} Goresan
-                </span>
-              )}
-            </div>
+                <TonePinyin text={card.pinyin} className="text-lg text-primary font-medium" />
+                <span className="text-sm text-muted-foreground">{card.arti}</span>
+                {strokeCount !== null && (
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-muted/50 text-[11px] font-semibold text-muted-foreground">
+                      <Layers className="h-3 w-3" />
+                      {strokeCount} Goresan
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full border border-primary/25 bg-primary/10 text-[11px] font-semibold text-primary tabular-nums">
+                      {strokeProgress}/{strokeCount}
+                    </span>
+                  </div>
+                )}
+              </div>
 
-            {/*
-              Kanvas + kolom tombol dibungkus bareng kartu contoh dalam satu
-              wrapper yang lebarnya di mobile mengikuti lebar kanvas, dan di desktop dipatok pas selebar konten
-              kanvas+tombol (288px kanvas + 12px gap + 96px kolom tombol =
-              396px) — supaya gap di antara kanvas & tombol tetap rapat
-              (bukan melebar ikut sisa ruang), dan kartu contoh di bawahnya
-              ikut menyempit selebar itu juga, bukan melebar penuh sampai
-              nyisa ruang kosong.
-            */}
-            <div className="w-full md:w-[396px] flex flex-col gap-4">
-              <div className="flex flex-col md:flex-row items-center md:items-stretch gap-3 w-full">
-                {/* Canvas */}
-                <div className="relative rounded-3xl border-2 border-border/50 bg-card/60 p-3 shadow-xl shrink-0">
-                  <div ref={containerRef} className="w-[260px] h-[260px]" />
+              <div className="flex flex-col items-center gap-3 w-full">
+                {/* Kanvas + garis bantu 田字格 */}
+                <div className="relative rounded-3xl border-2 border-border/50 bg-background p-3 shadow-sm shrink-0">
+                  <TianzigeGrid />
+                  <div ref={containerRef} className="relative z-10 w-[260px] h-[260px]" />
                   {!writerReady && (
-                    <div className="absolute inset-0 flex items-center justify-center rounded-3xl bg-card">
+                    <div className="absolute inset-0 z-20 flex items-center justify-center rounded-3xl bg-card">
                       <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
                     </div>
                   )}
                   {hintPlaying && (
-                    <div className="absolute top-3 left-3 bg-primary/20 border border-primary/40 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse">
+                    <div className="absolute top-3 left-3 z-20 bg-primary/20 border border-primary/40 text-primary text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse">
                       PANDUAN
                     </div>
                   )}
                   {strictMode && (
-                    <div className="absolute top-3 right-3 bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    <div className="absolute top-3 right-3 z-20 bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-full">
                       STRICT
                     </div>
                   )}
-                  {/*
-                    Indikator goresan salah SEKARANG — sebelumnya cuma tampil
-                    di strict mode. Sekarang selalu tampil kalau ada
-                    kesalahan, karena feedback stroke-level ini berguna buat
-                    siapa saja, bukan cuma pas strict mode aktif.
-                  */}
                   {mistakeCount > 0 && (
-                    <div className="absolute bottom-3 left-3 flex gap-1">
+                    <div className="absolute bottom-3 left-3 z-20 flex gap-1">
                       {[1, 2, 3].map(n => (
                         <div key={n} className={`h-2.5 w-2.5 rounded-full ${mistakeCount >= n ? "bg-red-500" : "bg-muted"}`} />
                       ))}
                     </div>
                   )}
-                  {/* Progres goresan benar sejauh ini, mis. "3/7 goresan" */}
-                  {strokeCount !== null && writerReady && !hintPlaying && (
-                    <div className="absolute bottom-3 right-3 text-[11px] font-semibold text-muted-foreground tabular-nums bg-card/80 px-2 py-0.5 rounded-full border border-border/40">
-                      {strokeProgress}/{strokeCount}
-                    </div>
-                  )}
                 </div>
 
-                {/* 3 tombol kontrol berlabel (Jiplak dihapus — redundan dgn Strict) */}
-                <div className="grid w-full max-w-[288px] grid-cols-3 gap-2 mx-auto md:mx-0 md:max-w-none md:w-24 md:grid-cols-1 md:grid-rows-3">
+                {/* 3 tombol kontrol */}
+                <div className="grid w-full max-w-[288px] grid-cols-3 gap-2">
                   <button
+                    type="button"
                     onClick={handleClear}
                     title="Ulangi karakter ini (R)"
                     aria-label="Ulangi karakter ini"
-                    className="flex flex-col items-center justify-center gap-1.5 py-2.5 md:flex-1 rounded-2xl border border-border/60 bg-card text-muted-foreground shadow-sm transition-all hover:border-primary/50 hover:text-foreground active:scale-95"
+                    className="flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl border border-border/60 bg-background text-muted-foreground shadow-sm transition-all hover:border-primary/50 hover:text-foreground active:scale-95 cursor-pointer"
                   >
-                    <RotateCcw className="h-5 w-5" />
-                    <span className="text-[10px] font-medium">Ulangi</span>
+                    <RotateCcw className="h-4 w-4" />
+                    <span className="text-[11px] font-medium">Ulangi <span className="hidden sm:inline text-muted-foreground/70">· R</span></span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={handleHint}
                     disabled={hintPlaying || !writerReady}
                     title="Tampilkan panduan animasi (Space)"
                     aria-label="Tampilkan panduan animasi"
-                    className={`flex flex-col items-center justify-center gap-1.5 py-2.5 md:flex-1 rounded-2xl border shadow-sm transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${hintPlaying
+                    className={`flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl border shadow-sm transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${hintPlaying
                         ? "border-primary/60 bg-primary/20 text-primary"
-                        : "border-border/60 bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                        : "border-border/60 bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
                       }`}
                   >
-                    <Eye className="h-5 w-5" />
-                    <span className="text-[10px] font-medium">Panduan</span>
+                    <Eye className="h-4 w-4" />
+                    <span className="text-[11px] font-medium">Panduan</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={handleStrictMode}
                     title="Strict Mode: sembunyikan panduan garis (S)"
                     aria-label="Strict Mode"
-                    className={`flex flex-col items-center justify-center gap-1.5 py-2.5 md:flex-1 rounded-2xl border shadow-sm transition-all active:scale-95 ${strictMode
-                        ? "border-amber-500/60 bg-amber-500/20 text-amber-400"
-                        : "border-border/60 bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                    className={`flex flex-col items-center justify-center gap-1 py-2.5 rounded-2xl border shadow-sm transition-all active:scale-95 cursor-pointer ${strictMode
+                        ? "border-amber-500/60 bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                        : "border-border/60 bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
                       }`}
                   >
-                    <Shield className="h-5 w-5" />
-                    <span className="text-[10px] font-medium">Strict</span>
+                    <Shield className="h-4 w-4" />
+                    <span className="text-[11px] font-medium">Strict <span className="hidden sm:inline text-muted-foreground/70">· S</span></span>
                   </button>
                 </div>
+
+                {/* Contoh penggunaan */}
+                {card.exampleSentence && (
+                  <div className="w-full flex flex-col gap-1.5 p-3.5 rounded-xl border border-border/50 bg-background/70">
+                    <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                      Contoh · penggunaan
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="font-hanzi text-xl text-foreground cursor-pointer hover:text-primary transition-colors"
+                        onClick={() => speakMandarin(card.exampleSentence!)}
+                      >
+                        {card.exampleSentence}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => speakMandarin(card.exampleSentence!)}
+                        className="p-1 rounded-full hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors cursor-pointer shrink-0"
+                        title="Dengarkan contoh kalimat"
+                        aria-label="Dengarkan contoh kalimat"
+                      >
+                        <Volume2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    {card.examplePinyin && (
+                      <TonePinyin text={card.examplePinyin} className="text-sm text-primary font-medium" />
+                    )}
+                    {card.exampleTranslation && (
+                      <div className="text-xs text-muted-foreground">{card.exampleTranslation}</div>
+                    )}
+                  </div>
+                )}
+              </div>
+              </div>
+            </div>
+
+            {/* Panel Kanan: Cetak PDF Deck + Urutan Goresan + Daftar Kata */}
+            <aside className="flex flex-col gap-2.5 w-full">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground px-1">
+                Panduan &amp; Lembar Cetak
+              </h2>
+              <div className="flex flex-col gap-4">
+              {/* Kartu Cetak PDF */}
+              <div className="rounded-2xl border border-border/60 bg-card/80 p-4 flex flex-col gap-3">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Printer className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Lembar Latihan Kertas (PDF)
+                    </h2>
+                    <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                      Cetak seluruh {total} kata ({totalChars} karakter) dari deck ini untuk latihan tulis tangan di kertas.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href={printHref}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+                >
+                  <Printer className="h-4 w-4" aria-hidden="true" />
+                  Buka Lembar Cetak PDF
+                </Link>
               </div>
 
-              {/* Contoh penggunaan — di bawah tombol, cuma render kalau ada datanya */}
-              {card.exampleSentence && (
-                <div className="mx-auto w-full max-w-[288px] flex flex-col gap-1.5 p-4 rounded-2xl border border-border/50 bg-card/60 md:max-w-none md:mx-0">
-                  <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                    Contoh · penggunaan
-                  </div>
-                  <div
-                    className="font-hanzi text-2xl text-foreground cursor-pointer hover:text-primary transition-colors"
-                    onClick={() => speakMandarin(card.exampleSentence!)}
-                  >
-                    {card.exampleSentence}
-                  </div>
-                  {card.examplePinyin && (
-                    <TonePinyin text={card.examplePinyin} className="text-sm text-primary font-medium" />
-                  )}
-                  {card.exampleTranslation && (
-                    <div className="text-sm text-muted-foreground">{card.exampleTranslation}</div>
+              {/* Urutan Goresan Step-by-Step */}
+              <div className="rounded-2xl border border-border/60 bg-card/80 p-4 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Urutan Goresan: <span className="font-hanzi text-base text-primary">{card.chars[charIdx]}</span>
+                  </h2>
+                  {strokeCount !== null && (
+                    <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                      {strokeCount} langkah
+                    </span>
                   )}
                 </div>
-              )}
-            </div>
+                <StrokeOrderDisplay char={card.chars[charIdx]} />
+              </div>
+
+              {/* Daftar Kata Deck untuk lompat cepat */}
+              <div className="rounded-2xl border border-border/60 bg-card/80 p-4 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-foreground">Daftar Kata Deck</h2>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {completedIds.size}/{total} selesai
+                  </span>
+                </div>
+                <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto px-0.5 pt-0.5 pb-1.5">
+                  {cards.map((c, i) => {
+                    const isActive = i === idx
+                    const isDone = completedIds.has(c.id)
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => { setIdx(i); setCharIdx(0) }}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-hanzi text-sm transition-colors cursor-pointer ${
+                          isActive
+                            ? "border-primary bg-primary/15 text-primary font-semibold"
+                            : isDone
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                              : "border-border/50 bg-background/70 text-foreground/80 hover:border-primary/40"
+                        }`}
+                      >
+                        {c.hanzi}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              </div>
+            </aside>
           </div>
         </div>
+
+        {/* Sticky footer konsisten dengan Latihan Nada */}
+        <footer className="sticky bottom-0 z-20 shrink-0 border-t border-border/50 bg-background/85 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <Button variant="outline" className="h-10 rounded-xl px-4 text-sm" onClick={() => router.back()}>
+              ← Kembali
+            </Button>
+            <Button
+              variant="outline"
+              className="h-10 rounded-xl px-6 text-sm font-semibold sm:min-w-36"
+              onClick={handleNextOrSkip}
+            >
+              {idx + 1 >= total ? "Selesai" : "Lewati →"}
+            </Button>
+          </div>
+        </footer>
       </div>
     </div>
   )

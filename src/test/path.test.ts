@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest"
 import { pickNextStepAction, resolveUnlockedHskLevels } from "@/lib/path"
 
 describe("learning path helpers", () => {
-  it("always unlocks HSK 1-2 by default and cascades higher tiers", () => {
-    expect([...resolveUnlockedHskLevels(null)]).toEqual([1, 2])
-    expect([...resolveUnlockedHskLevels(["invalid"])]).toEqual([1, 2])
+  it("always unlocks HSK 1 by default and cascades higher tiers", () => {
+    expect([...resolveUnlockedHskLevels(null)]).toEqual([1])
+    expect([...resolveUnlockedHskLevels(["invalid"])]).toEqual([1])
+    expect([...resolveUnlockedHskLevels(["aksara"])]).toEqual([1, 2])
     expect([...resolveUnlockedHskLevels(["menengah"])]).toEqual([1, 2, 3])
     expect([...resolveUnlockedHskLevels(["lanjut"])]).toEqual([1, 2, 3, 4])
     expect([...resolveUnlockedHskLevels(["master"])]).toEqual([1, 2, 3, 4, 5, 6])

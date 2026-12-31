@@ -30,11 +30,11 @@ const nextConfig: NextConfig = {
       },
       {
         pathname: "/badge/**",
-        search: "?v=20261231-2",
+        search: "?v=20261231-3",
       },
       {
         pathname: "/badge/label_tier/**",
-        search: "?v=20261223-5",
+        search: "?v=20261231-3",
       },
       {
         pathname: "/backround%20profile_light.jpeg",

@@ -22,6 +22,7 @@ import {
   fetchUserProfile,
   uploadAvatarPhoto,
   BADGES,
+  BADGE_GROUPS,
   type BadgeKey,
   type UserProfile,
 } from "@/lib/user-profile"
@@ -397,35 +398,56 @@ export default function ProfilePage() {
             Badge Pencapaian
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-2 sm:p-5">
-          <section aria-label="Badge yang dimiliki" className="grid grid-cols-3 items-start justify-items-center gap-x-1 gap-y-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 sm:gap-x-2 sm:gap-y-4">
-            {profile.badges.map((badgeKey) => {
-              const badge = BADGES[badgeKey]
-              return (
-                <button
-                  key={badgeKey}
-                  type="button"
-                  data-bottom-accent="off"
-                  aria-label={`Lihat badge ${badge.name}`}
-                  onClick={() => setSelectedBadge(badgeKey)}
-                  className="flex w-full flex-col items-center gap-1 rounded-xl px-1 pb-1 text-center transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto"
-                >
-                  <span className="relative block h-28 w-28 max-[380px]:h-[104px] max-[380px]:w-[104px] max-[360px]:h-24 max-[360px]:w-24 sm:h-40 sm:w-40">
-                    <Image
-                      src={badge.image}
-                      alt=""
-                      fill
-                      sizes="(max-width: 360px) 96px, (max-width: 380px) 104px, (max-width: 640px) 112px, 160px"
-                      className="object-contain drop-shadow-sm"
-                    />
+        <CardContent className="flex flex-col gap-5 p-3 sm:p-5">
+          {BADGE_GROUPS.map((group) => {
+            const ownedBadges = group.badges.filter((key) => profile.badges.includes(key))
+            if (ownedBadges.length === 0) return null
+            return (
+              <section key={group.title} aria-label={group.title} className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {group.title}
+                  </h3>
+                  <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                    {ownedBadges.length}/{group.badges.length}
                   </span>
-                  <span className="max-w-full text-xs font-semibold leading-tight text-foreground sm:max-w-32 sm:text-sm">
-                    {badge.name}
-                  </span>
-                </button>
-              )
-            })}
-          </section>
+                </div>
+                <div className="grid grid-cols-3 items-start justify-items-center gap-x-2 gap-y-3 sm:grid-cols-6">
+                  {ownedBadges.map((badgeKey) => {
+                    const badge = BADGES[badgeKey]
+                    return (
+                      <button
+                        key={badgeKey}
+                        type="button"
+                        data-bottom-accent="off"
+                        aria-label={`Lihat badge ${badge.name}`}
+                        onClick={() => setSelectedBadge(badgeKey)}
+                        className="flex w-full flex-col items-center gap-1 rounded-xl px-1 pb-1 text-center transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                      >
+                        <span className="relative block h-20 w-20 sm:h-24 sm:w-24 lg:h-28 lg:w-28">
+                          <Image
+                            src={badge.image}
+                            alt=""
+                            fill
+                            sizes="(max-width: 640px) 80px, (max-width: 1024px) 96px, 112px"
+                            className="object-contain drop-shadow-sm"
+                          />
+                        </span>
+                        <span className="max-w-full text-[11px] font-semibold leading-tight text-foreground sm:text-xs">
+                          {badge.name}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
+          {profile.badges.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Belum ada badge yang terbuka. Terus belajar untuk mengumpulkan badge pertamamu!
+            </p>
+          )}
         </CardContent>
       </Card>
 

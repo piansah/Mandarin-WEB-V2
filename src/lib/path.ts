@@ -65,11 +65,12 @@ const HANZI_NUMERALS = ["一", "二", "三", "四", "五", "六"] as const
 
 const SHORT_LABELS = ["Pemula", "Dasar", "Menengah", "Lanjutan", "Mahir", "Fasih"] as const
 
-const TIER_ORDER = ["pemula", "menengah", "lanjut", "fasih", "master"] as const
+const TIER_ORDER = ["pemula", "aksara", "menengah", "lanjut", "fasih", "master"] as const
 type TierKey = (typeof TIER_ORDER)[number]
 
 const TIER_HSK: Record<TierKey, number[]> = {
-  pemula: [1, 2],
+  pemula: [1],
+  aksara: [2],
   menengah: [3],
   lanjut: [4],
   fasih: [5],
@@ -77,12 +78,12 @@ const TIER_HSK: Record<TierKey, number[]> = {
 }
 
 const TIER_META_BY_HSK: Record<number, { label: string; image: string }> = {
-  1: { label: "Murid Baru", image: "/badge/label_tier/murid_baru.png?v=20261223-5" },
-  2: { label: "Murid Baru", image: "/badge/label_tier/murid_baru.png?v=20261223-5" },
-  3: { label: "Penjejak Awan", image: "/badge/label_tier/penjejak_awan.png?v=20261223-5" },
-  4: { label: "Cendekia Giok", image: "/badge/label_tier/cendekia_giok.png?v=20261223-5" },
-  5: { label: "Master Hanzi", image: "/badge/label_tier/master_hanzi.png?v=20261223-5" },
-  6: { label: "Maestro Mandarin", image: "/badge/label_tier/Maestro%20Mandarin.png?v=20261223-5" },
+  1: { label: "Murid Baru", image: "/badge/label_tier/murid_baru.png?v=20261231-3" },
+  2: { label: "Pelajar Aksara", image: "/badge/label_tier/pelajar_aksara.png?v=20261231-3" },
+  3: { label: "Perajut Kalimat", image: "/badge/label_tier/perajut_kalimat.png?v=20261231-3" },
+  4: { label: "Penutur Mahir", image: "/badge/label_tier/penutur_mahir.png?v=20261231-3" },
+  5: { label: "Cendekia Hanzi", image: "/badge/label_tier/cendekia_hanzi.png?v=20261231-3" },
+  6: { label: "Master Mandarin", image: "/badge/label_tier/master_mandarin.png?v=20261231-3" },
 }
 
 export function resolveUnlockedHskLevels(rawTiers: unknown): Set<number> {

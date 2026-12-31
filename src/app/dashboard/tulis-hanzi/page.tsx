@@ -5,6 +5,7 @@
    page.tsx -- Tulis Hanzi - Hanzi Writing Practice */
 
 import * as React from "react"
+import { useSearchParams } from "next/navigation"
 import { PenLine } from "lucide-react"
 import { toast } from "sonner"
 import { useUnlockedHSK } from "@/lib/tier-unlock"
@@ -17,14 +18,90 @@ const STORAGE_KEY = "hanzi-practice-words"
 
 export default function TulisHanziPage() {
   const supa = useSupabase()
+  const searchParams = useSearchParams()
   const unlockedHSK = useUnlockedHSK()
+  const deckParam = searchParams.get("deck")
+  const isPersonalDeck = searchParams.get("personal") === "true"
   const [selectedWords, setSelectedWords] = React.useState<VocabularyWord[]>([])
   const selectedWordsRef = React.useRef<VocabularyWord[]>([])
   const [selectedIndex, setSelectedIndex] = React.useState(0)
   const [hydrated, setHydrated] = React.useState(false)
+  const loadedDeckRef = React.useRef<string | null>(null)
 
-  // Muat dari localStorage saat mount
+  // Jika dibuka dari Latihan Tulis (?deck=<id>), langsung muat kata dari deck tersebut
   React.useEffect(() => {
+    if (!deckParam || loadedDeckRef.current === `${deckParam}-${isPersonalDeck}`) return
+    const deckId = Number(deckParam)
+    if (!Number.isFinite(deckId) || deckId <= 0) return
+    loadedDeckRef.current = `${deckParam}-${isPersonalDeck}`
+
+    async function loadDeck() {
+      try {
+        let rows: Array<{
+          id: string
+          hanzi: string
+          pinyin: string | null
+          arti: string | null
+          word_class?: string | null
+          set_id?: number
+        }> = []
+
+        if (isPersonalDeck) {
+          const { data, error } = await supa
+            .from("personal_cards")
+            .select("id, hanzi, pinyin, arti")
+            .eq("deck_id", deckId)
+            .order("created_at", { ascending: true })
+            .limit(MAX_WORDS)
+          if (error) throw error
+          rows = data ?? []
+        } else {
+          const { data, error } = await supa
+            .from("flashcard_cards")
+            .select("id, hanzi, pinyin, arti, word_class, set_id")
+            .eq("set_id", deckId)
+            .order("created_at", { ascending: true })
+            .limit(MAX_WORDS)
+          if (error) throw error
+          rows = data ?? []
+        }
+        if (rows.length === 0) return
+
+        const seen = new Set<string>()
+        const words: VocabularyWord[] = []
+        for (const row of rows) {
+          if (!row.hanzi || seen.has(row.hanzi)) continue
+          seen.add(row.hanzi)
+          words.push({
+            id: row.id,
+            hanzi: row.hanzi,
+            pinyin: row.pinyin ?? "",
+            arti: row.arti ?? "",
+            word_class: row.word_class ?? undefined,
+            source: "flashcard",
+            set_id: row.set_id ?? deckId,
+          })
+        }
+        if (words.length > 0) {
+          selectedWordsRef.current = words
+          setSelectedWords(words)
+          setSelectedIndex(0)
+          toast.success(`Dimuat ${words.length} kata dari deck`)
+        }
+      } catch (err) {
+        console.error("Gagal memuat deck untuk lembar cetak:", err)
+      }
+    }
+
+    void loadDeck()
+  }, [deckParam, isPersonalDeck, supa])
+
+  // Muat dari localStorage saat mount (kecuali sedang membuka ?deck=<id>)
+  React.useEffect(() => {
+    if (deckParam) {
+      setHydrated(true)
+      return
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
       if (saved) {

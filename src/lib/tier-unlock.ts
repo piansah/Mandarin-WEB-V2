@@ -19,27 +19,30 @@ import { createClient, getClientUserId } from "@/lib/supabase/browser"
 import { emitProgressChanged } from "@/lib/user-scores"
 import { useDeveloperMode } from "@/components/developer-mode-provider"
 
-export const TIER_ORDER = ["pemula", "menengah", "lanjut", "fasih", "master"] as const
+export const TIER_ORDER = ["pemula", "aksara", "menengah", "lanjut", "fasih", "master"] as const
 export type Tier = (typeof TIER_ORDER)[number]
 
 export const TIER_LABEL: Record<Tier, string> = {
   pemula: "Murid Baru",
-  menengah: "Penjejak Awan",
-  lanjut: "Cendekia Giok",
-  fasih: "Master Hanzi",
-  master: "Maestro Mandarin",
+  aksara: "Pelajar Aksara",
+  menengah: "Perajut Kalimat",
+  lanjut: "Penutur Mahir",
+  fasih: "Cendekia Hanzi",
+  master: "Master Mandarin",
 }
 
 export const TIER_IMAGE: Record<Tier, string> = {
-  pemula: "/badge/label_tier/murid_baru.png?v=20261223-5",
-  menengah: "/badge/label_tier/penjejak_awan.png?v=20261223-5",
-  lanjut: "/badge/label_tier/cendekia_giok.png?v=20261223-5",
-  fasih: "/badge/label_tier/master_hanzi.png?v=20261223-5",
-  master: "/badge/label_tier/Maestro%20Mandarin.png?v=20261223-5",
+  pemula: "/badge/label_tier/murid_baru.png?v=20261231-3",
+  aksara: "/badge/label_tier/pelajar_aksara.png?v=20261231-3",
+  menengah: "/badge/label_tier/perajut_kalimat.png?v=20261231-3",
+  lanjut: "/badge/label_tier/penutur_mahir.png?v=20261231-3",
+  fasih: "/badge/label_tier/cendekia_hanzi.png?v=20261231-3",
+  master: "/badge/label_tier/master_mandarin.png?v=20261231-3",
 }
 
 export const TIER_HSK: Record<Tier, number[]> = {
-  pemula: [1, 2],
+  pemula: [1],
+  aksara: [2],
   menengah: [3],
   lanjut: [4],
   fasih: [5],
