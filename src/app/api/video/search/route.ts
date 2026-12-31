@@ -1,11 +1,11 @@
-import { videoClient } from "@/lib/video-lessons-server"
+import { videoCatalogClient } from "@/lib/video-lessons-server"
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get("q")?.trim().slice(0, 80) ?? ""
   if (!query) return Response.json([])
 
   const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`
-  const supabase = await videoClient()
+  const supabase = await videoCatalogClient()
   const columns = ["title", "title_zh", "source_name"] as const
   const searches = await Promise.all(columns.map(column => supabase
     .from("video_lessons")

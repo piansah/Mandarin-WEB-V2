@@ -27,6 +27,10 @@ import { SessionResultCard } from "@/components/session-result-card"
 import { extractHskLevel } from "@/lib/forum"
 import { saveUserScore } from "@/lib/user-scores"
 import { fetchWordExamplesForWords } from "@/lib/word-example-fallback"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { useGuest } from "@/contexts/guest-context"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 import styles from "./page.module.css"
 
 type Card = {
@@ -98,6 +102,9 @@ export default function TulisHanziPage() {
   const deckId = Number(params.id)
   const isPersonal = searchParams.get("personal") === "true"
   const supa = useSupabase()
+  const { isGuest } = useGuest()
+  const developerMode = useDeveloperMode()
+  const guestLock = useGuestSessionLock("kosakata", deckId, { skip: isPersonal })
 
   const [cards, setCards] = React.useState<Card[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -458,8 +465,29 @@ export default function TulisHanziPage() {
 
   }, [done, total, cleanCount])
 
-  if (loading) {
+  if (isGuest && isPersonal && !developerMode.enabled) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        title="Latih deck pribadimu"
+        description="Masuk gratis untuk membuat dan melatih deck kosakata pribadimu."
+        backHref="/dashboard/flashcard"
+      />
+    )
+  }
+
+  if (guestLock.checking || loading) {
     return <PageLoader className={styles.page} />
+  }
+
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 deck pertama HSK 1. Masuk gratis untuk membuka seluruh kosakata HSK 1–6 dan menyimpan progresmu."
+        backHref="/dashboard/flashcard"
+      />
+    )
   }
 
   if (total === 0) {

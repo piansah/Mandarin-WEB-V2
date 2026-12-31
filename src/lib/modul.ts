@@ -20,6 +20,7 @@
  */
 
 import { createClient } from "@/lib/supabase/browser"
+import { getGuestAllowedModulSlugs } from "@/lib/guest-access"
 import { saveUserScore } from "@/lib/user-scores"
 
 export type ModulStatus = "locked" | "active" | "completed"
@@ -192,10 +193,22 @@ export async function fetchModulOverview(
   })
 
   const statusMap = computeModuleStatuses(sortedModules, progressByModule)
+  const guestAllowedSlugs = !user
+    ? getGuestAllowedModulSlugs(
+        sortedModules.map((m) => ({
+          slug: m.slug,
+          level: { code: levelById.get(m.level_id)?.code ?? "" },
+        })),
+      )
+    : null
 
   const modules: ModulModuleSummary[] = sortedModules.map((m) => {
     const level = levelById.get(m.level_id)
     const computed = statusMap.get(m.id)!
+    const status: ModulStatus = guestAllowedSlugs
+      ? (guestAllowedSlugs.has(m.slug) ? "active" : "locked")
+      : computed.status
+    const progressPercent = guestAllowedSlugs ? 0 : computed.progressPercent
     return {
       id: m.id,
       slug: m.slug,
@@ -206,8 +219,8 @@ export async function fetchModulOverview(
       hasQuiz: m.has_quiz,
       tags: tagsByModule.get(m.id) ?? [],
       level: level ? { code: level.code, label: level.label } : { code: "", label: "" },
-      status: computed.status,
-      progressPercent: computed.progressPercent,
+      status,
+      progressPercent,
     }
   })
 

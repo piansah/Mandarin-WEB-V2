@@ -22,6 +22,11 @@ import {
 import { SwipeFlashcardSession, type SwipeFlashcard } from "@/components/swipe-flashcard-session"
 import { orderNumeralsBeforeTen } from "@/lib/flashcard-order"
 import { fetchWordExamplesForWords, getWordExampleKey } from "@/lib/word-example-fallback"
+import { PageLoader } from "@/components/page-loader"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useDeveloperMode } from "@/components/developer-mode-provider"
+import { useGuest } from "@/contexts/guest-context"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 
 export default function FlashcardPracticePage() {
   const params = useParams()
@@ -30,6 +35,9 @@ export default function FlashcardPracticePage() {
   const deckId = Number(params.id)
   const isPersonal = searchParams.get("personal") === "true"
   const supa = useSupabase()
+  const { isGuest } = useGuest()
+  const developerMode = useDeveloperMode()
+  const guestLock = useGuestSessionLock("kosakata", deckId, { skip: isPersonal })
 
   const [cards, setCards] = React.useState<SwipeFlashcard[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -313,6 +321,29 @@ export default function FlashcardPracticePage() {
         ? "#f59e0b"
         : "#f87171"
   const savedRatedLabel = savedMeta ? `${savedMeta.total} kata dinilai` : undefined
+
+  if (isGuest && isPersonal && !developerMode.enabled) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        title="Latih deck pribadimu"
+        description="Masuk gratis untuk membuat dan melatih deck kosakata pribadimu."
+        backHref="/dashboard/flashcard"
+      />
+    )
+  }
+
+  if (guestLock.checking) return <PageLoader />
+
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 deck pertama HSK 1. Masuk gratis untuk membuka seluruh kosakata HSK 1–6 dan menyimpan progresmu."
+        backHref="/dashboard/flashcard"
+      />
+    )
+  }
 
   return (
     <div className="relative flex min-h-full flex-col">

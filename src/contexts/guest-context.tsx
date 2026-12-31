@@ -10,11 +10,21 @@ type GuestContextType = {
 
 const GuestContext = React.createContext<GuestContextType | undefined>(undefined)
 
-export function GuestProvider({ children }: { children: React.ReactNode }) {
-  const [isGuest, setIsGuest] = React.useState(false)
+export function GuestProvider({
+  children,
+  initialIsGuest = false,
+}: {
+  children: React.ReactNode
+  initialIsGuest?: boolean
+}) {
+  const [isGuest, setIsGuest] = React.useState(initialIsGuest)
+
+  React.useEffect(() => {
+    setIsGuest(initialIsGuest)
+  }, [initialIsGuest])
 
   const promptLogin = () => {
-    window.location.href = "/auth/callback"
+    window.location.href = "/login"
   }
 
   return (

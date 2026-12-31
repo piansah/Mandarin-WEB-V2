@@ -20,6 +20,8 @@ import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
 import { saveUserScore } from "@/lib/user-scores"
 import { getHanziSetDeckDescription } from "@/lib/hanzi-set-description"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 import {
   scorePronunciation,
   classifyPronunciation,
@@ -88,6 +90,7 @@ export default function SpeakingPracticePage() {
   const router = useRouter()
   const key = params.key
   const supa = useSupabase()
+  const guestLock = useGuestSessionLock("kalimat", key)
   const { pinned, isMobile } = useSidebar()
 
   const sidebarOffset = pinned && !isMobile ? '280px' : '0px'
@@ -285,7 +288,16 @@ export default function SpeakingPracticePage() {
     router.push(`/dashboard/flashcard/cumulative/${key}`)
   }
 
-  if (loading) return <PageLoader />
+  if (guestLock.checking || loading) return <PageLoader />
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa mencoba 3 sesi kalimat pertama HSK 1. Masuk gratis untuk membuka seluruh latihan kalimat dan menyimpan progresmu."
+        backHref="/dashboard/estafet"
+      />
+    )
+  }
 
   if (error || !set) {
     return (

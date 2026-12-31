@@ -21,7 +21,9 @@ import {
   Zap,
 } from "lucide-react"
 import { PageLoader } from "@/components/page-loader"
+import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { useStoryVocab } from "@/components/story-detail-sheet"
+import { useGuestSessionLock } from "@/hooks/use-guest-session-lock"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -59,6 +61,7 @@ export default function CeritaBacaPage() {
   const slug = params?.key ?? ""
   const router = useRouter()
   const supa = useSupabase()
+  const guestLock = useGuestSessionLock("membaca", slug)
   const [finishing, setFinishing] = React.useState(false)
   const [finishResult, setFinishResult] = React.useState<{
     xpEarned: number
@@ -559,7 +562,17 @@ export default function CeritaBacaPage() {
     }
   }
 
-  if (loading) return <PageLoader />
+  if (guestLock.checking || loading) return <PageLoader />
+
+  if (guestLock.locked) {
+    return (
+      <GuestLoginPrompt
+        mode="locked"
+        description="Tanpa akun, kamu bisa membaca 3 cerita pertama HSK 1. Masuk gratis untuk membuka seluruh koleksi cerita Mandarin."
+        backHref="/dashboard/cerita"
+      />
+    )
+  }
 
   if (!story || sentences.length === 0) {
     return (

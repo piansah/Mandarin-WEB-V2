@@ -42,6 +42,26 @@ export const ANNOUNCEMENT_TAG_META: Record<
 // Urutkan dari yang paling baru di atas.
 export const ANNOUNCEMENTS: ReadonlyArray<AnnouncementItem> = [
   {
+    id: "peta-belajar-interaktif-hsk",
+    version: "v2.6",
+    tag: "fitur",
+    date: "2026-12-31",
+    dateLabel: "31 Des 2026",
+    shortDate: "31 Des",
+    title: "Fitur Baru: Peta Belajar Interaktif HSK 1–6",
+    summary:
+      "Sekarang kamu bisa memantau posisi belajarmu, melihat rincian progres 5 ruang belajar di tiap level HSK, dan langsung melanjutkan sesi berikutnya dari satu halaman.",
+    highlights: [
+      "Kartu fokus Langkahmu sekarang dengan cincin progres, lencana tier, dan tombol lanjut langsung ke sesi aktif berikutnya",
+      "Jalur interaktif HSK 1–6 untuk menelusuri seluruh tahap belajar dan mengintip materi di level selanjutnya",
+      "Rincian progres 5 ruang belajar (Modul, Kosakata, Kalimat, Mendengarkan, Membaca) beserta daftar silabus modul per level",
+    ],
+    cta: {
+      label: "Buka Peta Belajar",
+      href: "/dashboard/path",
+    },
+  },
+  {
     id: "pusat-notifikasi-forum-dan-pencapaian",
     version: "v2.5",
     tag: "fitur",

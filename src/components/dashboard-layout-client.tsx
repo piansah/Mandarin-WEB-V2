@@ -12,7 +12,7 @@ import { ActiveStudyTimeTracker } from "@/components/active-study-time-tracker"
 import { StreakCelebration } from "@/components/streak-celebration"
 import { AchievementCelebration } from "@/components/achievement-celebration"
 import { DeveloperModeProvider } from "@/components/developer-mode-provider"
-import { useGuest } from "@/contexts/guest-context"
+import { GuestProvider, useGuest } from "@/contexts/guest-context"
 // Registrasi window.openBugReportModal — HARUS di-import dari sini (Client
 // Component), bukan dari dashboard/layout.tsx (Server Component), supaya
 // beneran jalan di browser. Lihat komentar di lib/global-bug-report.ts.
@@ -76,9 +76,11 @@ export function DashboardLayoutClient({
 
   if (isChromeLess) {
     return (
-      <div className="flex min-h-svh w-full items-center justify-center overflow-y-auto bg-background">
-        {children}
-      </div>
+      <GuestProvider initialIsGuest={isGuest}>
+        <div className="flex min-h-svh w-full items-center justify-center overflow-y-auto bg-background">
+          {children}
+        </div>
+      </GuestProvider>
     )
   }
 
@@ -90,26 +92,28 @@ export function DashboardLayoutClient({
   }
 
   return (
-    <DeveloperModeProvider>
-      <SidebarProvider defaultOpen={true} defaultPinned={defaultPinned}>
-        {/* Disable these trackers for guest users */}
-        {!isGuest && <ActiveStudyTimeTracker pathname={pathname} />}
-        {!isGuest && <StreakCelebration />}
-        {!isGuest && <AchievementCelebration />}
-        <SidebarHoverTrigger />
-        <AppSidebar user={guestSidebarUser} defaultIsAdmin={isAdmin} isGuest={isGuest} />
-        <SidebarInset className="flex h-svh flex-col overflow-hidden">
-          {!hideDashboardHeader && <DashboardHeader isGuest={isGuest} />}
+    <GuestProvider initialIsGuest={isGuest}>
+      <DeveloperModeProvider>
+        <SidebarProvider defaultOpen={true} defaultPinned={defaultPinned}>
+          {/* Disable these trackers for guest users */}
+          {!isGuest && <ActiveStudyTimeTracker pathname={pathname} />}
+          {!isGuest && <StreakCelebration />}
+          {!isGuest && <AchievementCelebration />}
+          <SidebarHoverTrigger />
+          <AppSidebar user={guestSidebarUser} defaultIsAdmin={isAdmin} isGuest={isGuest} />
+          <SidebarInset className="flex h-svh flex-col overflow-hidden">
+            {!hideDashboardHeader && <DashboardHeader isGuest={isGuest} />}
 
-          <div className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${dashboardDesktopGutter} ${hideMobileBottomNav
-            ? ""
-            : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0"}`}>
-            {children}
-          </div>
-        </SidebarInset>
-        <MobileBottomNav />
-        <PWAInstall />
-      </SidebarProvider>
-    </DeveloperModeProvider>
+            <div className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${dashboardDesktopGutter} ${hideMobileBottomNav
+              ? ""
+              : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0"}`}>
+              {children}
+            </div>
+          </SidebarInset>
+          <MobileBottomNav />
+          <PWAInstall />
+        </SidebarProvider>
+      </DeveloperModeProvider>
+    </GuestProvider>
   )
 }
