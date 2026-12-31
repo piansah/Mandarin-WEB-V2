@@ -25,6 +25,12 @@ export const TITLES = {
     { level: 8, name: "Pembaca Lentera" },
     { level: 10, name: "Peziarah Kuil" },
   ],
+  aksara: [
+    { level: 1, name: "Pelajar Aksara" },
+    { level: 4, name: "Pengenal Hanzi" },
+    { level: 7, name: "Penulis Muda" },
+    { level: 10, name: "Penjelajah Kata" },
+  ],
   menengah: [
     { level: 11, name: "Murid Dalam" },
     { level: 13, name: "Perajut Kalimat" },
@@ -56,38 +62,42 @@ export const TITLES = {
 } as const
 
 export const BADGES = {
-  streak_7: { name: "Streak 7 Hari", description: "Belajar 7 hari berturut-turut", image: "/badge/streak/7_hari.png?v=20261231-2" },
-  streak_14: { name: "Streak 14 Hari", description: "Belajar 14 hari berturut-turut", image: "/badge/streak/14_hari.png?v=20261231-2" },
-  streak_30: { name: "Streak 30 Hari", description: "Belajar 30 hari berturut-turut", image: "/badge/streak/30_hari.png?v=20261231-2" },
-  streak_90: { name: "Streak 90 Hari", description: "Belajar 90 hari berturut-turut", image: "/badge/streak/90_hari.png?v=20261231-2" },
-  streak_180: { name: "Streak 180 Hari", description: "Belajar 180 hari berturut-turut", image: "/badge/streak/180_hari.png?v=20261231-2" },
-  streak_360: { name: "Streak 360 Hari", description: "Belajar 360 hari berturut-turut", image: "/badge/streak/360_hari.png?v=20261231-2" },
-  quiz_deck_10: { name: "10 Quiz Deck", description: "Menyelesaikan quiz pada 10 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_10.png?v=20261231-2" },
-  quiz_deck_50: { name: "50 Quiz Deck", description: "Menyelesaikan quiz pada 50 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_50.png?v=20261231-2" },
-  quiz_deck_100: { name: "100 Quiz Deck", description: "Menyelesaikan quiz pada 100 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_100.png?v=20261231-2" },
-  quiz_deck_200: { name: "200 Quiz Deck", description: "Menyelesaikan quiz pada 200 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_200.png?v=20261231-2" },
-  quiz_deck_250: { name: "250 Quiz Deck", description: "Menyelesaikan quiz pada 250 deck berbeda", image: "/badge/quiz%20deck/quiz_deck_250.png?v=20261231-2" },
-  quiz_deck_perfect_1: { name: "1 Quiz Sempurna", description: "Meraih nilai 100% pada 1 deck", image: "/badge/quiz%20deck/1_quiz_sempurna.png?v=20261231-2" },
-  quiz_deck_perfect_5: { name: "5 Quiz Sempurna", description: "Meraih nilai 100% pada 5 deck berbeda", image: "/badge/quiz%20deck/5_quiz_sempurna.png?v=20261231-2" },
-  quiz_deck_perfect_10: { name: "10 Quiz Sempurna", description: "Meraih nilai 100% pada 10 deck berbeda", image: "/badge/quiz%20deck/10_quiz_sempurna.png?v=20261231-2" },
-  quiz_deck_perfect_25: { name: "25 Quiz Sempurna", description: "Meraih nilai 100% pada 25 deck berbeda", image: "/badge/quiz%20deck/25_quiz_sempurna.png?v=20261231-2" },
-  quiz_deck_perfect_50: { name: "50 Quiz Sempurna", description: "Meraih nilai 100% pada 50 deck berbeda", image: "/badge/quiz%20deck/50_quiz_sempurna.png?v=20261231-2" },
-  module_pemula: { name: "Modul Pemula", description: "Menyelesaikan seluruh modul dan quiz HSK 1", image: "/badge/modul/modul_pemula.png?v=20261231-2" },
-  module_menengah: { name: "Modul Menengah", description: "Menyelesaikan seluruh modul dan quiz HSK 2", image: "/badge/modul/modul_menengah.png?v=20261231-2" },
-  module_lanjut: { name: "Modul Lanjut", description: "Menyelesaikan seluruh modul dan quiz HSK 3", image: "/badge/modul/modul_lanjut.png?v=20261231-2" },
-  module_fasih: { name: "Modul Fasih", description: "Menyelesaikan seluruh modul dan quiz HSK 4", image: "/badge/modul/modul_fasih.png?v=20261231-2" },
-  module_master: { name: "Modul Master", description: "Menyelesaikan seluruh modul dan quiz HSK 5", image: "/badge/modul/modul_master.png?v=20261231-2" },
-  module_maestro: { name: "Modul Maestro", description: "Menyelesaikan seluruh modul dan quiz HSK 6", image: "/badge/modul/modul_maestro.png?v=20261231-2" },
-  vocabulary_100: { name: "100 Kosakata", description: "Menguasai 100 kosakata", image: "/badge/kata/vocabulary_100.png?v=20261231-2" },
-  vocabulary_500: { name: "500 Kosakata", description: "Menguasai 500 kosakata", image: "/badge/kata/vocabulary_500.png?v=20261231-2" },
-  vocabulary_1000: { name: "1.000 Kosakata", description: "Menguasai 1.000 kosakata", image: "/badge/kata/vocabulary_1000.png?v=20261231-2" },
-  vocabulary_2000: { name: "2.000 Kosakata", description: "Menguasai 2.000 kosakata", image: "/badge/kata/vocabulary_2000.png?v=20261231-2" },
-  vocabulary_5000: { name: "5.000 Kosakata", description: "Menguasai 5.000 kosakata", image: "/badge/kata/vocabulary_5000.png?v=20261231-2" },
-  tier_murid_baru: { name: "Murid Baru", description: "Membuka tier Murid Baru", image: "/badge/tier/murid_baru.png?v=20261231-2" },
-  tier_penjejak_awan: { name: "Penjejak Awan", description: "Membuka tier Penjejak Awan", image: "/badge/tier/penjejak_awan.png?v=20261231-2" },
-  tier_cendekia_giok: { name: "Cendekia Giok", description: "Membuka tier Cendekia Giok", image: "/badge/tier/cendekia_giok.png?v=20261231-2" },
-  tier_master_hanzi: { name: "Master Hanzi", description: "Membuka tier Master Hanzi", image: "/badge/tier/master_hanzi.png?v=20261231-2" },
-  tier_maestro_mandarin: { name: "Maestro Mandarin", description: "Membuka tier Maestro Mandarin", image: "/badge/tier/maestro_mandarin.png?v=20261231-2" },
+  streak_7: { name: "Streak 7 Hari", description: "Belajar 7 hari berturut-turut", image: "/badge/streak/7_hari.png?v=20261231-3" },
+  streak_14: { name: "Streak 14 Hari", description: "Belajar 14 hari berturut-turut", image: "/badge/streak/14_hari.png?v=20261231-3" },
+  streak_30: { name: "Streak 30 Hari", description: "Belajar 30 hari berturut-turut", image: "/badge/streak/30_hari.png?v=20261231-3" },
+  streak_90: { name: "Streak 90 Hari", description: "Belajar 90 hari berturut-turut", image: "/badge/streak/90_hari.png?v=20261231-3" },
+  streak_180: { name: "Streak 180 Hari", description: "Belajar 180 hari berturut-turut", image: "/badge/streak/180_hari.png?v=20261231-3" },
+  streak_360: { name: "Streak 360 Hari", description: "Belajar 360 hari berturut-turut", image: "/badge/streak/360_hari.png?v=20261231-3" },
+  quiz_deck_5: { name: "5 Quiz Deck", description: "Menyelesaikan quiz pada 5 deck berbeda", image: "/badge/quiz%20deck%20selesai/quiz_deck_5.png?v=20261231-3" },
+  quiz_deck_10: { name: "10 Quiz Deck", description: "Menyelesaikan quiz pada 10 deck berbeda", image: "/badge/quiz%20deck%20selesai/quiz_deck_10.png?v=20261231-3" },
+  quiz_deck_50: { name: "50 Quiz Deck", description: "Menyelesaikan quiz pada 50 deck berbeda", image: "/badge/quiz%20deck%20selesai/quiz_deck_50.png?v=20261231-3" },
+  quiz_deck_100: { name: "100 Quiz Deck", description: "Menyelesaikan quiz pada 100 deck berbeda", image: "/badge/quiz%20deck%20selesai/quiz_deck_100.png?v=20261231-3" },
+  quiz_deck_200: { name: "200 Quiz Deck", description: "Menyelesaikan quiz pada 200 deck berbeda", image: "/badge/quiz%20deck%20selesai/quiz_deck_200.png?v=20261231-3" },
+  quiz_deck_250: { name: "250 Quiz Deck", description: "Menyelesaikan quiz pada 250 deck berbeda", image: "/badge/quiz%20deck%20selesai/quiz_deck_250.png?v=20261231-3" },
+  quiz_deck_perfect_1: { name: "1 Quiz Sempurna", description: "Meraih nilai 100% pada 1 deck", image: "/badge/quiz%20deck%20sempurna/1_quiz_sempurna.png?v=20261231-3" },
+  quiz_deck_perfect_5: { name: "5 Quiz Sempurna", description: "Meraih nilai 100% pada 5 deck berbeda", image: "/badge/quiz%20deck%20sempurna/5_quiz_sempurna.png?v=20261231-3" },
+  quiz_deck_perfect_10: { name: "10 Quiz Sempurna", description: "Meraih nilai 100% pada 10 deck berbeda", image: "/badge/quiz%20deck%20sempurna/10_quiz_sempurna.png?v=20261231-3" },
+  quiz_deck_perfect_25: { name: "25 Quiz Sempurna", description: "Meraih nilai 100% pada 25 deck berbeda", image: "/badge/quiz%20deck%20sempurna/25_quiz_sempurna.png?v=20261231-3" },
+  quiz_deck_perfect_50: { name: "50 Quiz Sempurna", description: "Meraih nilai 100% pada 50 deck berbeda", image: "/badge/quiz%20deck%20sempurna/50_quiz_sempurna.png?v=20261231-3" },
+  quiz_deck_perfect_100: { name: "100 Quiz Sempurna", description: "Meraih nilai 100% pada 100 deck berbeda", image: "/badge/quiz%20deck%20sempurna/100_quiz_sempurna.png?v=20261231-3" },
+  module_pemula: { name: "Modul Pemula", description: "Menyelesaikan seluruh modul dan quiz HSK 1", image: "/badge/modul/modul_pemula.png?v=20261231-3" },
+  module_menengah: { name: "Modul Menengah", description: "Menyelesaikan seluruh modul dan quiz HSK 2", image: "/badge/modul/modul_menengah.png?v=20261231-3" },
+  module_lanjut: { name: "Modul Lanjut", description: "Menyelesaikan seluruh modul dan quiz HSK 3", image: "/badge/modul/modul_lanjut.png?v=20261231-3" },
+  module_fasih: { name: "Modul Fasih", description: "Menyelesaikan seluruh modul dan quiz HSK 4", image: "/badge/modul/modul_fasih.png?v=20261231-3" },
+  module_master: { name: "Modul Master", description: "Menyelesaikan seluruh modul dan quiz HSK 5", image: "/badge/modul/modul_master.png?v=20261231-3" },
+  module_maestro: { name: "Modul Maestro", description: "Menyelesaikan seluruh modul dan quiz HSK 6", image: "/badge/modul/modul_maestro.png?v=20261231-3" },
+  vocabulary_50: { name: "50 Kosakata", description: "Menguasai 50 kosakata", image: "/badge/kata/vocabulary_50.png?v=20261231-3" },
+  vocabulary_100: { name: "100 Kosakata", description: "Menguasai 100 kosakata", image: "/badge/kata/vocabulary_100.png?v=20261231-3" },
+  vocabulary_500: { name: "500 Kosakata", description: "Menguasai 500 kosakata", image: "/badge/kata/vocabulary_500.png?v=20261231-3" },
+  vocabulary_1000: { name: "1.000 Kosakata", description: "Menguasai 1.000 kosakata", image: "/badge/kata/vocabulary_1000.png?v=20261231-3" },
+  vocabulary_2000: { name: "2.000 Kosakata", description: "Menguasai 2.000 kosakata", image: "/badge/kata/vocabulary_2000.png?v=20261231-3" },
+  vocabulary_5000: { name: "5.000 Kosakata", description: "Menguasai 5.000 kosakata", image: "/badge/kata/vocabulary_5000.png?v=20261231-3" },
+  tier_murid_baru: { name: "Murid Baru", description: "Menyelesaikan Modul & Kosakata HSK 1", image: "/badge/tier/murid_baru.png?v=20261231-3" },
+  tier_pelajar_aksara: { name: "Pelajar Aksara", description: "Menyelesaikan Modul & Kosakata HSK 2", image: "/badge/tier/pelajar_aksara.png?v=20261231-3" },
+  tier_perajut_kalimat: { name: "Perajut Kalimat", description: "Menyelesaikan Modul & Kosakata HSK 3", image: "/badge/tier/perajut_kalimat.png?v=20261231-3" },
+  tier_penutur_mahir: { name: "Penutur Mahir", description: "Menyelesaikan Modul & Kosakata HSK 4", image: "/badge/tier/penutur_mahir.png?v=20261231-3" },
+  tier_cendekia_hanzi: { name: "Cendekia Hanzi", description: "Menyelesaikan Modul & Kosakata HSK 5", image: "/badge/tier/cendekia_hanzi.png?v=20261231-3" },
+  tier_master_mandarin: { name: "Master Mandarin", description: "Menyelesaikan Modul & Kosakata HSK 6", image: "/badge/tier/master_mandarin.png?v=20261231-3" },
 } as const
 
 export type BadgeKey = keyof typeof BADGES
@@ -95,11 +105,11 @@ export type TitleTier = keyof typeof TITLES
 
 export const BADGE_GROUPS: { title: string; badges: BadgeKey[] }[] = [
   { title: "Streak", badges: ["streak_7", "streak_14", "streak_30", "streak_90", "streak_180", "streak_360"] },
-  { title: "Quiz Deck", badges: ["quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"] },
-  { title: "Quiz Sempurna", badges: ["quiz_deck_perfect_1", "quiz_deck_perfect_5", "quiz_deck_perfect_10", "quiz_deck_perfect_25", "quiz_deck_perfect_50"] },
+  { title: "Quiz Deck", badges: ["quiz_deck_5", "quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"] },
+  { title: "Quiz Sempurna", badges: ["quiz_deck_perfect_1", "quiz_deck_perfect_5", "quiz_deck_perfect_10", "quiz_deck_perfect_25", "quiz_deck_perfect_50", "quiz_deck_perfect_100"] },
   { title: "Penyelesaian Modul", badges: ["module_pemula", "module_menengah", "module_lanjut", "module_fasih", "module_master", "module_maestro"] },
-  { title: "Kosakata Dikuasai", badges: ["vocabulary_100", "vocabulary_500", "vocabulary_1000", "vocabulary_2000", "vocabulary_5000"] },
-  { title: "Tier", badges: ["tier_murid_baru", "tier_penjejak_awan", "tier_cendekia_giok", "tier_master_hanzi", "tier_maestro_mandarin"] },
+  { title: "Kosakata Dikuasai", badges: ["vocabulary_50", "vocabulary_100", "vocabulary_500", "vocabulary_1000", "vocabulary_2000", "vocabulary_5000"] },
+  { title: "Tier", badges: ["tier_murid_baru", "tier_pelajar_aksara", "tier_perajut_kalimat", "tier_penutur_mahir", "tier_cendekia_hanzi", "tier_master_mandarin"] },
 ]
 
 export interface UserProfile {
@@ -146,9 +156,9 @@ function getHighestUnlockedTier(tiers: Tier[]): Tier {
   return "pemula"
 }
 
-const QUIZ_DECK_MILESTONES = [10, 50, 100, 200, 250] as const
-const PERFECT_QUIZ_MILESTONES = [1, 5, 10, 25, 50] as const
-const VOCABULARY_MILESTONES = [100, 500, 1000, 2000, 5000] as const
+const QUIZ_DECK_MILESTONES = [5, 10, 50, 100, 200, 250] as const
+const PERFECT_QUIZ_MILESTONES = [1, 5, 10, 25, 50, 100] as const
+const VOCABULARY_MILESTONES = [50, 100, 500, 1000, 2000, 5000] as const
 const STREAK_MILESTONES = [7, 14, 30, 90, 180, 360] as const
 const MODULE_BADGE_BY_HSK = [
   "module_pemula",
@@ -183,21 +193,22 @@ function calculateBadges(input: {
   addReachedMilestones(badges, input.bestStreak, STREAK_MILESTONES,
     ["streak_7", "streak_14", "streak_30", "streak_90", "streak_180", "streak_360"])
   addReachedMilestones(badges, input.completedDeckCount, QUIZ_DECK_MILESTONES,
-    ["quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"])
+    ["quiz_deck_5", "quiz_deck_10", "quiz_deck_50", "quiz_deck_100", "quiz_deck_200", "quiz_deck_250"])
   addReachedMilestones(badges, input.perfectDeckCount, PERFECT_QUIZ_MILESTONES,
-    ["quiz_deck_perfect_1", "quiz_deck_perfect_5", "quiz_deck_perfect_10", "quiz_deck_perfect_25", "quiz_deck_perfect_50"])
+    ["quiz_deck_perfect_1", "quiz_deck_perfect_5", "quiz_deck_perfect_10", "quiz_deck_perfect_25", "quiz_deck_perfect_50", "quiz_deck_perfect_100"])
   badges.push(...input.completedModuleBadges)
   addReachedMilestones(badges, input.wordsMastered, VOCABULARY_MILESTONES,
-    ["vocabulary_100", "vocabulary_500", "vocabulary_1000", "vocabulary_2000", "vocabulary_5000"])
+    ["vocabulary_50", "vocabulary_100", "vocabulary_500", "vocabulary_1000", "vocabulary_2000", "vocabulary_5000"])
 
   const hasModule = (badge: BadgeKey) => input.completedModuleBadges.includes(badge)
   const hasVocab = (level: number) => input.completedVocabLevels.includes(level)
 
-  if (hasModule("module_menengah") && hasVocab(2)) badges.push("tier_murid_baru")
-  if (hasModule("module_lanjut") && hasVocab(3)) badges.push("tier_penjejak_awan")
-  if (hasModule("module_fasih") && hasVocab(4)) badges.push("tier_cendekia_giok")
-  if (hasModule("module_master") && hasVocab(5)) badges.push("tier_master_hanzi")
-  if (hasModule("module_maestro") && hasVocab(6)) badges.push("tier_maestro_mandarin")
+  if (hasModule("module_pemula") && hasVocab(1)) badges.push("tier_murid_baru")
+  if (hasModule("module_menengah") && hasVocab(2)) badges.push("tier_pelajar_aksara")
+  if (hasModule("module_lanjut") && hasVocab(3)) badges.push("tier_perajut_kalimat")
+  if (hasModule("module_fasih") && hasVocab(4)) badges.push("tier_penutur_mahir")
+  if (hasModule("module_master") && hasVocab(5)) badges.push("tier_cendekia_hanzi")
+  if (hasModule("module_maestro") && hasVocab(6)) badges.push("tier_master_mandarin")
   return badges
 }
 

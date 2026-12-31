@@ -7,7 +7,7 @@ export default async function EstafetPage() {
   const supa = await createClient()
   const { data, error } = await supa
     .from("hanzi_sets")
-    .select("key, title, badge, hsk_level, unlock_after, sort_order, hanzi_items(section_label, section_tag)")
+    .select("key, title, description, badge, hsk_level, unlock_after, sort_order, hanzi_items(section_label, section_tag)")
     .order("sort_order", { ascending: true })
 
   if (error) {
@@ -17,7 +17,7 @@ export default async function EstafetPage() {
   const sets: CumulativeFlashcardSet[] = (data ?? []).map((set) => ({
     key: set.key,
     title: set.title,
-    description: getHanziSetDeckDescription(set.hanzi_items),
+    description: set.description?.trim() || getHanziSetDeckDescription(set.hanzi_items),
     badge: set.badge,
     hsk_level: set.hsk_level,
     unlock_after: set.unlock_after,

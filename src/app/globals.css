@@ -66,11 +66,11 @@
   --font-hanzi-ma-shan: var(--font-ma-shan-zheng), "Ma Shan Zheng", "Noto Sans SC", sans-serif;
   --font-hanzi-serif: var(--font-noto-serif-sc), "Noto Serif SC", "Noto Sans SC", sans-serif;
   --font-hanzi-long: var(--font-long-cang), "Long Cang", "Noto Sans SC", sans-serif;
-  --tone-1: #e05555;
-  --tone-2: #e8d23e;
-  --tone-3: #65df4d;
-  --tone-4: #60a5fa;
-  --tone-0: #7f8c8d;
+  --tone-1: #c81e1e;
+  --tone-2: #b45309;
+  --tone-3: #15803d;
+  --tone-4: #0369a1;
+  --tone-0: #64748b;
   --background: oklch(0.98 0.01 250);
   --foreground: oklch(0.15 0.03 250);
   --card: oklch(1 0 0);
@@ -172,6 +172,11 @@
   --border: oklch(0.3 0.05 250);
   --input: oklch(0.3 0.05 250);
   --ring: oklch(0.8 0.15 165);
+  --tone-1: #e05555;
+  --tone-2: #e8d23e;
+  --tone-3: #65df4d;
+  --tone-4: #60a5fa;
+  --tone-0: #7f8c8d;
   --press-border: rgba(255, 255, 255, 0.11);
   --press-highlight: rgba(255, 255, 255, 0.08);
   --press-edge: rgba(0, 0, 0, 0.55);

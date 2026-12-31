@@ -7,10 +7,12 @@
 import * as React from "react"
 import { PageLoader } from "@/components/page-loader"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
-import { CheckCircle2, XCircle, Flame, ListChecks, Volume2 } from "lucide-react"
+import { CheckCircle2, XCircle, Ear, Eye, Flame, Inbox, ListChecks, Turtle, Volume2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { LightningProgressBar } from "@/components/ui/lightning-progress-bar"
 import { useSupabase } from "@/hooks/use-supabase"
 import { speakMandarin } from "@/lib/tts"
+import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { PracticeHeader } from "@/components/practice-header"
 import { SessionResultCard } from "@/components/session-result-card"
@@ -38,13 +40,72 @@ type Card = {
 }
 
 const TONE_COLORS: Record<number, string> = {
-  1: "text-red-400", 2: "text-amber-400", 3: "text-green-400", 4: "text-sky-400", 0: "text-muted-foreground",
+  1: "text-red-600 dark:text-red-400", 2: "text-amber-600 dark:text-amber-400", 3: "text-emerald-600 dark:text-emerald-400", 4: "text-sky-600 dark:text-sky-400", 0: "text-muted-foreground",
 }
 const TONE_MARKS: Record<number, string> = {
-  1: "‾", 2: "↗", 3: "↗↘", 4: "↘", 0: "·",
+  1: "‾", 2: "↗", 3: "↓↑", 4: "↘", 0: "·",
 }
 const TONE_LABELS: Record<number, string> = {
-  1: "Nada 1 — Datar ‾", 2: "Nada 2 — Naik ↗", 3: "Nada 3 — Naik-Turun ↗↘", 4: "Nada 4 — Turun ↘", 0: "Nada 0 — Ringan ·",
+  1: "Nada 1 — Datar ‾", 2: "Nada 2 — Naik ↗", 3: "Nada 3 — Turun-Naik ↓↑", 4: "Nada 4 — Turun ↘", 0: "Nada 0 — Ringan ·",
+}
+
+const TONE_REFERENCE = [
+  { tone: 1, hanzi: "妈", pinyin: "mā", code: "55", label: "Datar" },
+  { tone: 2, hanzi: "麻", pinyin: "má", code: "35", label: "Naik" },
+  { tone: 3, hanzi: "马", pinyin: "mǎ", code: "214", label: "Turun-Naik" },
+  { tone: 4, hanzi: "骂", pinyin: "mà", code: "51", label: "Turun" },
+] as const
+
+const TONE_PATH: Record<number, string> = {
+  1: "M6 10 L46 10",
+  2: "M6 24 Q26 17 46 10",
+  3: "M6 28 Q20 40 46 17",
+  4: "M6 10 L46 37",
+}
+
+function PitchContour({ tone, className = "w-12 h-8" }: { tone: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 52 46" className={`${className} ${TONE_COLORS[tone] ?? "text-muted-foreground"}`} aria-hidden="true">
+      <line x1="4" y1="10" x2="48" y2="10" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="2 3" />
+      <line x1="4" y1="24" x2="48" y2="24" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="2 3" />
+      <line x1="4" y1="37" x2="48" y2="37" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="2 3" />
+      {TONE_PATH[tone] ? (
+        <path
+          d={TONE_PATH[tone]}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <circle cx="26" cy="24" r="4" fill="currentColor" />
+      )}
+    </svg>
+  )
+}
+
+function detectToneSandhi(hanzi: string, tones: number[]): string | null {
+  const chars = [...hanzi].filter(isHanziChar)
+  if (chars.length !== tones.length || chars.length < 2) return null
+
+  for (let i = 0; i < chars.length - 1; i++) {
+    const ch = chars[i]
+    const next = tones[i + 1]
+    if (ch === "不" && next === 4 && tones[i] === 2) {
+      return "Aturan sandhi: 不 aslinya nada 4 (bù), tapi diucapkan nada 2 (bú) sebelum nada 4."
+    }
+    if (ch === "一" && next === 4 && tones[i] === 2) {
+      return "Aturan sandhi: 一 aslinya nada 1 (yī), tapi diucapkan nada 2 (yí) sebelum nada 4."
+    }
+    if (ch === "一" && [1, 2, 3].includes(next) && tones[i] === 4) {
+      return "Aturan sandhi: 一 aslinya nada 1 (yī), tapi diucapkan nada 4 (yì) sebelum nada 1/2/3."
+    }
+    if (tones[i] === 3 && next === 3) {
+      return "Aturan sandhi: dua nada 3 berurutan diucapkan seperti nada 2 + nada 3."
+    }
+  }
+  return null
 }
 
 function extractTone(pinyin: string): number {
@@ -346,6 +407,11 @@ export default function NadaPracticePage() {
   // Benar beruntun (reset ke 0 begitu salah satu kali) — metrik yang lebih
   // relevan buat drilling nada dibanding stat SRS ala flashcard.
   const [streak, setStreak] = React.useState(0)
+  const [lastResult, setLastResult] = React.useState<"correct" | "wrong" | null>(null)
+  const [blindMode, setBlindMode] = React.useState(true)
+  const [slowMode, setSlowMode] = React.useState(false)
+  const [autoPlay, setAutoPlay] = React.useState(true)
+  const audioRate = slowMode ? 0.6 : 0.9
 
   React.useEffect(() => {
     async function load() {
@@ -409,7 +475,7 @@ export default function NadaPracticePage() {
 
   const total = cards.length
   const q = cards[idx]
-  const progress = total > 0 ? (idx / total) * 100 : 0
+  const progress = total > 0 ? (answered / total) * 100 : 0
 
   const choices = React.useMemo(() => {
     if (!q) return []
@@ -421,12 +487,16 @@ export default function NadaPracticePage() {
     setSelected(combo)
     setShowResult(true)
     setAnswered(a => a + 1)
-    speakMandarin(q.hanzi)
+    speakMandarin(q.hanzi, { rate: audioRate })
     if (toneCombosEqual(combo, q.tones)) {
+      playCorrectSfx()
       setCorrect(c => c + 1)
       setStreak(s => s + 1)
+      setLastResult("correct")
     } else {
+      playWrongSfx()
       setStreak(0)
+      setLastResult("wrong")
     }
   }
 
@@ -443,6 +513,7 @@ export default function NadaPracticePage() {
     setShowResult(false)
     setStreak(0)
     setAnswered(0)
+    setLastResult(null)
   }
 
   const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 0
@@ -454,6 +525,15 @@ export default function NadaPracticePage() {
     }
   }, [done, accuracy, deckId, isPersonal, total])
 
+  // Auto-play audio saat pindah soal (selalu aktif di Mode Telinga).
+  React.useEffect(() => {
+    if (!q || done || loading || (!autoPlay && !blindMode)) return
+    const timer = window.setTimeout(() => {
+      speakMandarin(q.hanzi, { rate: audioRate })
+    }, 160)
+    return () => window.clearTimeout(timer)
+  }, [idx, q, done, loading, autoPlay, blindMode, audioRate])
+
   // Shortcut keyboard: Space/Enter buat lanjut ke soal berikutnya setelah
   // jawaban ditampilkan (paralel sama pola flip flashcard), dan angka
   // 1-4 buat langsung pilih jawaban sesuai POSISI di grid 2x2 (bukan
@@ -464,6 +544,12 @@ export default function NadaPracticePage() {
       const target = e.target as HTMLElement | null
       if (target && ["INPUT", "TEXTAREA"].includes(target.tagName)) return
       if (!q || done) return
+
+      if (e.key === "r" || e.key === "R") {
+        e.preventDefault()
+        speakMandarin(q.hanzi, { rate: audioRate })
+        return
+      }
 
       if (showResult) {
         if (e.code === "Space" || e.key === "Enter") {
@@ -515,7 +601,9 @@ export default function NadaPracticePage() {
         <div className="relative flex flex-col flex-1 items-center justify-center p-4 sm:p-6 bg-background overflow-y-auto overflow-x-hidden min-h-0">
           <div className="relative my-auto w-full max-w-[420px] overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl">
             <div className="flex flex-col items-center gap-6 p-6 text-center sm:p-7">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted/40 text-2xl">📭</div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground">
+                <Inbox className="h-6 w-6" aria-hidden="true" />
+              </div>
               <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Tidak Ada Soal</h2>
               <Button variant="outline" className="h-11 w-full rounded-xl" onClick={() => router.back()}>Kembali</Button>
             </div>
@@ -529,8 +617,9 @@ export default function NadaPracticePage() {
   const wrong = total - correct
   const ringColor = pct >= 80 ? "#34d399" : pct >= 50 ? "#f59e0b" : "#f87171"
 
-  const isMulti = q.tones.length > 1
   const isCorrectAnswer = selected ? toneCombosEqual(selected, q.tones) : false
+  const sandhiNote = detectToneSandhi(q.hanzi, q.tones)
+  const hideHanzi = blindMode && !showResult
   const hanziSizeClass = q.hanzi.length <= 2 ? "text-8xl" : q.hanzi.length <= 4 ? "text-6xl" : "text-4xl"
 
   return (
@@ -582,6 +671,9 @@ export default function NadaPracticePage() {
           title={deckTitle}
           subtitle={deckLevel}
           showStats
+          collapsibleStats
+          streakCount={streak}
+          lastAnswerResult={lastResult}
           stats={[
             { icon: CheckCircle2, label: "Akurasi Sesi", value: `${accuracy}%`, progressPercent: accuracy },
             {
@@ -591,114 +683,119 @@ export default function NadaPracticePage() {
             },
             { icon: ListChecks, label: "Sisa Soal", value: total - idx },
           ]}
-        />
+        >
+          <LightningProgressBar
+            progress={progress}
+            streak={streak}
+            lastAnswerResult={lastResult}
+            badgeContent={`${idx + 1}/${total}`}
+            animKey={answered}
+          />
+        </PracticeHeader>
 
-        <div className="flex items-center gap-3 px-4 pt-2 pb-2 shrink-0">
-          <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
-          </div>
-          <span className="text-sm text-muted-foreground font-medium tabular-nums shrink-0">{idx + 1}/{total}</span>
-        </div>
+        <div className="flex-1 flex flex-col items-center justify-start gap-4 md:gap-5 px-4 sm:px-6 pt-4 md:pt-6 pb-8">
+          <div className="w-full max-w-sm md:max-w-3xl mx-auto flex flex-col gap-4 md:gap-5">
+            {/* Toolbar mode latihan & kontrol audio */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-xl border border-border/60 bg-card/70 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => { setBlindMode(true); setAutoPlay(true) }}
+                  aria-pressed={blindMode}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${blindMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Ear className="h-3.5 w-3.5" aria-hidden="true" />
+                  Dengarkan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBlindMode(false)}
+                  aria-pressed={!blindMode}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${!blindMode ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  Hanzi
+                </button>
+              </div>
 
-        {/*
-          `justify-start` (bukan `justify-center`): di layar tinggi/lebar
-          (desktop), `justify-center` bikin konten soal ke-dorong jauh ke
-          tengah layar dengan jarak kosong besar di atasnya (antara
-          progress bar dan kartu soal) — sesuai screenshot referensi.
-          `justify-start` + `pt-6 md:pt-10` bikin soal nempel dekat
-          progress bar, konsisten di semua tinggi layar, sisa ruang kosong
-          di bawah dibiarkan (lihat catatan di respons chat soal ini).
-        */}
-        <div className="flex-1 flex flex-col items-center justify-center gap-6 md:gap-8 px-4 sm:px-6 pt-6 md:pt-10 pb-4">
-          {/* <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest">
-            {isMulti ? "Pilih kombinasi nada yang benar" : "Pilih nada yang benar"}
-          </p> */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSlowMode(v => !v)}
+                  aria-pressed={slowMode}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${slowMode ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-card/70 text-muted-foreground hover:text-foreground"}`}
+                  title="Putar lebih pelan untuk mendengar kontur nada"
+                >
+                  <Turtle className="h-3.5 w-3.5" aria-hidden="true" />
+                  {slowMode ? "0.6×" : "Normal"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAutoPlay(v => !v)}
+                  aria-pressed={autoPlay || blindMode}
+                  disabled={blindMode}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-70 ${autoPlay || blindMode ? "border-primary/40 bg-primary/10 text-primary" : "border-border/60 bg-card/70 text-muted-foreground hover:text-foreground"}`}
+                  title="Putar audio otomatis saat soal baru muncul"
+                >
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Auto
+                </button>
+              </div>
+            </div>
 
-          {/*
-            Layout responsif: 1 kolom di mobile (persis perilaku lama —
-            hanzi di atas, grid 2x2 pilihan di bawah, semua max-w-sm
-            center), tapi di layar md+ jadi 2 kolom berdampingan (hanzi
-            kiri, grid 2x2 pilihan kanan) sesuai sketsa referensi — biar
-            nggak numpuk vertikal terus dan kerasa penuh layar di desktop,
-            bukannya kepusat sempit di tengah dengan banyak ruang kosong
-            kiri-kanan.
-          */}
-          {/*
-            `zoom` (bukan padding per elemen) sengaja dipakai di sini:
-            permintaannya adalah seluruh grup (kartu hanzi + pilihan +
-            feedback + contoh + tombol) diperlakukan sebagai SATU unit
-            visual lalu diperkecil proporsinya secara rata — persis kayak
-            nge-zoom out sebuah gambar (mis. 50 -> 47), bukan merapatkan
-            jarak/padding antar elemennya satu-satu (itu sudah dicoba
-            sebelumnya dan ditolak). `zoom` menyusutkan font-size, padding,
-            border, gap, radius — semuanya — dengan rasio yang sama persis,
-            dan (beda dari `transform: scale`) tetap ikut reflow layout,
-            jadi nggak nyisain kotak kosong di sekitarnya.
-          */}
-          <div className="w-full max-w-sm md:max-w-4xl mx-auto flex flex-col gap-4 md:gap-5" style={{ zoom: 0.94 }}>
             <div className="grid grid-cols-1 md:grid-cols-[1fr_1.3fr] gap-4 md:gap-5">
               {/* Kartu Hanzi */}
               <div className="relative w-full max-w-sm mx-auto md:max-w-none md:mx-0">
-                {/*
-                  Ghost stack — dua lapis kartu statis di belakang, offset
-                  dikit & diperkecil, murni dekorasi (aria-hidden). Tidak
-                  terikat ke state apa pun (tidak ada flip/swipe di halaman
-                  ini) — cukup untuk memberi kesan "ada soal lain menumpuk
-                  di belakang", sama seperti di flashcard.
-                */}
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-3xl border border-border/30 bg-card/70"
-                  style={{ transform: "translate(0px, 14px) scale(0.96)", zIndex: 0 }}
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-3xl border border-border/20 bg-card/40"
-                  style={{ transform: "translate(0px, 26px) scale(0.92)", zIndex: -1 }}
-                />
-
-                {/*
-                  Kartu hanzi sekarang jadi trigger TTS-nya sendiri (bukan
-                  tombol "Dengar" terpisah yang sudah dihapus) — tap/klik
-                  di mana pun di kartu ini langsung speakMandarin(). Warna
-                  hanzi berubah ke `text-primary` saat hover (desktop) atau
-                  aktif ditekan (mobile via `active:`), pola yang sama
-                  persis dengan hover kalimat contoh di bawah, biar terasa
-                  konsisten sebagai "elemen yang bisa disuarakan".
-                */}
                 <div
                   role="button"
                   tabIndex={0}
-                  aria-label={`Dengarkan pelafalan ${q.hanzi}`}
-                  className="group relative z-10 flex flex-col items-center justify-center gap-3 py-10 px-8 md:h-full rounded-3xl border border-border/40 bg-gradient-to-br from-card to-card/80 shadow-2xl overflow-hidden cursor-pointer transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                  onClick={() => speakMandarin(q.hanzi)}
+                  aria-label={hideHanzi ? "Dengarkan audio soal" : `Dengarkan pelafalan ${q.hanzi}`}
+                  className="group relative z-10 flex flex-col items-center justify-center gap-3 py-10 px-8 md:h-full rounded-3xl border border-border/50 bg-gradient-to-br from-card to-card/80 shadow-lg overflow-hidden cursor-pointer transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  onClick={() => speakMandarin(q.hanzi, { rate: audioRate })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault()
-                      speakMandarin(q.hanzi)
+                      speakMandarin(q.hanzi, { rate: audioRate })
                     }
                   }}
                 >
-                  <div
-                    aria-hidden="true"
-                    className="absolute -right-6 -bottom-8 select-none pointer-events-none font-hanzi text-foreground/[0.07] dark:text-foreground/[0.1]"
-                    style={{ fontSize: "8rem", lineHeight: 1, transform: "scaleX(-1) rotate(-8deg)" }}
-                  >
-                    {q.hanzi}
-                  </div>
-                  <div
-                    className={`relative font-hanzi ${hanziSizeClass} text-foreground transition-colors duration-200 group-hover:text-primary group-active:text-primary`}
-                  >
-                    {q.hanzi}
-                  </div>
+                  {!hideHanzi && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute -right-6 -bottom-8 select-none pointer-events-none font-hanzi text-foreground/[0.06] dark:text-foreground/[0.1]"
+                      style={{ fontSize: "8rem", lineHeight: 1, transform: "scaleX(-1) rotate(-8deg)" }}
+                    >
+                      {q.hanzi}
+                    </div>
+                  )}
+                  {hideHanzi ? (
+                    <div className="relative flex flex-col items-center gap-2 py-3">
+                      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform group-hover:scale-105">
+                        <Volume2 className="h-8 w-8" aria-hidden="true" />
+                      </span>
+                      <span className="text-sm font-medium text-foreground">
+                        Dengarkan nadanya
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      className={`relative font-hanzi ${hanziSizeClass} text-foreground transition-colors duration-200 group-hover:text-primary group-active:text-primary`}
+                    >
+                      {q.hanzi}
+                    </div>
+                  )}
+                  <span className="relative text-xs text-muted-foreground/80">
+                    Ketuk untuk dengar{slowMode ? " (pelan)" : ""}<span className="hidden sm:inline"> · R</span>
+                  </span>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation()
-                      speakMandarin(q.hanzi)
+                      speakMandarin(q.hanzi, { rate: audioRate })
                     }}
                     className="absolute top-4 right-4 p-2 rounded-full bg-primary/10 hover:bg-primary/20 text-primary transition-colors cursor-pointer"
-                    title="Dengarkan pelafalan"
+                    title="Dengarkan pelafalan (R)"
+                    aria-label="Putar ulang pelafalan"
                   >
                     <Volume2 className="h-5 w-5" />
                   </button>
@@ -710,13 +807,13 @@ export default function NadaPracticePage() {
                 {choices.map((combo, i) => {
                   const isCorrect = toneCombosEqual(combo, q.tones)
                   const isSelected = selected ? toneCombosEqual(selected, combo) : false
-                  let cls = "flex flex-col items-center gap-1 p-4 rounded-2xl border-2 text-sm font-semibold h-auto transition-all duration-200 "
+                  let cls = "relative flex flex-col items-center justify-center gap-1 p-4 rounded-2xl border-2 text-sm font-semibold h-auto transition-all duration-200 "
                   if (!showResult) {
                     cls += "border-border/50 bg-card/50 hover:border-primary/50 hover:bg-primary/5 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.98] cursor-pointer"
                   } else if (isCorrect) {
-                    cls += `border-emerald-500 bg-emerald-500/10 text-emerald-500 ${isSelected ? "scale-105 shadow-lg" : ""}`
+                    cls += `border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ${isSelected ? "scale-[1.02] shadow-lg" : ""}`
                   } else if (isSelected && !isCorrect) {
-                    cls += "border-red-500 bg-red-500/10 text-red-500 scale-105 shadow-lg"
+                    cls += "border-red-500 bg-red-500/10 text-red-600 dark:text-red-400 scale-[1.02] shadow-lg"
                   } else {
                     cls += "border-border/30 bg-card/20 opacity-50"
                   }
@@ -725,6 +822,12 @@ export default function NadaPracticePage() {
 
                   return (
                     <button key={i} className={cls} onClick={() => handleSelect(combo)} disabled={showResult}>
+                      <span
+                        aria-hidden="true"
+                        className="hidden sm:inline-flex items-center justify-center absolute top-2.5 left-2.5 h-5 min-w-5 px-1 rounded-md border border-border/50 bg-muted/40 text-[10px] font-medium text-muted-foreground tabular-nums"
+                      >
+                        {i + 1}
+                      </span>
                       <div className="flex items-center gap-1.5">
                         <TonePinyin text={choicePinyin} className="text-lg font-bold" />
                       </div>
@@ -764,7 +867,7 @@ export default function NadaPracticePage() {
                     <ResultBadge correct={isCorrectAnswer} />
 
                     <div className="flex flex-col items-center gap-1">
-                      <p className={`font-bold text-base ${isCorrectAnswer ? "text-emerald-500" : "text-red-400"}`}>
+                      <p className={`font-bold text-base ${isCorrectAnswer ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
                         {isCorrectAnswer ? "Benar!" : "Belum Tepat"}
                       </p>
 
@@ -778,14 +881,20 @@ export default function NadaPracticePage() {
 
                     <div className="flex flex-col items-center gap-1.5">
                       <TonePinyin text={q.pinyin} className="text-lg font-bold" />
-                      <div className="flex items-center gap-1.5">
+                      {q.arti && (
+                        <p className="text-xs font-medium text-muted-foreground">{q.arti}</p>
+                      )}
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
                         {q.tones.map((t, ti) => (
-                          <span
+                          <div
                             key={ti}
-                            className={`inline-flex items-center justify-center h-5 min-w-5 px-1 rounded-full bg-muted/60 text-[11px] font-bold ${TONE_COLORS[t]}`}
+                            className="flex flex-col items-center rounded-lg border border-border/40 bg-background/70 px-1.5 py-1"
                           >
-                            {TONE_MARKS[t]}
-                          </span>
+                            <PitchContour tone={t} className="w-9 h-6" />
+                            <span className={`text-[10px] font-bold leading-none ${TONE_COLORS[t]}`}>
+                              Nada {t}
+                            </span>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -799,7 +908,7 @@ export default function NadaPracticePage() {
                       <div className="flex items-center gap-2">
                         <div
                           className="font-hanzi text-xl text-foreground cursor-pointer hover:text-primary transition-colors"
-                          onClick={() => speakMandarin(q.exampleSentence!)}
+                          onClick={() => speakMandarin(q.exampleSentence!, { rate: audioRate })}
                         >
                           {q.exampleSentence}
                         </div>
@@ -807,7 +916,7 @@ export default function NadaPracticePage() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
-                            speakMandarin(q.exampleSentence!)
+                            speakMandarin(q.exampleSentence!, { rate: audioRate })
                           }}
                           className="p-1.5 rounded-full hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                           title="Dengarkan pengucapan"
@@ -824,16 +933,64 @@ export default function NadaPracticePage() {
                     </div>
                   )}
                 </div>
+
+                {sandhiNote && (
+                  <div className="border-t border-border/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-300">
+                    {sandhiNote}
+                  </div>
+                )}
               </div>
             )}
 
-            {showResult && (
-              <Button className="w-full h-14 rounded-2xl font-bold text-base" onClick={handleNext}>
-                {idx + 1 >= total ? "Lihat Hasil" : "Lanjut →"}
-              </Button>
-            )}
+            {/* Strip referensi 4 nada — bisa diklik untuk membandingkan bunyi */}
+            <section aria-label="Panduan cepat 4 nada" className="pt-2">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-xs font-semibold text-muted-foreground">
+                  Panduan cepat 4 nada
+                </h2>
+                <span className="text-[11px] text-muted-foreground/80">
+                  Ketuk untuk dengar contoh
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {TONE_REFERENCE.map((item) => (
+                  <button
+                    key={item.tone}
+                    type="button"
+                    onClick={() => speakMandarin(item.hanzi, { rate: audioRate, voiceId: "zh-CN-XiaoxiaoNeural" })}
+                    className="group flex items-center gap-2.5 rounded-xl border border-border/50 bg-card/70 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 cursor-pointer"
+                  >
+                    <PitchContour tone={item.tone} className="w-10 h-7 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5">
+                        <TonePinyin text={item.pinyin} className="text-sm font-bold" />
+                        <span className="font-hanzi text-xs text-muted-foreground">{item.hanzi}</span>
+                      </div>
+                      <div className="text-[10px] text-muted-foreground truncate">
+                        Nada {item.tone} · {item.code}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
           </div>
         </div>
+
+        <footer className="sticky bottom-0 z-20 shrink-0 border-t border-border/50 bg-background/85 backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <Button variant="outline" className="h-10 rounded-xl px-4 text-sm" onClick={() => router.back()}>
+              ← Kembali
+            </Button>
+            <Button
+              className="h-10 rounded-xl px-6 text-sm font-semibold sm:min-w-36"
+              onClick={handleNext}
+              disabled={!showResult}
+            >
+              {idx + 1 >= total ? "Lihat Hasil" : "Lanjut →"}
+            </Button>
+          </div>
+        </footer>
       </div>
     </div>
   )

@@ -59,7 +59,7 @@ export const GOAL_OPTIONS: { value: PlacementGoal; title: string }[] = [
 ]
 
 export function unlockCountForLevel(level: PlacementLevel): number {
-  return Math.min(level + 1, TIER_ORDER.length)
+  return level >= 4 ? TIER_ORDER.length : Math.min(level + 1, TIER_ORDER.length)
 }
 
 export function tierPreview(level: PlacementLevel): { tier: Tier; label: string; hsk: string; unlocked: boolean }[] {
