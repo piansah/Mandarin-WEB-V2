@@ -176,9 +176,7 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
     if (lastSyncedSegmentRef.current === activeSegmentIndex) return
     lastSyncedSegmentRef.current = activeSegmentIndex
     if (activeSegmentIndex < 0) return
-    const activeEl = document.activeElement
-    const isEditingField = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement
-    if (list && isEditingField && list.contains(activeEl)) return
+    if (list && document.activeElement && list.contains(document.activeElement)) return
 
     const targetPage = Math.floor(activeSegmentIndex / PAGE_SIZE)
     if (targetPage !== currentPage) {
