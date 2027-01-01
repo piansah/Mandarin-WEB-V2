@@ -1,10 +1,6 @@
 # Catatan Update Berikutnya
 
-> Backlog bersih per 31 Des 2026. Semua item termasuk upgrade 6 tier & 42 badge transparan baru sudah selesai.
+> Status per 1 Jan 2027. Item 1–5 sebelumnya selesai; tersisa 1 item reproducibility (butuh Docker/pg_dump).
 
-1. Performa statistik: get_user_stats mengagregasi data semua user setiap kali dipanggil. Sekarang mungkin belum terasa, tapi akan melambat. Simpan total XP per user dan perbarui lewat trigger.
-2. File terlalu besar: dashboard/page.tsx, thread-detail-panel.tsx, dan listening-practice-session.tsx masing-masing lebih dari 1.300 baris. Pecah menjadi hook dan komponen kecil.
-3. Client vs server: README menyebut server-first, tetapi 55 dari 77 page.tsx memakai "use client".
-4. Gambar: beberapa JPEG berukuran 2 MB lebih. Ubah ke WebP.
-5. Kerapian repo: hapus tsc_output.txt dan fix-any.js, cek apakah tests/example.spec.ts masih dipakai, lalu gabungkan atau arsipkan folder migrations/ lama.
-6. Reproducibility: skema dasar belum ada di migrasi (sudah kamu catat di README). Ini juga penting sebagai cadangan.
+- [x] **1. Client vs server:** Klaim di `README.md` sudah disesuaikan dengan kondisi aktual (`54/77` `page.tsx` client-side untuk fitur belajar interaktif, sisanya shell/route server).
+- [ ] **2. Reproducibility:** `npx supabase db dump --linked --schema public -f supabase/schema_snapshot.sql` butuh Docker Desktop / Podman (belum terpasang di mesin ini). Jalankan saat Docker atau `pg_dump` tersedia sebagai cadangan skema dasar.

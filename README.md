@@ -75,7 +75,7 @@ The core logic lives in `src/lib/srs.ts` and is covered by unit tests in `src/te
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js `16.3` (App Router) + React `19.2` + React Server Components |
+| Framework | Next.js `16.5` (App Router) + React `19.2` |
 | Language | TypeScript `5` |
 | Styling / UI | Tailwind CSS `4`, shadcn / `@base-ui/react`, Framer Motion `13`, Lucide Icons, Recharts, Sonner |
 | Data fetching & cache | TanStack Query v5 |
@@ -85,7 +85,7 @@ The core logic lives in `src/lib/srs.ts` and is covered by unit tests in `src/te
 | CI / Hosting | GitHub Actions, Vercel |
 
 Highlights:
-- **Server-first rendering & caching** — Server Components load read-heavy layouts, paired with TanStack Query caching for snappy client navigation.
+- **Hybrid rendering & caching** — App Router shells, route handlers, and auth proxy run on the server, while interactive learning pages (`54/77` routes) render client-side with TanStack Query caching for snappy navigation.
 - **End-to-end types** — `src/lib/database.types.ts` is generated from the Supabase schema (`npm run supabase:types`).
 - **Request proxy (`src/proxy.ts`)** — refreshes the Supabase session via `getUser()`, allows unauthenticated guest access to `/` and `/dashboard`, tolerates transient auth outages on `/dashboard`, redirects signed-in visitors from `/` to `/dashboard` (or `/dashboard/placement` when `has_seen_onboarding = false`).
 - **Edge Function** `supabase/functions/get-user-stats` aggregates per-user statistics server-side.
@@ -244,7 +244,7 @@ Completed & archived plans in `docs/plans/archive/`:
 
 Additional engineering items:
 - [ ] Request/form validation (Zod) and DB `CHECK` constraints for admin-edited content
-- [ ] Optimize oversized static assets in `public/` (PNG/JPEG → WebP)
+- [x] Optimize oversized static assets in `public/` (16 large banner/space JPEGs converted to WebP: `33.82 MB → 2.47 MB`)
 - [x] Guest/demo mode with per-space session limits for first-time visitors
 - [x] Security audit cleanup (score range `CHECK` constraint, HTTP security headers, `/test-login` gating, safe OAuth redirects, trigger `search_path` locking, and TTS rate limiting)
 - [ ] Export the full base schema into `supabase/migrations/` for clean one-command reproducibility

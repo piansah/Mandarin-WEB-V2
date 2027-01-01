@@ -109,7 +109,7 @@ export const ANNOUNCEMENTS: ReadonlyArray<AnnouncementItem> = [
       "Progres sesi mendengarkan tersimpan ke akun dan otomatis tampil lintas perangkat",
       "Panel bacaan cerita lebih halus dengan animasi geser di perangkat mobile",
     ],
-    image: "/ruang_belajarmu/light/mendengarkan.jpeg",
+    image: "/ruang_belajarmu/light/mendengarkan.webp",
     cta: {
       label: "Coba Latihan Mendengarkan",
       href: "/dashboard/latihan-mendengar",
@@ -130,7 +130,7 @@ export const ANNOUNCEMENTS: ReadonlyArray<AnnouncementItem> = [
       "Kartu review interaktif dengan gestur geser dan pelafalan audio saat ada kata jatuh tempo",
       "Navigasi lebih ringkas dengan akses cepat ke Statistik, Forum, dan Ruang belajarmu",
     ],
-    image: "/ruang_belajarmu/light/flashcard.jpeg",
+    image: "/ruang_belajarmu/light/flashcard.webp",
     cta: {
       label: "Buka Kosakata & Flashcard",
       href: "/dashboard/flashcard",
