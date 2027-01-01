@@ -214,7 +214,7 @@ export default function FlashcardPracticePage() {
         }
       })
 
-      if (scoreRow) {
+      if (scoreRow && progressByCard.size > 0) {
         let meta = parseFlashcardScoreMeta(scoreRow.meta)
         if (!meta && progressByCard.size > 0) {
           let mudah = 0
