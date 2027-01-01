@@ -37,23 +37,15 @@ const nextConfig: NextConfig = {
         search: "?v=20261231-3",
       },
       {
-        pathname: "/backround%20profile_light.jpeg",
+        pathname: "/banner_profile/**",
         search: "",
       },
       {
-        pathname: "/backround%20profile_dark.jpeg",
+        pathname: "/ruang_belajarmu/**",
         search: "",
       },
       {
-        pathname: "/dashboard/**",
-        search: "",
-      },
-      {
-        pathname: "/banner-dashboard_light.jpeg",
-        search: "",
-      },
-      {
-        pathname: "/banner-dashboard_dark.jpeg",
+        pathname: "/banner_dashboard/**",
         search: "",
       },
     ],
