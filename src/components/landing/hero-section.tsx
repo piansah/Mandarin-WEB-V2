@@ -78,20 +78,18 @@ export function HeroSection() {
           道
         </span>
 
-        <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 py-10 text-center sm:px-6 sm:py-20 lg:py-28">
+        <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-4 py-10 text-center sm:px-6 sm:py-20 lg:py-28">
           <p className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card px-3 py-1 text-[11px] font-medium text-muted-foreground sm:text-xs">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
             Mandarin Level 1–6 · 100% gratis · Bahasa Indonesia
           </p>
 
           <h1 className="mt-4 text-[1.75rem] font-semibold leading-[1.15] tracking-tight text-foreground sm:mt-6 sm:text-5xl sm:leading-[1.1] lg:text-[3.5rem]">
-            Belajar Mandarin lebih terarah, dari goresan pertama hingga fasih
+            Belajar Mandarin lebih terarah,<br className="hidden sm:block" /> dari goresan pertama hingga fasih
           </h1>
 
           <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:mt-5 sm:text-lg">
-            Kuasai <strong className="font-medium text-foreground tabular-nums">5.400</strong> kosakata HSK 1–6,{" "}
-            <strong className="font-medium text-foreground tabular-nums">4.999</strong> kosakata native &amp; common, dan{" "}
-            <strong className="font-medium text-foreground tabular-nums">12.850</strong> contoh kalimat dalam satu ruang belajar yang tenang.
+            Satu tempat untuk membaca, mendengar, menghafal, dan menulis Mandarin — tersusun rapi dari dasar sampai mahir.
           </p>
 
           <div className="mt-6 grid w-full max-w-sm grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:w-auto sm:max-w-none sm:items-center sm:justify-center sm:gap-3">

@@ -22,7 +22,7 @@
  */
 
 import * as React from "react"
-import { Search, Check, CheckCircle2 } from "lucide-react"
+import { Search, Check, CheckCircle2, Headphones, Play, Volume2 } from "lucide-react"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { HskBadge } from "@/components/hsk-badge"
 
@@ -359,6 +359,81 @@ export function MembacaDemo() {
    tercentang satu per satu, menggantikan spinner generik.
    ============================================================ */
 const PREP_TASKS = ["Menyusun jalur belajar", "Menyesuaikan tingkat kesulitan", "Menyiapkan latihan harian"]
+
+/* ============================================================
+   MENDENGARKAN — mini dialog audio yang menyorot baris aktif.
+   ============================================================ */
+const LISTENING_DEMO_LINES = [
+    { hanzi: "你好！", pinyin: "nǐ hǎo!", arti: "Halo!" },
+    { hanzi: "你去哪儿？", pinyin: "nǐ qù nǎr?", arti: "Kamu mau ke mana?" },
+]
+
+export function MendengarkanDemo() {
+    const step = useStepLoop(3, 900, 1200)
+
+    return (
+        <div className="flex w-full flex-col gap-2">
+            <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/70 px-2.5 py-1.5">
+                <Headphones className="h-3.5 w-3.5 text-primary" />
+                <span className="text-[11px] font-medium text-foreground">Dialog 1 · HSK 1</span>
+                <Volume2 className={`ml-auto h-3.5 w-3.5 text-primary transition-opacity ${step >= 1 ? "opacity-100" : "opacity-40"}`} />
+            </div>
+            {LISTENING_DEMO_LINES.map((line, i) => {
+                const active = step === i + 1
+                return (
+                    <div
+                        key={line.hanzi}
+                        className={`rounded-lg border px-3 py-2 text-left transition-colors duration-300 ${active ? "border-primary/50 bg-primary/10" : "border-border/50 bg-background/60"}`}
+                    >
+                        <p className="font-hanzi text-sm font-medium text-foreground">{line.hanzi}</p>
+                        <p className="text-[10px]"><TonePinyin text={line.pinyin} /> · <span className="text-muted-foreground">{line.arti}</span></p>
+                    </div>
+                )
+            })}
+        </div>
+    )
+}
+
+/* ============================================================
+   VIDEO — mini player dengan baris transkrip yang tersinkronisasi.
+   ============================================================ */
+const VIDEO_DEMO_LINES = [
+    { time: "0:03", hanzi: "今天天气很好", arti: "Hari ini cuacanya bagus" },
+    { time: "0:07", hanzi: "我们一起去公园吧", arti: "Ayo kita pergi ke taman" },
+]
+
+export function VideoDemo() {
+    const step = useStepLoop(3, 950, 1200)
+    const pct = step === 0 ? 15 : step === 1 ? 52 : 88
+
+    return (
+        <div className="flex w-full flex-col gap-2">
+            <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/60">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                    <Play className="ml-0.5 h-4 w-4 fill-current" />
+                </span>
+                <div className="absolute inset-x-0 bottom-0 h-1 bg-border/60">
+                    <div className="h-full bg-primary transition-all duration-500" style={{ width: `${pct}%` }} />
+                </div>
+            </div>
+            {VIDEO_DEMO_LINES.map((line, i) => {
+                const active = step === i + 1
+                return (
+                    <div
+                        key={line.time}
+                        className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors duration-300 ${active ? "border-primary/50 bg-primary/10" : "border-border/50 bg-background/60"}`}
+                    >
+                        <span className="mt-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">{line.time}</span>
+                        <div className="min-w-0">
+                            <p className="font-hanzi text-xs font-medium text-foreground">{line.hanzi}</p>
+                            <p className="text-[10px] text-muted-foreground">{line.arti}</p>
+                        </div>
+                    </div>
+                )
+            })}
+        </div>
+    )
+}
 
 export function PreparingLessons() {
     const step = useStepLoop(PREP_TASKS.length + 1, 550, 600)

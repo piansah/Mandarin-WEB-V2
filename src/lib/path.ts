@@ -200,15 +200,15 @@ export async function fetchLearningPath(
       injectedListeningSets !== undefined
         ? Promise.resolve({ data: injectedListeningSets })
         : (supa as unknown as {
-            from: (t: string) => {
-              select: (c: string) => {
-                order: (c2: string, o?: { ascending?: boolean }) => Promise<{ data: PathListeningSet[] | null }>
-              }
+          from: (t: string) => {
+            select: (c: string) => {
+              order: (c2: string, o?: { ascending?: boolean }) => Promise<{ data: PathListeningSet[] | null }>
             }
-          })
-            .from("listening_sets")
-            .select("id, title, hsk_level, sort_order")
-            .order("sort_order", { ascending: true }),
+          }
+        })
+          .from("listening_sets")
+          .select("id, title, hsk_level, sort_order")
+          .order("sort_order", { ascending: true }),
       ...hskLevels.map((level) =>
         supa
           .from("flashcard_cards")
@@ -221,17 +221,17 @@ export async function fetchLearningPath(
   const userId = sessionRes.data.session?.user?.id
   const [scoresRes, profileRes] = userId
     ? await Promise.all([
-        supa
-          .from("user_scores")
-          .select("type, key, score")
-          .eq("user_id", userId)
-          .in("type", ["quiz", "cerita", "hanzi", "listening_session"]),
-        supa.from("user_profile").select("unlocked_tiers").eq("user_id", userId).maybeSingle(),
-      ])
+      supa
+        .from("user_scores")
+        .select("type, key, score")
+        .eq("user_id", userId)
+        .in("type", ["quiz", "cerita", "hanzi", "listening_session"]),
+      supa.from("user_profile").select("unlocked_tiers").eq("user_id", userId).maybeSingle(),
+    ])
     : [
-        { data: [] as Array<{ type: string; key: string; score: number }> },
-        { data: null as { unlocked_tiers?: unknown } | null },
-      ]
+      { data: [] as Array<{ type: string; key: string; score: number }> },
+      { data: null as { unlocked_tiers?: unknown } | null },
+    ]
 
   const unlockedHsk = userId ? resolveUnlockedHskLevels(profileRes.data?.unlocked_tiers) : new Set([1])
 
@@ -351,12 +351,12 @@ export async function fetchLearningPath(
       status === "locked"
         ? null
         : pickNextStepAction({
-            nextModule: activeModule ? { slug: activeModule.slug, title: activeModule.title } : null,
-            nextDeck: nextDeck ? { id: nextDeck.id, title: nextDeck.title } : null,
-            nextSentenceSet: nextSentence ? { key: nextSentence.key, title: nextSentence.title } : null,
-            nextListening: nextListening ? { id: nextListening.id, title: nextListening.title } : null,
-            nextStory: nextStory ? { slug: nextStory.slug, title: nextStory.title_id } : null,
-          })
+          nextModule: activeModule ? { slug: activeModule.slug, title: activeModule.title } : null,
+          nextDeck: nextDeck ? { id: nextDeck.id, title: nextDeck.title } : null,
+          nextSentenceSet: nextSentence ? { key: nextSentence.key, title: nextSentence.title } : null,
+          nextListening: nextListening ? { id: nextListening.id, title: nextListening.title } : null,
+          nextStory: nextStory ? { slug: nextStory.slug, title: nextStory.title_id } : null,
+        })
 
     const tierMeta = TIER_META_BY_HSK[i]
 

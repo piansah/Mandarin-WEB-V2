@@ -31,17 +31,18 @@
 import { createClient } from "@/lib/supabase/browser"
 import { unlockFirstNTiers, TIER_ORDER, TIER_LABEL, TIER_HSK, type Tier } from "@/lib/tier-unlock"
 
-export type PlacementLevel = 0 | 1 | 2 | 3 | 4
+export type PlacementLevel = 0 | 1 | 2 | 3 | 4 | 5
 export type PlacementGoal = 0 | 1 | 2 | 3
 export type PlacementDailyGoal = 5 | 10 | 15 | 20
 export type HanziMode = 0 | 1 | 2
 
 export const PLACEMENT_LEVEL_OPTIONS: { value: PlacementLevel; title: string; sub: string }[] = [
   { value: 0, title: "Baru mulai", sub: "Belum tahu dasar-dasarnya sama sekali" },
-  { value: 1, title: "Pemula", sub: "Hafal beberapa kosakata dasar" },
-  { value: 2, title: "Menengah", sub: "Paham kalimat sederhana" },
+  { value: 1, title: "Pemula", sub: "Tahu beberapa kosakata & sapaan dasar" },
+  { value: 2, title: "Menengah", sub: "Paham kalimat sederhana sehari-hari" },
   { value: 3, title: "Lanjut", sub: "Bisa memahami paragraf pendek" },
-  { value: 4, title: "Mahir", sub: "Percaya diri di banyak topik" },
+  { value: 4, title: "Mahir", sub: "Lancar membaca teks yang lebih panjang" },
+  { value: 5, title: "Fasih", sub: "Percaya diri di hampir semua topik" },
 ]
 
 export const DAILY_GOAL_OPTIONS: { value: PlacementDailyGoal; title: string; sub: string }[] = [
@@ -59,7 +60,7 @@ export const GOAL_OPTIONS: { value: PlacementGoal; title: string }[] = [
 ]
 
 export function unlockCountForLevel(level: PlacementLevel): number {
-  return level >= 4 ? TIER_ORDER.length : Math.min(level + 1, TIER_ORDER.length)
+  return Math.min(level + 1, TIER_ORDER.length)
 }
 
 export function tierPreview(level: PlacementLevel): { tier: Tier; label: string; hsk: string; unlocked: boolean }[] {

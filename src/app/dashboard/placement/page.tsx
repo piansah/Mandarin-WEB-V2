@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ONBOARDING_SLIDES } from "@/lib/onboarding"
 import {
-  VocabDemo,
   FlashcardDemo,
   ModulDemo,
-  QuizDemo,
   EstafetDemo,
+  MendengarkanDemo,
   MembacaDemo,
+  VideoDemo,
   WelcomeDemo,
   PreparingLessons,
 } from "@/components/onboarding-mini-demos"
@@ -43,20 +43,17 @@ const INTRO_STEPS = ONBOARDING_SLIDES.map((_, i) => `intro-${i}` as const)
 const PLACEMENT_STEPS = ["level", "time", "goal", "result"] as const
 const STEPS = [...INTRO_STEPS, "loading", ...PLACEMENT_STEPS] as const
 
-// Mini demo animasi untuk tiap slide intro (1-6). Index harus sinkron
-// dengan urutan di ONBOARDING_SLIDES (lib/onboarding.ts): 0 Selamat
-// datang, 1 Kosakata, 2 Flashcard, 3 Modul Belajar, 4 Quiz, 5 Estafet,
-// 6 Membaca. Slide 0 (Selamat datang) ditangani terpisah lewat
-// <WelcomeDemo /> tanpa card pembungkus — lihat render di bawah. Ikon
-// emoji tetap dipertahankan sebagai fallback bila ada slide baru ditambah
-// tanpa demo maupun penanganan khusus.
+// Mini demo animasi untuk tiap slide intro (1-6). Index sinkron 1:1
+// dengan menu Ruang Belajarmu di sidebar (`app-sidebar.tsx`):
+// 0 Selamat datang, 1 Modul, 2 Kosakata, 3 Kalimat, 4 Mendengarkan,
+// 5 Membaca, 6 Nonton Video.
 const INTRO_DEMOS: Partial<Record<number, React.ComponentType>> = {
-  1: VocabDemo,
+  1: ModulDemo,
   2: FlashcardDemo,
-  3: ModulDemo,
-  4: QuizDemo,
-  5: EstafetDemo,
-  6: MembacaDemo,
+  3: EstafetDemo,
+  4: MendengarkanDemo,
+  5: MembacaDemo,
+  6: VideoDemo,
 }
 type Step = (typeof STEPS)[number]
 
