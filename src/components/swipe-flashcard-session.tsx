@@ -82,15 +82,17 @@ export function SwipeFlashcardSession({
   const [noteExpanded, setNoteExpanded] = React.useState(false)
   const [wordClassGuideOpen, setWordClassGuideOpen] = React.useState(false)
   const [noteHanziPinyin, setNoteHanziPinyin] = React.useState<Array<{ hanzi: string; pinyin: string; arti?: string }>>([])
-  const lastCardRef = React.useRef<SwipeFlashcard | null>(null)
+  const [lastCard, setLastCard] = React.useState<SwipeFlashcard | null>(null)
   const session = useFlashcardSession({
     cards, userId, deckCardIds, wordDetailPath, onComplete,
     disableSwipeProp: disableSwipeProp || noteExpanded,
     studyOnly,
     deckId, sessionId, storageKey
   })
-  if (session.card) lastCardRef.current = session.card
-  const displayCard = session.card ?? lastCardRef.current
+  React.useEffect(() => {
+    if (session.card) setLastCard(session.card)
+  }, [session.card])
+  const displayCard = session.card ?? lastCard
   const activeNote = session.card?.catatan ?? ""
   React.useEffect(() => {
     let cancelled = false
@@ -134,14 +136,15 @@ export function SwipeFlashcardSession({
     void loadNotePinyin()
     return () => { cancelled = true }
   }, [activeNote, session.card?.id, supa])
+  const activeWordClass = session.card?.wordClass ?? ""
   const activeWordClassNames = React.useMemo(() => {
-    if (!session.card?.wordClass) return []
-    return session.card.wordClass
+    if (!activeWordClass) return []
+    return activeWordClass
       .split(/,/) // Hanya split dengan koma, jangan split "-" untuk num-meas
       .map(part => part.trim().toLowerCase().replace(/\(\d+\)/g, ""))
       .filter(Boolean)
       .map(key => WORD_CLASS_KEYS[key] ?? key)
-  }, [session.card?.wordClass])
+  }, [activeWordClass])
   const hasSavedDeckRating = Boolean(deckId && session.card?.lastReviewed)
   const canReassessDeckRating = Boolean(hasSavedDeckRating && !isCardDue(session.card?.nextReview))
   const savedDeckIntervalQuality = hasSavedDeckRating ? session.card?.lastQuality : null

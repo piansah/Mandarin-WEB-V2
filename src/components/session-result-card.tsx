@@ -94,7 +94,9 @@ export function SessionResultCard({
   const statsList = stats ?? []
   const statsKey = statsList.map((s) => `${s.label}:${s.value}:${s.tone}`).join("|")
   const statsRef = React.useRef(statsList)
-  statsRef.current = statsList
+  React.useEffect(() => {
+    statsRef.current = statsList
+  }, [statsList])
 
   const [reducedMotion, setReducedMotion] = React.useState(false)
   const [animatedCounts, setAnimatedCounts] = React.useState<number[]>(() =>

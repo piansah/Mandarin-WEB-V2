@@ -308,7 +308,7 @@ export default function QuizPage() {
       // ── 2. Cek apakah kuis sudah pernah selesai (di localStorage atau DB) ──
       const { data: { user } } = await supa.auth.getUser()
       let dbScore = null
-      if (!cancelled && user) {
+      if (!cancelled && user && !isPersonal) {
         const { data } = await supa
           .from("user_scores")
           .select("score, meta")
@@ -464,19 +464,21 @@ export default function QuizPage() {
     if (saved[storageKey]) { saved[storageKey].submitted = true; localStorage.setItem("hsk_quiz_state", JSON.stringify(saved)) }
     // Calculate percentage based on answered questions
     const pct = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0
-    saveUserScore("quiz", key, pct, {
-      correct: totalCorrect,
-      wrong: totalAnswered - totalCorrect,
-      skip: totalQuestions - totalAnswered,
-      total: totalQuestions,
-    }).catch(() => { })
+    if (!isPersonal) {
+      saveUserScore("quiz", key, pct, {
+        correct: totalCorrect,
+        wrong: totalAnswered - totalCorrect,
+        skip: totalQuestions - totalAnswered,
+        total: totalQuestions,
+      }).catch(() => { })
+    }
 
     // Keep localStorage for permanent history (don't delete)
   }
 
   /* ── Retry quiz ── */
   async function handleRetry(clearPreviousScore = true) {
-    if (clearPreviousScore) {
+    if (clearPreviousScore && !isPersonal) {
       setLoading(true)
       try {
         const result = await deleteUserScore("quiz", key)

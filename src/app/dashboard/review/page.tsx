@@ -76,8 +76,12 @@ export default function ReviewPage() {
     const resolvedUserId = userId ?? await getClientUserId(supa)
     if (!resolvedUserId) throw new Error("Sesi login berakhir sebelum penilaian tersimpan.")
 
-    if (reviews.length > 0) {
+    // Per-card reviews (and any failed retries) are already persisted by useFlashcardSession.
+    // Only batch-upsert as a fallback if userId was not yet ready during the session.
+    if (!userId && reviews.length > 0) {
       await recordSrsReviewBatch(supa, resolvedUserId, reviews)
+    }
+    if (reviews.length > 0) {
       void recordCompletedStudySession(supa)
     }
   }, [supa, userId])

@@ -65,7 +65,7 @@ const PAGE_SIZE = 15
 
 const TABS: ReadonlyArray<{ value: ForumTab; label: string; mobileLabel: string }> = [
   { value: "semua", label: "Semua", mobileLabel: "Semua" },
-  { value: "diskusi", label: "Tanya & Diskusi", mobileLabel: "Tanya & Diskusi" },
+  { value: "diskusi", label: "Tanya & Diskusi", mobileLabel: "Diskusi" },
   { value: "hasil", label: "Pencapaian", mobileLabel: "Pencapaian" },
   { value: "tips", label: "Tips Belajar", mobileLabel: "Tips Belajar" },
   { value: "saran", label: "Saran & Masukan", mobileLabel: "Saran" },

@@ -430,7 +430,6 @@ function playStoredAudio(
     const done = (played: boolean) => {
       if (settled) return
       settled = true
-      audio.removeEventListener("canplay", startPlay)
       cancelAnimationFrame(frame)
       audio.onplaying = null
       audio.ontimeupdate = null
@@ -456,20 +455,13 @@ function playStoredAudio(
     audio.ontimeupdate = sync
     audio.onended = () => done(true)
     audio.onerror = fail
-    function startPlay() {
-      if (settled) return
-      audio.currentTime = 0
-      audio.play().catch(error => {
-        if (error.name === "NotSupportedError") knownMissing.add(url!)
-        done(false)
-      })
-    }
-    if (audio.readyState >= 3) {
-      startPlay()
-    } else {
-      audio.addEventListener("canplay", startPlay, { once: true })
-      audio.load()
-    }
+    // Call play() immediately so the browser keeps buffering without restarting
+    // the request via load() or waiting for a delayed canplay event.
+    if (audio.readyState >= 1) audio.currentTime = 0
+    audio.play().catch(error => {
+      if (error.name === "NotSupportedError") knownMissing.add(url!)
+      done(false)
+    })
   })
 }
 

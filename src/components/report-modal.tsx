@@ -100,7 +100,7 @@ export function ReportModal({
                   onClick={() => setSelectedReason(value)}
                   className={`w-full text-left px-3 py-2 rounded-lg border-2 transition-all ${
                     selectedReason === value
-                      ? "border-orange-500 bg-orange-500/10"
+                      ? "border-orange-500 bg-orange-500/10 [--press-border:#ea580c] [--press-edge:#c2410c]"
                       : "border-border hover:border-orange-500/50"
                   }`}
                 >
@@ -128,7 +128,7 @@ export function ReportModal({
             <Button
               onClick={handleSubmit}
               disabled={submitting || !selectedReason}
-              className="bg-orange-500 hover:bg-orange-600"
+              className="bg-orange-500 hover:bg-orange-600 [--press-border:#c2410c] [--press-edge:#9a3412] [--press-shadow:0_5px_14px_-5px_rgba(194,65,12,0.45)]"
             >
               {submitting ? "Mengirim..." : "Kirim Report"}
             </Button>
