@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import Script from "next/script"
 import { toast } from "sonner"
-import { ArrowLeft, Clock, Play, Plus, Save, Scissors, Trash2 } from "lucide-react"
+import { ArrowLeft, Clock, Pause, Play, Plus, Save, Scissors, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TonePinyin } from "@/components/tone-pinyin"
 import { updateVideo } from "@/app/dashboard/admin/video/actions"
@@ -34,6 +34,7 @@ type EditorPlayer = {
   getCurrentTime(): number
   seekTo(seconds: number, allowSeekAhead: boolean): void
   playVideo(): void
+  pauseVideo(): void
   destroy(): void
 }
 
@@ -44,7 +45,7 @@ type YoutubeEditorWindow = Window & {
       width: string
       height: string
       playerVars: { origin: string; playsinline: number }
-      events: { onReady: () => void; onError: () => void }
+      events: { onReady: () => void; onStateChange?: (event: { data: number }) => void; onError: () => void }
     }) => EditorPlayer
   }
   onYouTubeIframeAPIReady?: () => void
@@ -69,6 +70,7 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
   const [playerReady, setPlayerReady] = React.useState(false)
   const [playerFailed, setPlayerFailed] = React.useState(false)
   const [currentTime, setCurrentTime] = React.useState(0)
+  const [isPlaying, setIsPlaying] = React.useState(false)
   const [timeUnit, setTimeUnit] = React.useState<"min_sec" | "seconds">("min_sec")
   const activeVideoId = youtubeId(metadata.youtube_url) ?? lesson.youtube_video_id
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
@@ -110,8 +112,12 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
             pendingSeek.current = null
           }
         },
+        onStateChange: (event) => {
+          setIsPlaying(event.data === 1)
+        },
         onError: () => {
           pendingSeek.current = null
+          setIsPlaying(false)
           setPlayerFailed(true)
         },
       },
@@ -170,7 +176,9 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
     if (lastSyncedSegmentRef.current === activeSegmentIndex) return
     lastSyncedSegmentRef.current = activeSegmentIndex
     if (activeSegmentIndex < 0) return
-    if (list && document.activeElement && list.contains(document.activeElement)) return
+    const activeEl = document.activeElement
+    const isEditingField = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement
+    if (list && isEditingField && list.contains(activeEl)) return
 
     const targetPage = Math.floor(activeSegmentIndex / PAGE_SIZE)
     if (targetPage !== currentPage) {
@@ -189,7 +197,17 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
     }
     playerRef.current.seekTo(seconds, true)
     playerRef.current.playVideo()
+    setIsPlaying(true)
     setCurrentTime(seconds)
+  }
+
+  function toggleSegmentPlayback(isCurrentSegment: boolean, seconds: number) {
+    if (isCurrentSegment && isPlaying) {
+      playerRef.current?.pauseVideo()
+      setIsPlaying(false)
+      return
+    }
+    seekTo(seconds)
   }
 
   function changeRow(key: number, patch: Partial<Segment>) {
@@ -224,6 +242,12 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
     const msg = `Semua segmen di seluruh halaman dipecah menjadi ${split.length} baris. Klik Simpan perubahan untuk menyimpan.`
     setMessage(msg)
     toast.success(msg)
+  }
+
+  function handleEnterToSave(e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || busy) return
+    e.preventDefault()
+    void save()
   }
 
   async function save() {
@@ -269,7 +293,7 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
     try {
       const result = await updateVideo(lesson.id, raw)
       if (!result.error) {
-        setRows(parsed.segments.map(segment => ({ ...segment, key: nextKey.current++ })))
+        setRows(prev => parsed.segments.map((segment, index) => ({ ...segment, key: prev[index]?.key ?? nextKey.current++ })))
         setMessage("Perubahan berhasil disimpan.")
         toast.success("Perubahan berhasil disimpan.")
       } else {
@@ -332,21 +356,36 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
         <details className="shrink-0 rounded-2xl border border-border bg-card p-4 sm:p-5 md:max-h-[45%] md:overflow-y-auto">
           <summary className="cursor-pointer text-sm font-semibold">Informasi video</summary>
           <fieldset disabled={busy} className="mt-4 space-y-3">
-            {([ ["title", "Judul"], ["title_zh", "Judul Mandarin"], ["series_name", "Nama seri"], ["youtube_url", "URL YouTube"], ["source_name", "Nama kreator"], ["description", "Deskripsi"] ] as const).map(([key, label]) => <label key={key} className="block space-y-1 text-sm font-medium"><span>{label}</span><input className={fieldClass} value={metadata[key]} onChange={e => { setMetadata(m => ({ ...m, [key]: e.target.value })); setMessage("") }} /></label>)}
+            {([ ["title", "Judul"], ["title_zh", "Judul Mandarin"], ["series_name", "Nama seri"], ["youtube_url", "URL YouTube"], ["source_name", "Nama kreator"], ["description", "Deskripsi"] ] as const).map(([key, label]) => <label key={key} className="block space-y-1 text-sm font-medium"><span>{label}</span><input className={fieldClass} value={metadata[key]} onChange={e => { setMetadata(m => ({ ...m, [key]: e.target.value })); setMessage("") }} onKeyDown={handleEnterToSave} /></label>)}
             <div className="grid gap-3">
-              <label className="space-y-1 text-sm font-medium"><span>Durasi (detik)</span><input className={fieldClass} type="number" min="0.001" step="any" value={metadata.duration_seconds} onChange={e => setMetadata(m => ({ ...m, duration_seconds: e.target.value }))} /></label>
+              <label className="space-y-1 text-sm font-medium"><span>Durasi (detik)</span><input className={fieldClass} type="number" min="0.001" step="any" value={metadata.duration_seconds} onChange={e => setMetadata(m => ({ ...m, duration_seconds: e.target.value }))} onKeyDown={handleEnterToSave} /></label>
             </div>
           </fieldset>
         </details>
         <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4 md:min-h-0 md:flex-1">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">Transkrip · {rows.length} segmen</h2>
+            <div>
+              <h2 className="text-lg font-semibold">Transkrip · {rows.length} segmen</h2>
+              <p className="text-xs text-muted-foreground">
+                Posisi video: <strong className="font-mono text-foreground">{formatVideoTime(currentTime)}</strong> ({currentTime.toFixed(2)} dtk)
+              </p>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" disabled={busy} onClick={toggleTimeUnit} title="Ubah satuan waktu input antara Menit.Detik dan Detik">
                 <Clock className="size-3.5" /> {timeUnit === "min_sec" ? "Menit.Detik" : "Detik"}
               </Button>
               {(hasSplittableRows || hasMultiLineRows) && (
-                <Button variant="outline" size="sm" disabled={busy} onClick={splitMultiLineRows} title="Pecah seluruh segmen multi-baris di semua halaman sekaligus">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || !hasSplittableRows}
+                  onClick={splitMultiLineRows}
+                  title={
+                    hasSplittableRows
+                      ? "Pecah seluruh segmen multi-baris di semua halaman sekaligus"
+                      : "Tidak ada segmen multi-baris yang bisa dipecah otomatis (jumlah baris Hanzi/Pinyin/Arti belum sama)"
+                  }
+                >
                   <Scissors /> Pecah multi-baris
                 </Button>
               )}
@@ -366,8 +405,16 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold">Segmen {segmentIndex + 1}</span>
-                  <Button type="button" size="xs" variant="ghost" data-bottom-accent="off" className="gap-1 rounded-full text-primary" onClick={() => seekTo(row.start_seconds)}>
-                    <Play className="size-3" /> {formatVideoTime(row.start_seconds)}
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    data-bottom-accent="off"
+                    className="gap-1 rounded-full text-primary"
+                    aria-label={isCurrentSegment && isPlaying ? `Jeda video di segmen ${segmentIndex + 1}` : `Putar segmen ${segmentIndex + 1}`}
+                    onClick={() => toggleSegmentPlayback(isCurrentSegment, row.start_seconds)}
+                  >
+                    {isCurrentSegment && isPlaying ? <Pause className="size-3" /> : <Play className="size-3" />} {formatVideoTime(row.start_seconds)}
                   </Button>
                 </div>
                 {removeKey === row.key ? <div className="flex gap-2"><Button size="sm" variant="destructive" onClick={() => { setRows(items => items.filter(item => item.key !== row.key)); setRemoveKey(null); setMessage("") }}>Ya, hapus</Button><Button size="sm" variant="outline" onClick={() => setRemoveKey(null)}>Batal</Button></div> : <Button size="icon-sm" variant="ghost" aria-label="Hapus segmen" onClick={() => setRemoveKey(row.key)}><Trash2 /></Button>}
@@ -413,10 +460,11 @@ export function VideoEditor({ lesson, segments }: { lesson: VideoLesson; segment
                       ...(parsed !== null ? { [key]: parsed } : {}),
                     })
                   }}
+                  onKeyDown={handleEnterToSave}
                 />
               </div>
             })}</div>
-              {([ ["hanzi", "Hanzi"], ["pinyin", "Pinyin"], ["translation_id", "Terjemahan Indonesia"] ] as const).map(([key, label]) => <label key={key} className="block space-y-1 text-xs text-muted-foreground"><span>{label}</span><textarea rows={2} className={fieldClass} value={row[key]} onChange={e => changeRow(row.key, { [key]: e.target.value })} /></label>)}
+              {([ ["hanzi", "Hanzi"], ["pinyin", "Pinyin"], ["translation_id", "Terjemahan Indonesia"] ] as const).map(([key, label]) => <label key={key} className="block space-y-1 text-xs text-muted-foreground"><span>{label}</span><textarea rows={2} className={`${fieldClass} field-sizing-content min-h-[3.25rem] resize-none overflow-hidden`} value={row[key]} onChange={e => changeRow(row.key, { [key]: e.target.value })} onKeyDown={handleEnterToSave} /></label>)}
             </div>
             })}
           </fieldset>
