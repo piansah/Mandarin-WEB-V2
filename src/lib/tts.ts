@@ -805,7 +805,8 @@ async function speakWithEdgeTTS(
   const controller = new AbortController()
   const requestId = ++ttsRequestId
   currentTtsController = controller
-  const progressive = supportsProgressiveMpeg()
+  // Use full MP3 blobs for short words/phrases; MSE progressive start can clip the first syllable.
+  const progressive = supportsProgressiveMpeg() && text.trim().length > 12
 
   try {
     let response = await fetchEdgeTtsWithRetry(
