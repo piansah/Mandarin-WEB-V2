@@ -96,32 +96,31 @@ export async function saveUserScore(type: ScoreType, key: string, score: number,
   } = await supa.auth.getUser()
   if (!user) return { error: "not-authenticated" }
 
-  const { data: existing, error: readErr } = await supa
-    .from("user_scores")
-    .select("score")
-    .eq("user_id", user.id)
-    .eq("type", type)
-    .eq("key", key)
-    .maybeSingle()
+  const rpc = supa.rpc.bind(supa) as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{
+    data: { ok?: boolean; skipped?: boolean; score?: number; previous_score?: number | null } | null
+    error: { message: string } | null
+  }>
 
-  if (readErr) return { error: readErr.message }
-
-  if (existing && existing.score >= score && !meta) {
-    await recordCompletedStudySession(supa)
-    return { error: null, skipped: true, xpEarned: 0 }
-  }
-  // Kalau skor lama lebih tinggi tapi ada meta baru, tetap lanjut upsert (update meta saja, skor tetap pakai yang lama)
-  const finalScore = existing && existing.score > score ? existing.score : score
-  const xpEarned = Math.max(0, xpFromScore(type, finalScore) - (existing ? xpFromScore(type, existing.score) : 0))
-
-  const { error } = await supa
-    .from("user_scores")
-    .upsert({ user_id: user.id, type, key, score: finalScore, ...(meta && { meta: meta as unknown }) } as any, { onConflict: "user_id,type,key" }) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { data, error } = await rpc("record_user_score", {
+    p_type: type,
+    p_key: key,
+    p_score: Math.round(score),
+    p_meta: (meta ?? null) as Json | null,
+  })
 
   if (error) return { error: error.message }
+
+  const finalScore = typeof data?.score === "number" ? data.score : Math.round(score)
+  const prevScore = typeof data?.previous_score === "number" ? data.previous_score : null
+  const skipped = Boolean(data?.skipped)
+  const xpEarned = skipped ? 0 : Math.max(0, xpFromScore(type, finalScore) - (prevScore !== null ? xpFromScore(type, prevScore) : 0))
+
   await recordCompletedStudySession(supa)
-  emitProgressChanged()
-  return { error: null, xpEarned }
+  if (!skipped) emitProgressChanged()
+  return { error: null, skipped, xpEarned }
 }
 
 /** Hapus skor tersimpan milik user sebelum user memulai ulang latihan. */
@@ -132,12 +131,15 @@ export async function deleteUserScore(type: ScoreType, key: string): Promise<Sav
   } = await supa.auth.getUser()
   if (!user) return { error: "not-authenticated" }
 
-  const { error } = await supa
-    .from("user_scores")
-    .delete()
-    .eq("user_id", user.id)
-    .eq("type", type)
-    .eq("key", key)
+  const rpc = supa.rpc.bind(supa) as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ error: { message: string } | null }>
+
+  const { error } = await rpc("delete_user_score", {
+    p_type: type,
+    p_key: key,
+  })
 
   if (!error) emitProgressChanged()
   return { error: error?.message ?? null }
@@ -307,30 +309,17 @@ export async function saveHanziReadProgress(setKey: string, completedIds: number
   } = await supa.auth.getUser()
   if (!user) return
 
-  // Cek apakah row sudah ada agar bisa preserve score-nya
-  const { data: existing } = await supa
-    .from("user_scores")
-    .select("score")
-    .eq("user_id", user.id)
-    .eq("type", "hanzi")
-    .eq("key", setKey)
-    .maybeSingle()
+  const rpc = supa.rpc.bind(supa) as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ error: { message: string } | null }>
 
-  // Pakai score yang sudah ada (bisa 100 kalau sudah selesai), jangan di-reset ke 0
-  const preservedScore = existing?.score ?? 0
-
-  const { error } = await supa
-    .from("user_scores")
-    .upsert(
-      {
-        user_id: user.id,
-        type: "hanzi" as ScoreType,
-        key: setKey,
-        score: preservedScore,
-        meta: { read_ids: completedIds } as unknown,
-      } as any, // eslint-disable-line @typescript-eslint/no-explicit-any
-      { onConflict: "user_id,type,key" }
-    )
+  const { error } = await rpc("record_user_score", {
+    p_type: "hanzi",
+    p_key: setKey,
+    p_score: 0,
+    p_meta: { read_ids: completedIds } as unknown as Json,
+  })
 
   if (error) throw error
   emitProgressChanged()
@@ -405,13 +394,15 @@ export async function backfillUserScoreMeta(
     const supa = createClient()
     const userId = await getClientUserId(supa)
     if (!userId) return
-    await supa
-      .from("user_scores")
-      .update({ meta: meta as unknown as Json })
-      .eq("user_id", userId)
-      .eq("type", type)
-      .eq("key", key)
-      .is("meta", null)
+    const rpc = supa.rpc.bind(supa) as unknown as (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ error: { message: string } | null }>
+    await rpc("backfill_user_score_meta", {
+      p_type: type,
+      p_key: key,
+      p_meta: meta as unknown as Json,
+    })
   } catch {
     // Abaikan kegagalan jaringan sementara karena backfill bersifat silent.
   }
