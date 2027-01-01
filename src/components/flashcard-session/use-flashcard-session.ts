@@ -6,6 +6,7 @@ import { shuffleArray, loadPrefs, savePrefs, normalizeChinese, getSimilarity } f
 import { prefetchStoredTts, prefetchTts, speakMandarin } from "@/lib/tts"
 import { SrsState, getCardSrsState, countSaved, todayStr, isCardDue, recordSrsReview, recordSrsReviewBatch, countSwipeMastered, computeSessionAccuracy, computeSessionStats } from "@/lib/srs"
 import { notifySrsStatsChanged } from "@/lib/srs-stats-cache"
+import { deleteUserScore } from "@/lib/user-scores"
 
 type SpeechRecognitionLike = {
   lang: string
@@ -784,6 +785,9 @@ export function useFlashcardSession({
         if (error) throw error
         notifySrsStatsChanged(user.id)
       }
+
+      const { error: scoreErr } = await deleteUserScore("fc_session", String(deckId))
+      if (scoreErr) throw new Error(scoreErr)
 
       skipPersistRef.current = true
 
