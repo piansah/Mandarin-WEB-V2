@@ -115,14 +115,14 @@ export function ThreadReplyRow({
               <span className="truncate text-sm font-medium text-foreground">
                 {reply.author.display_name}
               </span>
-              {reply.author.is_admin && (
-                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                  Admin
-                </span>
-              )}
               {reply.author.title && (
                 <span className="inline-flex shrink-0 items-center rounded-md border border-amber-600/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-none font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
                   {reply.author.title}
+                </span>
+              )}
+              {reply.author.is_admin && (
+                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                  Admin
                 </span>
               )}
               {isSolved && (
