@@ -199,7 +199,13 @@ export async function fetchLearningPath(
         .order("sort_order", { ascending: true }),
       injectedListeningSets !== undefined
         ? Promise.resolve({ data: injectedListeningSets })
-        : supa
+        : (supa as unknown as {
+            from: (t: string) => {
+              select: (c: string) => {
+                order: (c2: string, o?: { ascending?: boolean }) => Promise<{ data: PathListeningSet[] | null }>
+              }
+            }
+          })
             .from("listening_sets")
             .select("id, title, hsk_level, sort_order")
             .order("sort_order", { ascending: true }),
