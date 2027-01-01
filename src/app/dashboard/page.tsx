@@ -194,20 +194,29 @@ export default function DashboardPage() {
       const now = new Date()
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 
-      // Fetch sets (for hsk_level and card counts)
-      const [setsResult, progressResult] = await Promise.all([
-        supa
-          .from("flashcard_sets")
-          .select("id, hsk_level, flashcard_cards(count)")
-          .eq("is_default", true),
+      // Fetch default flashcard sets once via shared TanStack Query cache
+      const [sets, progressResult] = await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: ["default-flashcard-sets"],
+          queryFn: async () => {
+            const { data, error } = await supa
+              .from("flashcard_sets")
+              .select("id, title, hsk_level, flashcard_cards(count)")
+              .eq("is_default", true)
+              .order("hsk_level", { ascending: true })
+              .order("id", { ascending: true })
+            if (error) throw error
+            return data ?? []
+          },
+          staleTime: 10 * 60_000,
+          gcTime: 30 * 60_000,
+        }),
         supa
           .from("user_card_progress")
           .select("card_id, srs_level, next_review, last_reviewed, last_quality")
           .eq("user_id", user.id),
       ])
-      if (setsResult.error) throw setsResult.error
       if (progressResult.error) throw progressResult.error
-      const sets = setsResult.data
       const progress = progressResult.data
 
       // Total cards per level & setLevelMap
@@ -345,35 +354,43 @@ export default function DashboardPage() {
       const listeningSetsPromise = queryClient.fetchQuery({
         queryKey: ["listening-sets", developerMode.enabled],
         queryFn: async () => {
-          const response = await fetch("/api/listening/sets", { cache: "no-store" })
+          const response = await fetch("/api/listening/sets")
           if (!response.ok) throw new Error("Failed to load listening sets")
           const result = await response.json() as { data?: ListeningDashboardSet[] }
           return Array.isArray(result.data) ? result.data : []
         },
-        staleTime: 2 * 60_000,
-        gcTime: 10 * 60_000,
+        staleTime: 5 * 60_000,
+        gcTime: 15 * 60_000,
       }).catch(() => [] as ListeningDashboardSet[])
       queryClient.fetchQuery({
         queryKey: ["modul-overview"],
         queryFn: () => fetchModulOverview(),
-        staleTime: 2 * 60_000,
-        gcTime: 10 * 60_000,
+        staleTime: 5 * 60_000,
+        gcTime: 15 * 60_000,
       })
         .then((overview) => {
           setNextModule(overview.nextStep ? { slug: overview.nextStep.slug, title: overview.nextStep.title } : null)
         })
         .catch(() => setNextModule(null))
 
-      const [decksResult, allUserScoresResult] = await Promise.all([
-        supa
-          .from("flashcard_sets")
-          .select("id, title, hsk_level")
-          .eq("is_default", true)
-          .order("hsk_level", { ascending: true })
-          .order("id", { ascending: true }),
+      const [decks, allUserScoresResult] = await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: ["default-flashcard-sets"],
+          queryFn: async () => {
+            const { data, error } = await supa
+              .from("flashcard_sets")
+              .select("id, title, hsk_level, flashcard_cards(count)")
+              .eq("is_default", true)
+              .order("hsk_level", { ascending: true })
+              .order("id", { ascending: true })
+            if (error) throw error
+            return data ?? []
+          },
+          staleTime: 10 * 60_000,
+          gcTime: 30 * 60_000,
+        }),
         allUserScoresPromise,
       ])
-      const decks = decksResult.data
       const allUserScores = allUserScoresResult.data ?? []
       const allQuizScores = allUserScores.filter((row) => row.type === "quiz")
       const kalScores = allUserScores.filter((row) => row.type === "kal")
@@ -651,7 +668,7 @@ export default function DashboardPage() {
   }, [statsLoading])
 
   React.useEffect(() => {
-    if (isGuest) return // Skip database calls for guest users
+    if (isGuest || statsLoading) return // Wait for primary stats so skeleton clears without query contention
     loadSrsStats()
     const cached = queryClient.getQueryData<NextContentSnapshot>(nextContentQueryKey)
     const state = queryClient.getQueryState(nextContentQueryKey)
@@ -679,7 +696,7 @@ export default function DashboardPage() {
       nextContentFetchedRef.current = false
       void loadNextContent()
     }
-  }, [isGuest, loadNextContent, queryClient, nextContentQueryKey])
+  }, [isGuest, statsLoading, loadNextContent, queryClient, nextContentQueryKey])
 
   React.useEffect(() => {
     if (!nextContentFetchedRef.current || nextContentLoading || nextContentError) return
