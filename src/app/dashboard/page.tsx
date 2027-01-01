@@ -805,15 +805,23 @@ export default function DashboardPage() {
     ? { id: activeDeckHero.id, title: activeDeckHero.title, hsk_level: activeDeckHero.hsk_level }
     : null)
 
-  const renderSessionCover = (src: string, alt: string) => (
+  const renderSessionCover = (name: string, alt: string) => (
     <div className="relative h-72 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-auto md:aspect-[5/4]">
       <Image
-        src={src}
+        src={`/ruang_belajarmu/light/${name}.jpeg`}
         alt={alt}
         fill
         sizes="(max-width: 767px) 80vw, (max-width: 1023px) 45vw, 25vw"
         draggable={false}
-        className="object-cover object-center"
+        className="object-cover object-center dark:hidden"
+      />
+      <Image
+        src={`/ruang_belajarmu/dark/${name}_dark.jpeg`}
+        alt={alt}
+        fill
+        sizes="(max-width: 767px) 80vw, (max-width: 1023px) 45vw, 25vw"
+        draggable={false}
+        className="hidden object-cover object-center dark:block"
       />
     </div>
   )
@@ -870,7 +878,7 @@ export default function DashboardPage() {
 
   const todaySessionCards = [
     <Card key="modul" className={sessionCardClass}>
-      {renderSessionCover("/dashboard/modul.jpeg", "Ilustrasi aktivitas Modul")}
+      {renderSessionCover("modul", "Ilustrasi aktivitas Modul")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Modul Belajar</h2>
         <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Pelajari pola kalimat dan materi inti HSK secara bertahap</p>
@@ -878,7 +886,7 @@ export default function DashboardPage() {
       </CardContent>
     </Card>,
     <Card key="flashcard" className={sessionCardClass}>
-      {renderSessionCover("/dashboard/flashcard.jpeg", "Ilustrasi aktivitas Flashcard")}
+      {renderSessionCover("flashcard", "Ilustrasi aktivitas Flashcard")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Kosakata & Flashcard</h2>
         <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Kuasai kosakata HSK lewat kartu kilat dan latihan aktif</p>
@@ -886,7 +894,7 @@ export default function DashboardPage() {
       </CardContent>
     </Card>,
     <Card key="kalimat" className={sessionCardClass}>
-      {renderSessionCover("/dashboard/kalimat.jpeg", "Ilustrasi aktivitas Kalimat")}
+      {renderSessionCover("kalimat", "Ilustrasi aktivitas Kalimat")}
       <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
         <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Latihan Kalimat</h2>
         <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Rangkai dan ucapkan kalimat nyata dari deck kosakatamu</p>
@@ -895,7 +903,7 @@ export default function DashboardPage() {
     </Card>,
     <Link key="mendengarkan" draggable={false} href="/dashboard/latihan-mendengar" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
-        {renderSessionCover("/dashboard/mendengarkan.jpeg", "Ilustrasi aktivitas Mendengarkan")}
+        {renderSessionCover("mendengarkan", "Ilustrasi aktivitas Mendengarkan")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Latihan Mendengarkan</h2>
           <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Simak percakapan Mandarin alami lalu uji pemahamanmu</p>
@@ -905,7 +913,7 @@ export default function DashboardPage() {
     </Link>,
     <Link key="membaca" draggable={false} href="/dashboard/cerita" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
-        {renderSessionCover("/dashboard/membaca.jpeg", "Ilustrasi aktivitas Membaca")}
+        {renderSessionCover("membaca", "Ilustrasi aktivitas Membaca")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Cerita Interaktif</h2>
           <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Baca kisah Mandarin lengkap dengan pinyin dan kosakatanya</p>
@@ -915,7 +923,7 @@ export default function DashboardPage() {
     </Link>,
     <Link key="video" draggable={false} href="/dashboard/video" className="group block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className={sessionCardClass}>
-        {renderSessionCover("/dashboard/video.jpeg", "Ilustrasi aktivitas Belajar lewat video")}
+        {renderSessionCover("video", "Ilustrasi aktivitas Belajar lewat video")}
         <CardContent className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
           <h2 className="truncate text-base font-bold leading-tight sm:text-lg">Belajar Lewat Video</h2>
           <p className="mt-1 mb-3 line-clamp-2 text-xs leading-snug text-muted-foreground sm:text-sm">Tonton video Mandarin lengkap dengan transkrip interaktif</p>
@@ -971,8 +979,8 @@ export default function DashboardPage() {
           <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/50 bg-[#dff0e6] py-0 sm:min-h-60 lg:order-none lg:min-h-64 dark:bg-[#0b1d2c]">
             <div className="pointer-events-none absolute inset-0">
               <div className="absolute inset-y-0 right-0 aspect-[2000/857] [mask-image:linear-gradient(to_right,transparent,black_35%)]">
-                <Image src="/banner-dashboard_light.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="object-cover dark:hidden" />
-                <Image src="/banner-dashboard_dark.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="hidden object-cover dark:block" />
+                <Image src="/banner_dashboard/banner-dashboard_light.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="object-cover dark:hidden" />
+                <Image src="/banner_dashboard/banner-dashboard_dark.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="hidden object-cover dark:block" />
               </div>
               <div className="absolute inset-0 bg-gradient-to-r from-[#e6f3ec]/85 via-[#e6f3ec]/40 to-transparent sm:hidden dark:from-[#07151f]/80 dark:via-[#07151f]/30 dark:to-transparent" />
             </div>

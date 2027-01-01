@@ -184,7 +184,7 @@ export default function ProfilePage() {
       <Card className="relative isolate rounded-2xl border-border/60 bg-[#dff0e6] text-slate-900 dark:border-white/20 dark:bg-[#0b1d2c] dark:text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 rounded-2xl overflow-hidden">
           <Image
-            src="/backround%20profile_light.jpeg"
+            src="/banner_profile/backround%20profile_light.jpeg"
             alt=""
             fill
             priority
@@ -193,7 +193,7 @@ export default function ProfilePage() {
             className="object-cover object-right dark:hidden"
           />
           <Image
-            src="/backround%20profile_dark.jpeg"
+            src="/banner_profile/backround%20profile_dark.jpeg"
             alt=""
             fill
             priority
