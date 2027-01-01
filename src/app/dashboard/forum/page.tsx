@@ -372,7 +372,7 @@ export default function ForumPage() {
                 </AvatarFallback>
               </Avatar>
               <div className="flex min-w-0 flex-col gap-0.5">
-                <div className="flex items-center gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                   <span className="truncate text-sm font-medium text-foreground">
                     {thread.author.display_name}
                   </span>
@@ -381,13 +381,13 @@ export default function ForumPage() {
                       Admin
                     </span>
                   )}
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   {thread.author.title && (
                     <span className="inline-flex shrink-0 items-center rounded-md border border-amber-600/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-none font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
                       {thread.author.title}
                     </span>
                   )}
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span className="truncate text-xs text-muted-foreground">
                     {formatForumRelativeTime(thread.created_at)}
                     {isForumEdited(thread.created_at, thread.updated_at) ? " · diedit" : ""}{" "}

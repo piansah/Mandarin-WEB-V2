@@ -120,6 +120,11 @@ export function ThreadReplyRow({
                   Admin
                 </span>
               )}
+              {reply.author.title && (
+                <span className="inline-flex shrink-0 items-center rounded-md border border-amber-600/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-none font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
+                  {reply.author.title}
+                </span>
+              )}
               {isSolved && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                   <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -128,11 +133,6 @@ export function ThreadReplyRow({
               )}
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              {reply.author.title && (
-                <span className="inline-flex shrink-0 items-center rounded-md border border-amber-600/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-none font-medium text-amber-800 dark:border-amber-300/20 dark:bg-amber-500/15 dark:text-amber-300">
-                  {reply.author.title}
-                </span>
-              )}
               <span className="text-xs text-muted-foreground">
                 {formatForumRelativeTime(reply.created_at)}
                 {isForumEdited(reply.created_at, reply.updated_at) ? " · diedit" : ""}
