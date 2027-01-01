@@ -11,13 +11,38 @@ import { HanziFontProvider } from "@/components/hanzi-font-provider";
 import { ReactQueryProvider } from "@/components/query-provider";
 import { GuestProvider } from "@/contexts/guest-context";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://mandarin-journey.vercel.app";
+
 export const metadata: Metadata = {
-  title: "Journey Learning - Belajar Bahasa Mandarin Selangkah Demi Selangkah",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Journey Learning - Belajar Bahasa Mandarin Selangkah Demi Selangkah",
+    template: "%s | Journey Learning",
+  },
   description: "Platform belajar bahasa Mandarin mandiri dari dasar hingga mahir dalam bahasa Indonesia.",
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.svg",
     apple: "/icon-192.png",
+  },
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    siteName: "Journey Learning",
+    title: "Journey Learning - Belajar Bahasa Mandarin Selangkah Demi Selangkah",
+    description: "Platform belajar bahasa Mandarin mandiri dari dasar hingga mahir dalam bahasa Indonesia.",
+    images: [
+      {
+        url: "/banner_dashboard/banner-dashboard_light.webp",
+        alt: "Journey Learning - Belajar Bahasa Mandarin",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Journey Learning - Belajar Bahasa Mandarin Selangkah Demi Selangkah",
+    description: "Platform belajar bahasa Mandarin mandiri dari dasar hingga mahir dalam bahasa Indonesia.",
+    images: ["/banner_dashboard/banner-dashboard_light.webp"],
   },
   appleWebApp: {
     capable: true,

@@ -112,7 +112,11 @@ export default function PrivacyPage() {
                 5. Hak Akses dan Penghapusan
               </h2>
               <p>
-                Kamu berhak mengakses, memperbaiki, atau meminta penghapusan data pribadi kamu kapan saja. Jika kamu ingin menghapus akun dan seluruh progres pembelajaran, kamu dapat melakukannya melalui menu Pengaturan di dalam aplikasi.
+                Kamu berhak mengakses, memperbaiki, atau meminta penghapusan data pribadi kamu kapan saja. Saat ini fitur hapus akun mandiri belum tersedia di dalam aplikasi; untuk meminta penghapusan akun dan seluruh progres pembelajaran, silakan kirim permintaan melalui{" "}
+                <strong className="font-medium text-foreground">
+                  fitur pelaporan bug
+                </strong>{" "}
+                di dalam aplikasi atau hubungi administrator Journey Learning (dengan menyertakan email akun Google yang terdaftar).
               </p>
             </section>
 

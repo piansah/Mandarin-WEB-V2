@@ -579,7 +579,7 @@ function ProgressionCommunitySection() {
           <div className="space-y-1.5 sm:space-y-2">
             <p className="text-xs font-medium text-primary">Progresi &amp; lencana</p>
             <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              32 lencana &amp; 25 gelar untuk menjaga konsistensi
+              36 lencana &amp; 29 gelar untuk menjaga konsistensi
             </h2>
             <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
               Setiap streak harian, penguasaan kosakata, dan penyelesaian modul membuka lencana baru lengkap dengan popup perayaan dan suara kemenangan.
@@ -776,7 +776,7 @@ function FaqAndFooterSection() {
                 Mulai satu sesi singkat hari ini
               </h2>
               <p className="max-w-lg text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                Buka 5.400 kosakata HSK, 4.999 kosakata native &amp; common, dan 12.850 contoh kalimat sekarang juga tanpa membuat akun.
+                Coba 3 sesi tanpa akun, lalu daftar gratis untuk membuka seluruh materi, progres, dan fitur belajar.
               </p>
               <div className="grid w-full grid-cols-2 gap-2.5 pt-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3">
                 <Link
