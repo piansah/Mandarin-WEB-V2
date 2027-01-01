@@ -161,7 +161,9 @@ export default function CeritaBacaPage() {
   const lineRefs = React.useRef<Array<HTMLButtonElement | null>>([])
   const playTokenRef = React.useRef(0)
   const speedIdxRef = React.useRef(speedIdx)
-  speedIdxRef.current = speedIdx
+  React.useEffect(() => {
+    speedIdxRef.current = speedIdx
+  }, [speedIdx])
   const userIdRef = React.useRef<string | null>(null)
   const togglingFavRef = React.useRef(false)
   const { data: vocab, loading: vocabLoading } = useStoryVocab(story)

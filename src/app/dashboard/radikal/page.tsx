@@ -59,17 +59,21 @@ async function loadRadicalSummary(supabase: SupabaseClient<Database>) {
 }
 
 export default async function RadicalPage() {
+  let summary: Awaited<ReturnType<typeof loadRadicalSummary>> | null = null
   try {
-    const { groups, totalWords } = await withRadicalCache("summary", loadRadicalSummary)
-    return <RadicalExplorer groups={groups} error={null} totalWords={totalWords} />
+    summary = await withRadicalCache("summary", loadRadicalSummary)
   } catch {
-    const groups = getRadicalGroups().map(group => ({
-      ...group,
-      radicals: group.radicals.map(radical => ({
-        ...radical, meaning: "—", pinyin: getRadicalPinyin(radical.key), hanziCount: 0, wordCount: 0,
-      })),
-    }))
-    return <RadicalExplorer groups={groups} error="Data tidak tersedia" totalWords={0} />
+    summary = null
   }
+  if (summary) {
+    return <RadicalExplorer groups={summary.groups} error={null} totalWords={summary.totalWords} />
+  }
+  const groups = getRadicalGroups().map(group => ({
+    ...group,
+    radicals: group.radicals.map(radical => ({
+      ...radical, meaning: "—", pinyin: getRadicalPinyin(radical.key), hanziCount: 0, wordCount: 0,
+    })),
+  }))
+  return <RadicalExplorer groups={groups} error="Data tidak tersedia" totalWords={0} />
 }
 

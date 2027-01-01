@@ -3,7 +3,7 @@ import * as React from "react"
 import { useSupabase } from "@/hooks/use-supabase"
 import { SwipeFlashcard, FlashcardPrefs, SessionHeaderStats } from "./types"
 import { shuffleArray, loadPrefs, savePrefs, normalizeChinese, getSimilarity } from "./utils"
-import { prefetchTts, speakMandarin } from "@/lib/tts"
+import { prefetchStoredTts, prefetchTts, speakMandarin } from "@/lib/tts"
 import { SrsState, getCardSrsState, countSaved, todayStr, isCardDue, recordSrsReview, recordSrsReviewBatch, countSwipeMastered, computeSessionAccuracy, computeSessionStats } from "@/lib/srs"
 import { notifySrsStatsChanged } from "@/lib/srs-stats-cache"
 
@@ -259,6 +259,19 @@ export function useFlashcardSession({
       speakMandarin(card.hanzi)
     }
   }, [flip, idx, isRecording, card?.hanzi, prefs.autoPlayTts])
+
+  // Warm Storage audio for the current and next cards immediately so flip/tap plays without waiting.
+  React.useEffect(() => {
+    if (done) return
+    if (card?.hanzi) prefetchStoredTts(card.hanzi)
+    if (card?.exampleSentence) prefetchStoredTts(card.exampleSentence)
+    const nextIndex = idx + 1
+    const nextCard = nextIndex < totalOriginal
+      ? orderedCards[nextIndex]
+      : repeatQueue[nextIndex - totalOriginal]
+    if (nextCard?.hanzi) prefetchStoredTts(nextCard.hanzi)
+    if (nextCard?.exampleSentence) prefetchStoredTts(nextCard.exampleSentence)
+  }, [done, idx, totalOriginal, orderedCards, repeatQueue, card?.hanzi, card?.exampleSentence])
 
   React.useEffect(() => {
     if (done) return

@@ -184,7 +184,7 @@ function getKalimatQuizSpeech(question: QuizQuestion): string {
     return question.answerDetail.value
   }
 
-  let speech = question.q.replace(/<[^>]+>/g, "").replace(/\([^)]+\)/g, "")
+  const speech = question.q.replace(/<[^>]+>/g, "").replace(/\([^)]+\)/g, "")
   return speech
 }
 
