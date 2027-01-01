@@ -152,7 +152,11 @@ export default function ProfilePage() {
     if (level < 20) return ((level - 11) / 9) * 100
     if (level < 30) return ((level - 21) / 9) * 100
     if (level < 40) return ((level - 31) / 9) * 100
-    return Math.min(100, ((level - 41) / 59) * 100)
+    if (level < 100) return ((level - 41) / 59) * 100
+    if (level < 300) return ((level - 101) / 199) * 100
+    if (level < 500) return ((level - 301) / 199) * 100
+    if (level < 700) return ((level - 501) / 199) * 100
+    return Math.min(100, ((level - 701) / 298) * 100)
   }
 
   const getXPForNextLevel = (level: number): number => {
@@ -160,7 +164,11 @@ export default function ProfilePage() {
     if (level < 20) return 1000 + (level - 11) * 400
     if (level < 30) return 5000 + (level - 21) * 1000
     if (level < 40) return 15000 + (level - 31) * 3500
-    return 50000 + (level - 41) * 10000
+    if (level < 100) return 50000 + (level - 41) * 10000
+    if (level < 300) return 150000 + (level - 101) * 5000
+    if (level < 500) return 500000 + (level - 301) * 2500
+    if (level < 700) return 1500000 + (level - 501) * 1000
+    return 5000000 + (level - 701) * 500
   }
 
   if (loading) {

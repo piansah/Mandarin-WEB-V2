@@ -19,45 +19,46 @@ import { fetchHskVocabularyProgress } from "@/lib/hsk-vocabulary-progress"
 
 export const TITLES = {
   pemula: [
-    { level: 1, name: "Murid Luar" },
-    { level: 3, name: "Peniti Goresan" },
-    { level: 5, name: "Penghimpun Aksara" },
-    { level: 8, name: "Pembaca Lentera" },
-    { level: 10, name: "Peziarah Kuil" },
+    { level: 10, name: "Murid Luar" },
+    { level: 20, name: "Peniti Goresan" },
+    { level: 30, name: "Pelafal Pinyin" },
   ],
   aksara: [
-    { level: 1, name: "Pelajar Aksara" },
-    { level: 4, name: "Pengenal Hanzi" },
-    { level: 7, name: "Penulis Muda" },
-    { level: 10, name: "Penjelajah Kata" },
+    { level: 40, name: "Pengenal Hanzi" },
+    { level: 50, name: "Penghimpun Aksara" },
   ],
   menengah: [
-    { level: 11, name: "Murid Dalam" },
-    { level: 13, name: "Perajut Kalimat" },
-    { level: 15, name: "Penjelajah Naskah" },
-    { level: 18, name: "Pendekar Pinyin" },
-    { level: 20, name: "Penjaga Gerbang" },
+    { level: 60, name: "Murid Dalam" },
+    { level: 70, name: "Penulis Muda" },
+    { level: 80, name: "Pembaca Lentera" },
   ],
   lanjut: [
-    { level: 21, name: "Cendekia Giok" },
-    { level: 23, name: "Penyimak Awan" },
-    { level: 25, name: "Pengukir Hanzi" },
-    { level: 28, name: "Pendekar Kitab" },
-    { level: 30, name: "Tetua Muda" },
+    { level: 90, name: "Peziarah Kuil" },
+    { level: 100, name: "Perajut Kalimat" },
+    { level: 120, name: "Penjelajah Naskah" },
   ],
   master: [
-    { level: 31, name: "Master Kuil" },
-    { level: 33, name: "Penguasa Aksara" },
-    { level: 35, name: "Pendeta Bahasa" },
-    { level: 38, name: "Naga Giok" },
-    { level: 40, name: "Tetua Agung" },
+    { level: 150, name: "Penjaga Gerbang" },
+    { level: 180, name: "Pengukir Hanzi" },
+    { level: 200, name: "Pendekar Kitab" },
+    { level: 250, name: "Penyimak Awan" },
+    { level: 300, name: "Cendekia Giok" },
   ],
   fasih: [
-    { level: 41, name: "Resi Mandarin" },
-    { level: 45, name: "Penutur Langit" },
-    { level: 50, name: "Kaisar Hanzi" },
-    { level: 60, name: "Legenda Abadi" },
-    { level: 100, name: "Mahaguru Kuil Giok" },
+    { level: 350, name: "Penjaga Pustaka" },
+    { level: 400, name: "Tetua Muda" },
+    { level: 450, name: "Pendeta Bahasa" },
+    { level: 500, name: "Master Kuil" },
+    { level: 550, name: "Panglima Hanzi" },
+    { level: 600, name: "Penguasa Aksara" },
+    { level: 650, name: "Pertapa Giok" },
+    { level: 700, name: "Tetua Agung" },
+    { level: 750, name: "Penutur Langit" },
+    { level: 800, name: "Jiwa Naga Giok" },
+    { level: 850, name: "Maharaja Aksara" },
+    { level: 900, name: "Kaisar Bahasa" },
+    { level: 950, name: "Sovereign Mandarin" },
+    { level: 999, name: "Mahaguru Kuil Giok" },
   ],
 } as const
 
@@ -134,19 +135,38 @@ export function calculateLevel(xp: number): number {
   if (xp < 5000) return Math.min(20, Math.floor((xp - 1000) / 400) + 11)
   if (xp < 15000) return Math.min(30, Math.floor((xp - 5000) / 1000) + 21)
   if (xp < 50000) return Math.min(40, Math.floor((xp - 15000) / 3500) + 31)
-  return Math.min(100, Math.floor((xp - 50000) / 10000) + 41)
+  if (xp < 150000) return Math.min(100, Math.floor((xp - 50000) / 10000) + 41)
+  if (xp < 500000) return Math.min(300, Math.floor((xp - 150000) / 5000) + 101)
+  if (xp < 1500000) return Math.min(500, Math.floor((xp - 500000) / 2500) + 301)
+  if (xp < 5000000) return Math.min(700, Math.floor((xp - 1500000) / 1000) + 501)
+  return Math.min(999, Math.floor((xp - 5000000) / 500) + 701)
 }
 
 export function getTitleForLevel(level: number, unlockedTiers: Tier[]): string {
-  const highestTier = getHighestUnlockedTier(unlockedTiers)
-  const tierTitles = TITLES[highestTier] || TITLES.pemula
-  
-  for (let i = tierTitles.length - 1; i >= 0; i--) {
-    if (level >= tierTitles[i].level) {
-      return tierTitles[i].name
+  // Cari tier yang mencakup level user saat ini
+  // Bukan tier tertinggi yang terbuka, tapi tier yang sesuai dengan level
+  for (const tier of TIER_ORDER) {
+    if (!unlockedTiers.includes(tier)) continue
+    
+    const tierTitles = TITLES[tier]
+    if (!tierTitles) continue
+    
+    // Cari gelar dari tier ini yang sesuai level
+    for (let i = tierTitles.length - 1; i >= 0; i--) {
+      if (level >= tierTitles[i].level) {
+        return tierTitles[i].name
+      }
     }
   }
-  return tierTitles[0]?.name || "Murid Luar"
+  
+  // Fallback ke tier pemula jika tidak ada yang match
+  const pemulaTitles = TITLES.pemula
+  for (let i = pemulaTitles.length - 1; i >= 0; i--) {
+    if (level >= pemulaTitles[i].level) {
+      return pemulaTitles[i].name
+    }
+  }
+  return pemulaTitles[0]?.name || "Murid Luar"
 }
 
 function getHighestUnlockedTier(tiers: Tier[]): Tier {

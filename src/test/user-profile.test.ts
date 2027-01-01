@@ -24,7 +24,11 @@ function calculateLevel(xp: number): number {
   if (xp < 5000) return Math.min(20, Math.floor((xp - 1000) / 400) + 11)
   if (xp < 15000) return Math.min(30, Math.floor((xp - 5000) / 1000) + 21)
   if (xp < 50000) return Math.min(40, Math.floor((xp - 15000) / 3500) + 31)
-  return Math.min(100, Math.floor((xp - 50000) / 10000) + 41)
+  if (xp < 150000) return Math.min(100, Math.floor((xp - 50000) / 10000) + 41)
+  if (xp < 500000) return Math.min(300, Math.floor((xp - 150000) / 5000) + 101)
+  if (xp < 1500000) return Math.min(500, Math.floor((xp - 500000) / 2500) + 301)
+  if (xp < 5000000) return Math.min(700, Math.floor((xp - 1500000) / 1000) + 501)
+  return Math.min(999, Math.floor((xp - 5000000) / 500) + 701)
 }
 
 function getHighestUnlockedTier(tiers: Tier[]): Tier {
@@ -91,8 +95,12 @@ describe("calculateLevel", () => {
 
   describe("Tier Fasih (Level 41+)", () => {
     it("50000 XP = Level 41", () => expect(calculateLevel(50000)).toBe(41))
-    it("XP sangat besar tidak melebihi Level 100", () => {
-      expect(calculateLevel(9999999)).toBe(100)
+    it("150000 XP = Level 101", () => expect(calculateLevel(150000)).toBe(101))
+    it("500000 XP = Level 301", () => expect(calculateLevel(500000)).toBe(301))
+    it("1500000 XP = Level 501", () => expect(calculateLevel(1500000)).toBe(501))
+    it("5000000 XP = Level 701", () => expect(calculateLevel(5000000)).toBe(701))
+    it("XP sangat besar tidak melebihi Level 999", () => {
+      expect(calculateLevel(9999999)).toBe(999)
     })
   })
 })
