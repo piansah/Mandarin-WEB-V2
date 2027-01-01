@@ -58,7 +58,7 @@ function SessionCover({ name, alt }: { name: string; alt: string }) {
   return (
     <div className="relative h-72 w-full shrink-0 overflow-hidden border-b border-border/50 bg-muted/30 sm:h-60 md:h-auto md:aspect-[5/4]">
       <Image
-        src={`/ruang_belajarmu/light/${name}.jpeg`}
+        src={`/ruang_belajarmu/light/${name}.webp`}
         alt={alt}
         fill
         sizes="(max-width: 767px) 80vw, (max-width: 1023px) 45vw, 25vw"
@@ -66,7 +66,7 @@ function SessionCover({ name, alt }: { name: string; alt: string }) {
         className="object-cover object-center dark:hidden"
       />
       <Image
-        src={`/ruang_belajarmu/dark/${name}_dark.jpeg`}
+        src={`/ruang_belajarmu/dark/${name}_dark.webp`}
         alt={alt}
         fill
         sizes="(max-width: 767px) 80vw, (max-width: 1023px) 45vw, 25vw"
@@ -88,8 +88,8 @@ export function DashboardHeroBanner({
     <Card className="order-0 relative isolate min-h-40 overflow-hidden border-border/50 bg-[#dff0e6] py-0 sm:min-h-60 lg:order-none lg:min-h-64 dark:bg-[#0b1d2c]">
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute inset-y-0 right-0 aspect-[2000/857] [mask-image:linear-gradient(to_right,transparent,black_35%)]">
-          <Image src="/banner_dashboard/banner-dashboard_light.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="object-cover dark:hidden" />
-          <Image src="/banner_dashboard/banner-dashboard_dark.jpeg" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="hidden object-cover dark:block" />
+          <Image src="/banner_dashboard/banner-dashboard_light.webp" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="object-cover dark:hidden" />
+          <Image src="/banner_dashboard/banner-dashboard_dark.webp" alt="Ilustrasi perjalanan belajar Mandarin" fill sizes="(max-width: 1024px) 100vw, 70vw" priority className="hidden object-cover dark:block" />
         </div>
         <div className="absolute inset-0 bg-gradient-to-r from-[#e6f3ec]/85 via-[#e6f3ec]/40 to-transparent sm:hidden dark:from-[#07151f]/80 dark:via-[#07151f]/30 dark:to-transparent" />
       </div>

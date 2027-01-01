@@ -61,7 +61,7 @@ const LEARNING_SPACES: ReadonlyArray<LearningSpace> = [
     description:
       "Materi terstruktur per bagian dari dasar hingga lanjutan, dilengkapi contoh kalimat bernada, penanda bookmark, dan kuis evaluasi di setiap modul.",
     modes: ["Materi Bertahap", "Kuis Modul", "Bookmark"],
-    image: "/ruang_belajarmu/light/modul.jpeg",
+    image: "/ruang_belajarmu/light/modul.webp",
     href: "/dashboard/modul",
     icon: FolderOpen,
   },
@@ -72,7 +72,7 @@ const LEARNING_SPACES: ReadonlyArray<LearningSpace> = [
     description:
       "Hafalkan ribuan kata dengan penjadwalan SM-2 (Lupa, Sulit, Ingat, Mudah) dan 4 mode latihan lengkap di setiap deck.",
     modes: ["Flashcard SRS", "Quiz Deck", "Latihan Nada", "Tulis Hanzi"],
-    image: "/ruang_belajarmu/light/flashcard.jpeg",
+    image: "/ruang_belajarmu/light/flashcard.webp",
     href: "/dashboard/flashcard",
     icon: Languages,
   },
@@ -83,7 +83,7 @@ const LEARNING_SPACES: ReadonlyArray<LearningSpace> = [
     description:
       "Rangkai kosakata menjadi kalimat utuh secara kumulatif. Latih membaca, menyusun makna, dan pengucapan langsung dengan mikrofon.",
     modes: ["Kartu Kalimat", "Quiz Kalimat", "Latihan Berbicara"],
-    image: "/ruang_belajarmu/light/kalimat.jpeg",
+    image: "/ruang_belajarmu/light/kalimat.webp",
     href: "/dashboard/estafet",
     icon: BookText,
   },
@@ -94,7 +94,7 @@ const LEARNING_SPACES: ReadonlyArray<LearningSpace> = [
     description:
       "Latih pendengaran lewat percakapan multi-karakter dengan suara Mandarin neural, kecepatan fleksibel, serta tombol tampil/sembunyikan pinyin.",
     modes: ["Dialog Karakter", "Kecepatan Audio", "Toggle Pinyin & Arti"],
-    image: "/ruang_belajarmu/light/mendengarkan.jpeg",
+    image: "/ruang_belajarmu/light/mendengarkan.webp",
     href: "/dashboard/latihan-mendengar",
     icon: Headphones,
     avatars: [
@@ -110,7 +110,7 @@ const LEARNING_SPACES: ReadonlyArray<LearningSpace> = [
     description:
       "Katalog cerita interaktif dengan pemetaan kosakata HSK otomatis. Ketuk kata apa saja untuk melihat pinyin, arti Indonesia, dan audio TTS.",
     modes: ["Tap Kata + Audio", "Kosakata Otomatis", "Ulasan Pembaca"],
-    image: "/ruang_belajarmu/light/membaca.jpeg",
+    image: "/ruang_belajarmu/light/membaca.webp",
     href: "/dashboard/cerita",
     icon: BookMarked,
   },
@@ -121,7 +121,7 @@ const LEARNING_SPACES: ReadonlyArray<LearningSpace> = [
     description:
       "Tonton konten Mandarin nyata dengan transkrip baris demi baris yang tersinkronisasi lengkap bersama pinyin bernada dan terjemahan Indonesia.",
     modes: ["Transkrip Sinkron", "Pinyin Bernada", "Terjemahan"],
-    image: "/ruang_belajarmu/light/video.jpeg",
+    image: "/ruang_belajarmu/light/video.webp",
     href: "/dashboard/video",
     icon: Video,
   },
@@ -805,7 +805,7 @@ function FaqAndFooterSection() {
 
             <div className="relative hidden h-full min-h-[240px] border-l border-border/60 lg:col-span-5 lg:block">
               <Image
-                src="/banner_dashboard/banner-dashboard_light.jpeg"
+                src="/banner_dashboard/banner-dashboard_light.webp"
                 alt="Ilustrasi ruang belajar Journey Mandarin"
                 fill
                 sizes="(min-width: 1024px) 38vw, 0vw"
