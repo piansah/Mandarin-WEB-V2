@@ -4,11 +4,10 @@ import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ArrowLeft, Check, CircleAlert, Eye, EyeOff, Languages, LoaderCircle, Play, RotateCcw, Square, Volume2, X, LogIn } from "lucide-react"
+import { ArrowLeft, Check, CircleAlert, Languages, LoaderCircle, Play, RotateCcw, Square, X } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -18,249 +17,40 @@ import {
 import { PracticeHeader } from "@/components/practice-header"
 import { PageLoader } from "@/components/page-loader"
 import { SessionResultCard } from "@/components/session-result-card"
-import { extractHskLevel } from "@/lib/forum"
-import { playCorrectSfx, playWrongSfx } from "@/lib/answer-sfx"
 import { GuestLoginPrompt } from "@/components/guest-login-prompt"
 import { TonePinyin } from "@/components/tone-pinyin"
-import { getListeningCharacterProfile, getMentionedListeningCharacters } from "@/lib/listening-characters"
+import { ListeningCharacterDialog } from "@/components/listening/listening-character-dialog"
+import { ListeningTranscriptCard } from "@/components/listening/listening-transcript-card"
+import { extractHskLevel } from "@/lib/forum"
 import { playErrorSound, playQuizCorrectSound } from "@/lib/audio-fx"
 import { cancelTTS, speakParagraph } from "@/lib/tts"
 import { createClient, getClientUserId } from "@/lib/supabase/browser"
 import { saveUserScore } from "@/lib/user-scores"
 import { useGuest } from "@/contexts/guest-context"
-
-type VoiceCode = "A" | "B" | "C" | "D" | "E" | "F"
-type Speaker = { id: string; label: string; pinyin: string; voice_code: VoiceCode; avatar: string }
-type DialogueLine = {
-  speaker_id: string
-  hanzi: string
-  pinyin: string
-  translation_id: string
-  pause_after_ms?: number
-}
-type NarratorPrompt = { hanzi: string; pinyin: string; translation_id: string; voice_code: VoiceCode }
-type QuestionJson = { speakers: Speaker[]; dialogue: DialogueLine[]; prompt: NarratorPrompt }
-type DialoguePlaybackTiming = { speakerId: string; start: number; end: number }
-type CachedDialogueAudio = { url: string; timings: DialoguePlaybackTiming[] }
-type DialogueAudioLine = { speakerId: string; text: string; voice: string; pauseAfterMs: number }
-type DialogueClipPreparation = { lines: DialogueAudioLine[]; clips: Promise<AudioBuffer>[] }
-type Choice = { key: string; hanzi?: string; pinyin?: string; translation_id?: string }
-type ListeningQuestion = {
-  id: string
-  question_index: number
-  question_json: QuestionJson
-  choices: Choice[]
-}
-type ListeningSet = { id: string; title: string; description: string | null; topic: string | null; level?: string | null; hsk_level: number | null }
-type SessionData = { set: ListeningSet; questions: ListeningQuestion[]; answer_session_token: string }
-type CheckedAnswer = { correct: boolean; correctKey: string | null; explanation: string | null }
-type SavedAnswer = { choiceKey: string; checked: CheckedAnswer | null }
-type SavedListeningProgress = { version: 1; index: number; answers: Record<string, SavedAnswer>; finished: boolean }
-
-const VOICES: Record<VoiceCode, string> = {
-  A: "zh-CN-YunxiNeural",
-  B: "zh-CN-XiaoxiaoNeural",
-  C: "zh-CN-YunyangNeural",
-  D: "zh-CN-XiaoyiNeural",
-  E: "zh-CN-YunjianNeural",
-  F: "zh-CN-XiaoxuanNeural",
-}
-const SPEEDS = [
-  { rate: 0.9, display: "1×", label: "Normal" },
-  { rate: 0.75, display: "0,75×", label: "Pelan" },
-  { rate: 0.5, display: "0,5×", label: "Lambat" },
-]
-const NARRATOR_SPEAKER_ID = "__narrator__"
-
-function audioBufferToWav(buffer: AudioBuffer) {
-  const channelCount = buffer.numberOfChannels
-  const frameCount = buffer.length
-  const bytesPerSample = 2
-  const dataSize = frameCount * channelCount * bytesPerSample
-  const wav = new ArrayBuffer(44 + dataSize)
-  const view = new DataView(wav)
-  const writeAscii = (offset: number, value: string) => {
-    for (let index = 0; index < value.length; index += 1) view.setUint8(offset + index, value.charCodeAt(index))
-  }
-
-  writeAscii(0, "RIFF")
-  view.setUint32(4, 36 + dataSize, true)
-  writeAscii(8, "WAVE")
-  writeAscii(12, "fmt ")
-  view.setUint32(16, 16, true)
-  view.setUint16(20, 1, true)
-  view.setUint16(22, channelCount, true)
-  view.setUint32(24, buffer.sampleRate, true)
-  view.setUint32(28, buffer.sampleRate * channelCount * bytesPerSample, true)
-  view.setUint16(32, channelCount * bytesPerSample, true)
-  view.setUint16(34, bytesPerSample * 8, true)
-  writeAscii(36, "data")
-  view.setUint32(40, dataSize, true)
-
-  const channels = Array.from({ length: channelCount }, (_, index) => buffer.getChannelData(index))
-  let offset = 44
-  for (let frame = 0; frame < frameCount; frame += 1) {
-    for (let channel = 0; channel < channelCount; channel += 1) {
-      const sample = Math.max(-1, Math.min(1, channels[channel][frame]))
-      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true)
-      offset += bytesPerSample
-    }
-  }
-
-  return new Blob([wav], { type: "audio/wav" })
-}
-
-function applyListeningPlaybackRate(audio: HTMLAudioElement, rate: number) {
-  audio.defaultPlaybackRate = rate
-  audio.playbackRate = rate
-  audio.preservesPitch = true
-}
-
-function playPreparedAudio(audio: HTMLAudioElement, signal: AbortSignal): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    let settled = false
-    const cleanup = () => {
-      audio.removeEventListener("ended", onEnded)
-      audio.removeEventListener("error", onError)
-      signal.removeEventListener("abort", onAbort)
-    }
-    const finish = (error?: Error) => {
-      if (settled) return
-      settled = true
-      cleanup()
-      if (error) reject(error)
-      else resolve()
-    }
-    const onEnded = () => finish()
-    const onError = () => finish(new Error("Audio percakapan gagal diputar."))
-    const onAbort = () => {
-      audio.pause()
-      finish()
-    }
-
-    audio.addEventListener("ended", onEnded, { once: true })
-    audio.addEventListener("error", onError, { once: true })
-    signal.addEventListener("abort", onAbort, { once: true })
-    if (signal.aborted) {
-      onAbort()
-      return
-    }
-    void audio.play().catch(error => {
-      finish(error instanceof Error ? error : new Error("Audio percakapan gagal diputar."))
-    })
-  })
-}
-
-// Buang hening di awal/akhir klip Edge TTS supaya jeda antar pembicara pendek.
-function trimSilence(context: AudioContext, clip: AudioBuffer) {
-  const threshold = 0.008
-  const padding = Math.round(clip.sampleRate * 0.04) // sisakan 40 ms
-  const data = clip.getChannelData(0)
-  let start = 0
-  let end = data.length - 1
-  while (start < end && Math.abs(data[start]) < threshold) start++
-  while (end > start && Math.abs(data[end]) < threshold) end--
-  start = Math.max(0, start - padding)
-  end = Math.min(data.length, end + padding + 1)
-
-  const trimmed = context.createBuffer(clip.numberOfChannels, end - start, clip.sampleRate)
-  for (let channel = 0; channel < clip.numberOfChannels; channel++) {
-    trimmed.getChannelData(channel).set(clip.getChannelData(channel).subarray(start, end))
-  }
-  return trimmed
-}
-
-function getDialogueAudioLines(question: ListeningQuestion): DialogueAudioLine[] {
-  const speakerVoices = new Map(question.question_json.speakers.map(speaker => [speaker.id, VOICES[speaker.voice_code] ?? VOICES.A]))
-  const lines = question.question_json.dialogue
-    .map(line => ({ speakerId: line.speaker_id, text: line.hanzi.trim(), voice: speakerVoices.get(line.speaker_id) ?? VOICES.A, pauseAfterMs: line.pause_after_ms ?? 80 }))
-    .filter(line => line.text.length > 0)
-  const prompt = question.question_json.prompt
-  if (prompt.hanzi.trim()) {
-    if (lines.length > 0) lines[lines.length - 1].pauseAfterMs = Math.max(lines[lines.length - 1].pauseAfterMs, 350)
-    lines.push({ speakerId: NARRATOR_SPEAKER_ID, text: prompt.hanzi.trim(), voice: VOICES[prompt.voice_code] ?? VOICES.E, pauseAfterMs: 0 })
-  }
-  return lines
-}
-
-function waitForAudioPause(durationMs: number, signal: AbortSignal): Promise<void> {
-  return new Promise(resolve => {
-    const finish = () => {
-      window.clearTimeout(timeout)
-      signal.removeEventListener("abort", finish)
-      resolve()
-    }
-    const timeout = window.setTimeout(finish, durationMs)
-    signal.addEventListener("abort", finish, { once: true })
-    if (signal.aborted) finish()
-  })
-}
-
-function isSessionData(value: unknown): value is SessionData {
-  if (!value || typeof value !== "object") return false
-  const data = value as Partial<SessionData>
-  return Boolean(data.set?.id && Array.isArray(data.questions) && data.questions.length === 10 && typeof data.answer_session_token === "string")
-}
-
-function readSavedProgress(raw: string | null, questions: ListeningQuestion[]): SavedListeningProgress | null {
-  if (!raw) return null
-  try {
-    const value = JSON.parse(raw) as Partial<SavedListeningProgress>
-    if (value.version !== 1 || !Number.isInteger(value.index) || !value.answers || typeof value.answers !== "object") return null
-    const questionById = new Map(questions.map(question => [question.id, question]))
-    const answers: Record<string, SavedAnswer> = {}
-    for (const [questionId, candidate] of Object.entries(value.answers)) {
-      const question = questionById.get(questionId)
-      if (!question || !candidate || typeof candidate !== "object") continue
-      const savedAnswer = candidate as Partial<SavedAnswer>
-      if (typeof savedAnswer.choiceKey !== "string" || !question.choices.some(item => item.key === savedAnswer.choiceKey)) continue
-      let checked: CheckedAnswer | null = null
-      if (savedAnswer.checked && typeof savedAnswer.checked === "object" && typeof savedAnswer.checked.correct === "boolean") {
-        const correctKey = typeof savedAnswer.checked.correctKey === "string" && question.choices.some(item => item.key === savedAnswer.checked?.correctKey)
-          ? savedAnswer.checked.correctKey
-          : null
-        checked = {
-          correct: savedAnswer.checked.correct,
-          correctKey,
-          explanation: typeof savedAnswer.checked.explanation === "string" ? savedAnswer.checked.explanation : null,
-        }
-      }
-      answers[questionId] = { choiceKey: savedAnswer.choiceKey, checked }
-    }
-    return {
-      version: 1,
-      index: Math.max(0, Math.min(questions.length - 1, value.index as number)),
-      answers,
-      finished: value.finished === true,
-    }
-  } catch {
-    return null
-  }
-}
-
-function renderProfileText(text: string): React.ReactNode {
-  const pattern = /([\u4e00-\u9fff]+)\s*[–-]\s*([A-Za-zÀ-ÖØ-öø-ÿāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]+(?:\s+[A-Za-zÀ-ÖØ-öø-ÿāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]+)*)/g
-  const parts: React.ReactNode[] = []
-  let lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index))
-    }
-    const hanzi = match[1]
-    const pinyin = match[2]
-    parts.push(
-      <React.Fragment key={`${match.index}-${hanzi}`}>
-        {hanzi} – <TonePinyin text={pinyin} className="font-medium" />
-      </React.Fragment>
-    )
-    lastIndex = pattern.lastIndex
-  }
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex))
-  }
-  return parts.length > 0 ? parts : text
-}
+import {
+  type CachedDialogueAudio,
+  type CheckedAnswer,
+  type DialogueAudioLine,
+  type DialogueClipPreparation,
+  type DialoguePlaybackTiming,
+  type ListeningQuestion,
+  type SavedAnswer,
+  type SavedListeningProgress,
+  type SessionData,
+  type Speaker,
+  NARRATOR_SPEAKER_ID,
+  SPEEDS,
+  VOICES,
+  applyListeningPlaybackRate,
+  audioBufferToWav,
+  computeListeningStreak,
+  getDialogueAudioLines,
+  isSessionData,
+  playPreparedAudio,
+  readSavedProgress,
+  trimSilence,
+  waitForAudioPause,
+} from "@/lib/listening-session-helpers"
 
 export function ListeningPracticeSession() {
   const params = useParams<{ id: string }>()
@@ -279,7 +69,6 @@ export function ListeningPracticeSession() {
   const [checking, setChecking] = React.useState(false)
   const [showPinyin, setShowPinyin] = React.useState(false)
   const [showMeaning, setShowMeaning] = React.useState(false)
-  const [answerHintStep, setAnswerHintStep] = React.useState(0)
   const [transcriptVisible, setTranscriptVisible] = React.useState(false)
   const [rate, setRate] = React.useState(SPEEDS[0].rate)
   const [isSpeaking, setIsSpeaking] = React.useState(false)
@@ -319,7 +108,6 @@ export function ListeningPracticeSession() {
     setAnswersByQuestion({})
     setSavedScore(null)
     setFinished(false)
-    setAnswerHintStep(0)
     fetch(`/api/listening/sets/${encodeURIComponent(setId)}`, { cache: "no-store" })
       .then(async response => {
         const result = await response.json().catch(() => null)
@@ -483,9 +271,6 @@ export function ListeningPracticeSession() {
     const lines = getDialogueAudioLines(questionToPrepare)
     if (lines.length === 0) throw new Error("Percakapan ini belum memiliki teks untuk diputar.")
 
-    // Preload each turn with its assigned speaker voice and assemble one cached
-    // audio file so playback can start immediately after the user taps play.
-    // Jeda antar request hanya perlu kalau audio sebelumnya disintesis Edge.
     let needsGap = false
     const prepareLine = async (line: DialogueAudioLine, lineIndex: number) => {
       let retryAfterMs = 0
@@ -524,8 +309,7 @@ export function ListeningPracticeSession() {
       }
       throw new Error("Audio percakapan gagal disiapkan.")
     }
-    // The TTS service synthesizes one voice at a time. Keep the first line at
-    // the head of that queue so the user hears speech as soon as it is ready.
+
     const clipPromises: Promise<AudioBuffer>[] = []
     for (const [lineIndex, line] of lines.entries()) {
       const previousClip = clipPromises[lineIndex - 1]
@@ -569,7 +353,6 @@ export function ListeningPracticeSession() {
     void preparation.then(cachedAudio => {
       cacheDialogueAudio(questionToPrepare.id, cachedAudio)
     }).catch(() => {
-      // Buang persiapan yang gagal supaya tombol play bisa mencoba lagi.
       if (dialogueClipPreparationRef.current.get(questionToPrepare.id) === clipEntry) {
         dialogueClipPreparationRef.current.delete(questionToPrepare.id)
       }
@@ -638,8 +421,6 @@ export function ListeningPracticeSession() {
 
       const cachedAudio = dialogueAudioCacheRef.current.get(question.id)
       if (!cachedAudio) {
-        // The warmup fetches all speaker turns in parallel. Start playback as
-        // soon as turn one is ready instead of waiting for the stitched file.
         let preparation = dialogueClipPreparationRef.current.get(question.id)
         if (!preparation) {
           const warmup = new AbortController()
@@ -820,14 +601,13 @@ export function ListeningPracticeSession() {
     stopDialoguePlayback()
     cancelPendingAnswerSpeech()
     cancelTTS()
-    const nextQuestion = data?.questions[index + 1]
-    const savedAnswer = nextQuestion ? answersByQuestion[nextQuestion.id] : undefined
+    const nextQ = data?.questions[index + 1]
+    const savedAnswer = nextQ ? answersByQuestion[nextQ.id] : undefined
     setIndex(current => current + 1)
     setChoice(savedAnswer?.choiceKey ?? null)
     setChecked(savedAnswer?.checked ?? null)
     setShowPinyin(false)
     setShowMeaning(false)
-    setAnswerHintStep(0)
     setTranscriptVisible(false)
   }
 
@@ -843,7 +623,6 @@ export function ListeningPracticeSession() {
     setChecked(savedAnswer?.checked ?? null)
     setShowPinyin(false)
     setShowMeaning(false)
-    setAnswerHintStep(0)
     setTranscriptVisible(false)
   }
 
@@ -858,7 +637,6 @@ export function ListeningPracticeSession() {
     setAnswersByQuestion({})
     setShowPinyin(false)
     setShowMeaning(false)
-    setAnswerHintStep(0)
     setTranscriptVisible(false)
     setSavingScore(false)
     setScoreError(null)
@@ -942,17 +720,7 @@ export function ListeningPracticeSession() {
         subtitle={data.set.level ? `${data.set.level} · Soal ${index + 1} dari ${total}` : `Soal ${index + 1} dari ${total}`}
         progress={total > 0 ? Object.values(answersByQuestion).filter(a => a.checked).length / total * 100 : 0}
         rightContent={`${correctCount}/${index + 1}`}
-        streakCount={(() => {
-          let streak = 0
-          for (let i = index; i >= 0; i--) {
-            const q = data.questions[i]
-            const ans = q ? answersByQuestion[q.id]?.checked : undefined
-            if (!ans) continue
-            if (ans.correct) streak += 1
-            else break
-          }
-          return streak
-        })()}
+        streakCount={computeListeningStreak(data.questions, answersByQuestion, index)}
         lastAnswerResult={checked ? (checked.correct ? "correct" : "wrong") : null}
         showStats={false}
       />
@@ -1120,7 +888,7 @@ export function ListeningPracticeSession() {
                           <span className="min-w-0 flex-1">
                             {item.hanzi && <span className="block text-base font-normal leading-relaxed">{item.hanzi}</span>}
                             {showPinyin && item.pinyin && <span className="mt-0.5 block text-xs font-medium"><TonePinyin text={item.pinyin} /></span>}
-                            {showMeaning && item.translation_id && <span className="mt-0.5 block text-sm font-normal text-muted-foreground">{item.translation_id}</span>}
+                            {showMeaning && item.translation_id && <span className="mt-0.5 block text-sm font-normal text-muted-foreground">{item.translation_id}</span >}
                             {!item.hanzi && item.translation_id && <span className="block text-sm">{item.translation_id}</span>}
                             {!item.hanzi && !item.translation_id && <span className="block text-sm">—</span>}
                           </span>
@@ -1154,196 +922,21 @@ export function ListeningPracticeSession() {
             </Card>
           </div>
 
-          <Card>
-            <CardContent className="flex flex-col gap-4 p-4 sm:p-6">
-              <div className="flex min-h-10 flex-nowrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="text-base font-semibold">Percakapan</h2>
-                  <p className="text-xs text-muted-foreground">Buka setelah mencoba memahami audio</p>
-                </div>
-                {transcriptVisible && (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button type="button" variant="ghost" size="icon" data-bottom-accent="off" className="rounded-full" aria-label="Sembunyikan percakapan" onClick={() => setTranscriptVisible(false)}>
-                      <EyeOff className="size-4" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              <div className={`relative overflow-hidden rounded-xl ${transcriptVisible ? "min-h-0 sm:min-h-[280px]" : "h-36 sm:h-auto sm:min-h-[280px]"}`}>
-                <div
-                  aria-label="Transkrip percakapan"
-                  aria-hidden={!transcriptVisible}
-                  className={`flex flex-col gap-3 rounded-xl bg-muted/35 p-3 transition-[filter,opacity] sm:min-h-[280px] sm:p-4 ${transcriptVisible ? "min-h-0" : "h-36 min-h-36 sm:h-auto"} ${transcriptVisible ? "" : "pointer-events-none select-none blur-md opacity-60"}`}
-                >
-                  {question.question_json.dialogue.map((line, lineIndex) => {
-                    const speaker = speakers.get(line.speaker_id)
-                    const right = Boolean(speaker && speaker.speakerIndex % 2 === 1)
-                    return (
-                      <div key={`${line.speaker_id}-${lineIndex}`} className={`flex items-start gap-2 ${right ? "flex-row-reverse justify-start" : "justify-start"}`}>
-                        {speaker?.avatar && (
-                          <Image
-                            src={speaker.avatar}
-                            alt=""
-                            aria-hidden="true"
-                            width={48}
-                            height={48}
-                            className="size-9 shrink-0 rounded-full border border-primary object-cover ring-1 ring-background sm:size-12"
-                          />
-                        )}
-                        <div className={`max-w-[calc(92%_-_3.5rem)] rounded-2xl border px-3 py-2.5 sm:max-w-[calc(82%_-_3.5rem)] ${right ? "rounded-tr-sm bg-primary/10" : "rounded-tl-sm bg-card"}`}>
-                          <div className="mb-1 flex items-start justify-between gap-2">
-                            <span className="inline-flex min-w-0 items-baseline gap-1 whitespace-nowrap">
-                              <span className="text-xs font-normal text-primary">{speaker?.label ?? "Pembicara"}</span>
-                              {speaker?.pinyin && <><span className="text-xs text-muted-foreground">–</span><TonePinyin text={speaker.pinyin} className="text-xs font-medium" /></>}
-                            </span>
-                          </div>
-                          <p className="text-base leading-relaxed sm:text-xl">{line.hanzi}</p>
-                          {showPinyin && line.pinyin && <p className="mt-1 text-xs font-medium sm:text-sm"><TonePinyin text={line.pinyin} /></p>}
-                          {showMeaning && line.translation_id && <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{line.translation_id}</p>}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-                {!transcriptVisible && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl border bg-background/55 p-5 text-center backdrop-blur-sm">
-                    <EyeOff className="size-6 text-muted-foreground" aria-hidden="true" />
-                    <div>
-                      <p className="text-sm font-semibold">Percakapan disamarkan</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Coba dengarkan dulu, lalu tampilkan teks jika dibutuhkan.</p>
-                    </div>
-                    <Button type="button" variant="ghost" size="icon" data-bottom-accent="off" className="rounded-full" aria-label="Tampilkan percakapan" title="Tampilkan percakapan" onClick={() => setTranscriptVisible(true)}>
-                      <Eye className="size-4" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+          <ListeningTranscriptCard
+            dialogue={question.question_json.dialogue}
+            speakers={speakers}
+            transcriptVisible={transcriptVisible}
+            showPinyin={showPinyin}
+            showMeaning={showMeaning}
+            onToggleVisible={setTranscriptVisible}
+          />
         </div>
       </main>
-      <Dialog open={Boolean(selectedSpeaker)} onOpenChange={open => { if (!open) setSelectedSpeaker(null) }}>
-        {selectedSpeaker && (() => {
-          const profile = getListeningCharacterProfile(selectedSpeaker.label)
-          return (
-            <DialogContent showCloseButton={false} className="max-h-[85dvh] overflow-y-auto bg-background/50 p-4 backdrop-blur-md sm:max-w-md sm:p-6">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                data-bottom-accent="off"
-                aria-label="Tutup profil"
-                onClick={() => setSelectedSpeaker(null)}
-                className="absolute right-3 top-3 h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-4" />
-              </Button>
-              <DialogHeader>
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <Image
-                    src={selectedSpeaker.avatar}
-                    alt={selectedSpeaker.label}
-                    width={128}
-                    height={128}
-                    className="size-28 shrink-0 rounded-full object-cover shadow-md sm:size-32"
-                  />
-                  <div className="min-w-0 space-y-1.5">
-                    <DialogTitle className="flex flex-wrap items-baseline justify-center gap-1.5 text-xl">
-                      <span>{selectedSpeaker.label}</span>
-                      {(profile?.pinyin || selectedSpeaker.pinyin) && (
-                        <>
-                          <span aria-hidden="true" className="text-muted-foreground">–</span>
-                          <TonePinyin
-                            text={profile?.pinyin ?? selectedSpeaker.pinyin}
-                            className="text-sm font-medium"
-                          />
-                        </>
-                      )}
-                    </DialogTitle>
-                    <DialogDescription className="sr-only">
-                      Profil tokoh {selectedSpeaker.label}
-                    </DialogDescription>
-                    <div className="flex flex-wrap items-center justify-center gap-1.5">
-                      {profile ? (
-                        <>
-                          <Badge variant="secondary">{profile.roleBadge}</Badge>
-                          <Badge variant="outline">{profile.gender}</Badge>
-                          <Badge variant="outline">{profile.age} tahun</Badge>
-                        </>
-                      ) : (
-                        <Badge variant="secondary">Pembicara</Badge>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </DialogHeader>
-              {profile ? (
-                <div className="space-y-3 text-sm">
-                  <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Asal &amp; Keluarga</p>
-                    <p className="mt-1 leading-relaxed text-foreground">{renderProfileText(profile.originAndFamily)}</p>
-                  </div>
-                  <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hubungan dengan yang Lain</p>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4 leading-relaxed text-foreground">
-                      {profile.relationships.map((relation, idx) => (
-                        <li key={idx}>{renderProfileText(relation)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  {(() => {
-                    const mentioned = getMentionedListeningCharacters(profile.hanzi)
-                    if (mentioned.length === 0) return null
-                    return (
-                      <div className="space-y-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tokoh Terkait</p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {mentioned.map(char => (
-                            <div
-                              key={char.label}
-                              onClick={() =>
-                                setSelectedSpeaker({
-                                  id: char.label,
-                                  label: char.label,
-                                  pinyin: char.pinyin,
-                                  voice_code: "A",
-                                  avatar: char.avatar,
-                                })
-                              }
-                              className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border/70 bg-muted/30 p-2 transition-colors hover:border-primary/50 hover:bg-muted/50"
-                            >
-                              <Image
-                                src={char.avatar}
-                                alt={char.label}
-                                width={40}
-                                height={40}
-                                className="size-10 shrink-0 rounded-full object-cover"
-                              />
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-medium text-foreground">
-                                  {char.label} – <TonePinyin text={char.pinyin} className="text-xs font-medium" />
-                                </p>
-                                {char.roleBadge && (
-                                  <p className="truncate text-xs text-muted-foreground">{char.roleBadge}</p>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })()}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Biodata detail untuk tokoh ini belum tersedia.
-                </p>
-              )}
-            </DialogContent>
-          )
-        })()}
-      </Dialog>
+      <ListeningCharacterDialog
+        selectedSpeaker={selectedSpeaker}
+        onSelectSpeaker={setSelectedSpeaker}
+        onClose={() => setSelectedSpeaker(null)}
+      />
     </div>
   )
 }
