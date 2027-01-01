@@ -263,12 +263,7 @@ export default function DashboardPage() {
       const user = session?.user
       if (!user) return
 
-      const allUserScoresPromise = supa
-        .from("user_scores")
-        .select("type, key, score, updated_at")
-        .eq("user_id", user.id)
-        .in("type", ["quiz", "kal", "listening_session", "fc_session"])
-
+      // Define promises for parallel execution
       const estafetDataPromise = Promise.all([
         supa
           .from("hanzi_sets")
@@ -288,18 +283,15 @@ export default function DashboardPage() {
         staleTime: 5 * 60_000,
         gcTime: 15 * 60_000,
       }).catch(() => [] as ListeningDashboardSet[])
-      queryClient.fetchQuery({
+      const modulOverviewPromise = queryClient.fetchQuery({
         queryKey: ["modul-overview"],
         queryFn: () => fetchModulOverview(),
         staleTime: 5 * 60_000,
         gcTime: 15 * 60_000,
-      })
-        .then((overview) => {
-          setNextModule(overview.nextStep ? { slug: overview.nextStep.slug, title: overview.nextStep.title } : null)
-        })
-        .catch(() => setNextModule(null))
+      }).catch(() => null)
 
-      const [decks, allUserScoresResult] = await Promise.all([
+      // Fetch ALL independent data in parallel - this is the key optimization
+      const [decks, allUserScoresResult, estafetData, listeningSets, modulOverview] = await Promise.all([
         queryClient.fetchQuery({
           queryKey: ["default-flashcard-sets"],
           queryFn: async () => {
@@ -315,8 +307,16 @@ export default function DashboardPage() {
           staleTime: 10 * 60_000,
           gcTime: 30 * 60_000,
         }),
-        allUserScoresPromise,
+        supa
+          .from("user_scores")
+          .select("type, key, score, updated_at")
+          .eq("user_id", user.id)
+          .in("type", ["quiz", "kal", "listening_session", "fc_session"]),
+        estafetDataPromise,
+        listeningSetsPromise,
+        modulOverviewPromise,
       ])
+      
       const allUserScores = allUserScoresResult.data ?? []
       const allQuizScores = allUserScores.filter((row) => row.type === "quiz")
       const kalScores = allUserScores.filter((row) => row.type === "kal")
@@ -325,7 +325,6 @@ export default function DashboardPage() {
         allUserScores.filter((row) => row.type === "fc_session").map((row) => row.key),
       )
 
-      const listeningSets = await listeningSetsPromise
       const readyListeningSets = sortReadyListeningSets(listeningSets)
       const completedListeningSetIds = new Set(
         listeningScores.map((score) => score.key.startsWith("set:") ? score.key.slice(4) : ""),
@@ -341,6 +340,8 @@ export default function DashboardPage() {
         title: currentListeningSet.title,
         isResuming: currentListeningSet.id === resumableListeningSet?.id,
       } : null)
+
+      setNextModule(modulOverview?.nextStep ? { slug: modulOverview.nextStep.slug, title: modulOverview.nextStep.title } : null)
 
       let hasCompletedDeckToday = false
       let todayCompletedDeckId: number | null = null
@@ -442,8 +443,9 @@ export default function DashboardPage() {
       }
       if (!decks?.length) setNextContentLoading(false)
 
+      // Process estafet data
       setNextEstafet(null)
-      const [estafetSetsResult, readProgress] = await estafetDataPromise
+      const [estafetSetsResult, readProgress] = estafetData
       const estafetSets = estafetSetsResult.data
       if (estafetSets && estafetSets.length > 0) {
         const itemCounts: Record<string, number> = {}
