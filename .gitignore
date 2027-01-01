@@ -43,9 +43,6 @@ yarn-error.log*
 # supabase (file lokal CLI, berisi project ref)
 /supabase/.temp/
 /supabase/.branches/
-/supabase/migrations/
-/supabase/schema_snapshot.sql
-/docs/archive/migrations/
 
 # vercel
 .vercel
