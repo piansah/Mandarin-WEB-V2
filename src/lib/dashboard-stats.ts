@@ -53,9 +53,9 @@ export type DashboardStats = {
 const TYPE_LABEL: Record<string, string> = {
   quiz: "Quiz",
   modul_quiz: "Kuis Modul",
-  kal: "Quiz Kalimat",
-  cerita: "Cerita",
-  cerita_quiz: "Quiz Cerita",
+  kal: "Kalimat",
+  cerita: "Membaca",
+  cerita_quiz: "Quiz Membaca",
   hanzi: "Hanzi",
   fc_session: "Flashcard",
   speaking_session: "Speaking",
@@ -206,16 +206,25 @@ export async function fetchDashboardStats(options: {
   // The cache is private to the authenticated account on this device.
   const cacheKey = `dashboard_stats_cache:${user.id}`
   const cached = localStorage.getItem(cacheKey)
+  // Also handle cached snapshots that were saved with raw preview titles
+  // before background title resolution finished.
+  const hasRawPreview = (items: RecentActivityItem[] | undefined) =>
+    (items ?? []).some(
+      (item) =>
+        /^Deck #\d+$/.test(item.key) ||
+        item.key === "Latihan mendengarkan" ||
+        item.key === "Modul pembelajaran" ||
+        /^[a-z0-9]+(?:-[a-z0-9]+){2,}$/.test(item.key),
+    )
+
   if (cached) {
     try {
       const { data, timestamp } = JSON.parse(cached)
-      if (Date.now() - timestamp < CACHE_DURATION) {
+      const isFresh = Date.now() - timestamp < CACHE_DURATION
+      if (isFresh && !options.forceRefresh && !hasRawPreview(data?.recentActivity)) {
         return data
       }
       if (!options.forceRefresh && data) {
-        // Show the last dashboard snapshot immediately, then refresh it in
-        // the background so returning users do not wait through a full-page
-        // skeleton when the short cache has expired.
         void fetchDashboardStats({ forceRefresh: true })
           .then((fresh) => { if (fresh) options.onRefresh?.(fresh) })
           .catch(() => undefined)
@@ -255,7 +264,9 @@ export async function fetchDashboardStats(options: {
     } else if (["fc_session", "nada_session", "speaking_session", "tulis_session", "quiz"].includes(r.type) && /^\d+$/.test(r.key)) {
       title = `Deck #${r.key}`
     } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
-      title = `Membaca — Level ${r.key.slice(1)}`
+      title = `Kalimat — Level ${r.key.slice(1)}`
+    } else if ((r.type === "cerita" || r.type === "cerita_quiz") && r.key.includes("-")) {
+      title = r.key.replace(/-/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase())
     }
 
     return {
@@ -370,7 +381,9 @@ export async function fetchDashboardStats(options: {
       } else if (keyTitleMap[r.key]) {
         resolvedTitle = keyTitleMap[r.key]
       } else if (r.type === "kal" && r.key.toLowerCase().startsWith("k")) {
-        resolvedTitle = `Membaca — Level ${r.key.slice(1)}`
+        resolvedTitle = `Kalimat — Level ${r.key.slice(1)}`
+      } else if ((r.type === "cerita" || r.type === "cerita_quiz") && r.key.includes("-")) {
+        resolvedTitle = r.key.replace(/-/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase())
       } else {
         resolvedTitle = r.key
       }
@@ -386,6 +399,8 @@ export async function fetchDashboardStats(options: {
     })
   })()
 
+  const resolvedActivity = await recentActivityPromise.catch(() => recentActivityPreview)
+
   const result: DashboardStats = {
     displayName: profileRes.data?.display_name ?? user.email?.split("@")[0] ?? "Pelajar",
     streak: calcCurrentStreak(dates),
@@ -395,7 +410,7 @@ export async function fetchDashboardStats(options: {
     tier: currentTier,
     tierLabel: TIER_LABEL[currentTier],
     tierHsk: `HSK ${TIER_HSK[currentTier].join("–")}`,
-    recentActivity: recentActivityPreview,
+    recentActivity: resolvedActivity,
   }
 
   // Cache the result
@@ -404,18 +419,6 @@ export async function fetchDashboardStats(options: {
   } catch {
     // Ignore cache errors (e.g., quota exceeded)
   }
-
-  void recentActivityPromise
-    .then((recentActivity) => {
-      const updatedResult = { ...result, recentActivity }
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify({ data: updatedResult, timestamp: Date.now() }))
-      } catch {
-        // Ignore cache errors (e.g. quota exceeded).
-      }
-      options.onRefresh?.(updatedResult)
-    })
-    .catch(() => undefined)
 
   return result
 }

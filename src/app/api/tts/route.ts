@@ -31,15 +31,27 @@ const edgeWaiters: EdgeWaiter[] = []
 const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_NORMAL_MAX = 90
 const RATE_LIMIT_BATCH_MAX = 10
+const RATE_LIMIT_LOOKUP_MAX = 30
 const RATE_LIMIT_MAX_ENTRIES = 1_000
 const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>()
 
-function checkRateLimit(request: Request, scope: "normal" | "batch"): Response | null {
+const ALLOWED_GROUP_PATTERNS = [
+  /^stories\/[a-z0-9_-]+$/,
+  /^listening\/[a-z0-9_-]+\/[a-z0-9_-]+$/,
+]
+const knownTextCache = new Set<string>()
+const knownGroupCache = new Set<string>()
+
+function isAllowedTtsGroup(group?: string): group is string {
+  return Boolean(group && ALLOWED_GROUP_PATTERNS.some((pattern) => pattern.test(group)))
+}
+
+function checkRateLimit(request: Request, scope: "normal" | "batch" | "lookup"): Response | null {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
   const ip = forwarded || request.headers.get("x-real-ip")?.trim() || "unknown"
   const key = `${scope}:${ip}`
   const now = Date.now()
-  const max = scope === "batch" ? RATE_LIMIT_BATCH_MAX : RATE_LIMIT_NORMAL_MAX
+  const max = scope === "batch" ? RATE_LIMIT_BATCH_MAX : scope === "lookup" ? RATE_LIMIT_LOOKUP_MAX : RATE_LIMIT_NORMAL_MAX
 
   let bucket = rateLimitBuckets.get(key)
   if (!bucket || now >= bucket.resetAt) {
@@ -93,11 +105,20 @@ const PREVIEW_TEXTS = new Set([
 ])
 
 async function isKnownText(text: string) {
-  if (PREVIEW_TEXTS.has(text)) return true
+  if (PREVIEW_TEXTS.has(text) || knownTextCache.has(text)) return true
+  if (!storageAdmin) return false
+  const remember = () => {
+    if (knownTextCache.size >= 2_000) {
+      const oldest = knownTextCache.values().next().value
+      if (oldest) knownTextCache.delete(oldest)
+    }
+    knownTextCache.add(text)
+    return true
+  }
   for (const table of TEXT_TABLES) {
-    const { data, error } = await storageAdmin!.from(table).select("hanzi").eq("hanzi", text).limit(1)
+    const { data, error } = await storageAdmin.from(table).select("hanzi").eq("hanzi", text).limit(1)
     if (error) console.warn(`TTS text lookup failed (${table}):`, error.message)
-    else if (data?.length) return true
+    else if (data?.length) return remember()
   }
 
   // Listening dialogue and narrator prompts live inside question_json rather
@@ -111,7 +132,7 @@ async function isKnownText(text: string) {
     .contains("answers_json", { choices: [{ hanzi: text }] })
     .limit(1)
   if (choiceResult.error) console.warn("TTS choice lookup failed:", choiceResult.error.message)
-  else if (choiceResult.data?.length) return true
+  else if (choiceResult.data?.length) return remember()
 
   const [dialogueResult, promptResult] = await Promise.all([
     listeningAdmin.from("listening_questions")
@@ -136,7 +157,39 @@ async function isKnownText(text: string) {
     .in("id", setIds)
     .limit(1)
   if (setError) console.warn("TTS listening set lookup failed:", setError.message)
-  return Boolean(publishedSets?.length)
+  return Boolean(publishedSets?.length) ? remember() : false
+}
+
+async function isKnownGroup(group?: string): Promise<boolean> {
+  if (!group) return true
+  if (!isAllowedTtsGroup(group)) return false
+  if (knownGroupCache.has(group)) return true
+
+  const parts = group.split("/")
+  if (parts[0] === "stories" && parts.length === 2) {
+    if (!storageAdmin) return false
+    const { data, error } = await storageAdmin.from("stories").select("slug").eq("slug", parts[1]).eq("is_published", true).limit(1)
+    if (error || !data?.length) return false
+  } else if (parts[0] === "listening" && parts.length === 3) {
+    const listeningAdmin = createListeningAdminClient()
+    if (!listeningAdmin) return false
+    const { data, error } = await listeningAdmin
+      .from("listening_questions")
+      .select("id")
+      .eq("set_id", parts[1])
+      .eq("id", parts[2])
+      .limit(1)
+    if (error || !data?.length) return false
+  } else {
+    return false
+  }
+
+  if (knownGroupCache.size >= 500) {
+    const oldest = knownGroupCache.values().next().value
+    if (oldest) knownGroupCache.delete(oldest)
+  }
+  knownGroupCache.add(group)
+  return true
 }
 
 async function storedFiles(voice: string, text: string, group?: string) {
@@ -212,6 +265,11 @@ async function saveToStorage(voice: string, text: string, speech: SynthesizedSpe
 
   try {
     if (await isStored(voice, text, group)) return
+    if (!await isKnownGroup(group)) {
+      console.warn("TTS storage skipped: group is not allowed/registered", { group, voice })
+      savedToStorage.delete(base)
+      return
+    }
     if (!await isKnownText(text)) {
       console.warn("TTS storage skipped: text is not registered in content tables", { text, voice })
       savedToStorage.delete(base)
@@ -418,8 +476,10 @@ export async function POST(request: Request) {
   }
 
   if (body.lookup === true) {
-    if (!Array.isArray(body.entries) || body.entries.length > 30) {
-      return Response.json({ error: "Expected up to 30 entries" }, { status: 400 })
+    const lookupLimited = checkRateLimit(request, "lookup")
+    if (lookupLimited) return lookupLimited
+    if (!Array.isArray(body.entries) || body.entries.length > 15) {
+      return Response.json({ error: "Expected up to 15 entries" }, { status: 400 })
     }
     const entries = body.entries as Array<{ text?: unknown; voice?: unknown }>
     const results: Array<{ text: string; preferred: string; voice: string | null; boundaries: boolean }> = []
@@ -447,9 +507,11 @@ export async function POST(request: Request) {
   }
 
   if (body.lookupGroup === true) {
+    const lookupLimited = checkRateLimit(request, "lookup")
+    if (lookupLimited) return lookupLimited
     const voice = typeof body.voice === "string" && allowedVoices.has(body.voice) ? body.voice : ""
     const safeGroup = typeof body.group === "string" ? sanitizeTtsGroup(body.group) : ""
-    if (!voice || !safeGroup || !storageAdmin) {
+    if (!voice || !isAllowedTtsGroup(safeGroup) || !storageAdmin) {
       return Response.json({ exists: false, hashes: [] })
     }
     const { data, error } = await storageAdmin.storage
@@ -498,7 +560,8 @@ export async function POST(request: Request) {
   const voice = typeof body.voice === "string" && allowedVoices.has(body.voice)
     ? body.voice
     : "zh-CN-XiaoxiaoNeural"
-  const group = typeof body.group === "string" ? body.group : undefined
+  const rawGroup = typeof body.group === "string" ? sanitizeTtsGroup(body.group) : undefined
+  const group = isAllowedTtsGroup(rawGroup) ? rawGroup : undefined
 
   if (!text || text.length > 2000) {
     return Response.json({ error: "Text must be between 1 and 2000 characters" }, { status: 400 })
@@ -535,6 +598,18 @@ export async function POST(request: Request) {
   }
 
   if (Date.now() < edgeBlockedUntil && !synthesisCache.has(`${voice}\u0000${text}`)) return rateLimitResponse()
+
+  // Prevent unauthenticated callers from using Edge TTS as a free arbitrary-text
+  // synthesizer. Storage hits above still serve instantly for guests.
+  if (!synthesisCache.has(`${voice}\u0000${text}`)) {
+    const serverSupa = await createServerSupabase()
+    const { data: { user } } = await serverSupa.auth.getUser()
+    if (!user) {
+      if (text.length > MAX_STORED_CHARS || !await isKnownText(text)) {
+        return Response.json({ error: "Silakan masuk untuk memutar teks bebas." }, { status: 401 })
+      }
+    }
+  }
 
   if (body.progressive === true) {
     const key = `${voice}\u0000${text}`

@@ -314,8 +314,8 @@ async function flushStoredLookups() {
   const entries = [...pendingStoredLookups.entries()]
   pendingStoredLookups.clear()
   const allowAlternateVoice = rotateVoices
-  for (let offset = 0; offset < entries.length; offset += 30) {
-    const batch = entries.slice(offset, offset + 30)
+  for (let offset = 0; offset < entries.length; offset += 15) {
+    const batch = entries.slice(offset, offset + 15)
     try {
       const response = await fetch("/api/tts", {
         method: "POST",

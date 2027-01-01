@@ -8,6 +8,15 @@ import { isTransientAuthError } from "@/lib/supabase/auth-errors"
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
 
+  // Skip remote auth round-trip on background Link prefetches; real navigations
+  // still validate and refresh the session below.
+  if (
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch"
+  ) {
+    return response
+  }
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -109,6 +118,6 @@ export const config = {
      * - static assets Next.js (_next/static, _next/image)
      * - favicon, gambar umum
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.json|robots\\.txt|sitemap\\.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp3|wav|woff|woff2|ttf|otf|css|map)$).*)",
   ],
 }
