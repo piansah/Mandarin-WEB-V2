@@ -19,6 +19,7 @@ import {
   MessageSquare,
   Pin,
   Plus,
+  Send,
   Search,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -538,7 +539,7 @@ export default function ForumPage() {
             Update terbaru, diskusi materi, pencapaian, tips belajar, dan masukan untuk Journey
           </p>
         </div>
-        <Button type="button" onClick={() => handleOpenComposer()} className="w-fit gap-1.5">
+        <Button type="button" onClick={() => handleOpenComposer()} className="hidden w-fit gap-1.5 sm:inline-flex">
           <Plus className="h-4 w-4" />
           Tulis Post
         </Button>
@@ -802,6 +803,14 @@ export default function ForumPage() {
           }
         }}
       />
+      <Button
+        type="button"
+        onClick={() => handleOpenComposer()}
+        aria-label="Tulis post"
+        className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 h-12 w-12 rounded-full p-0 transition-transform active:scale-95 sm:hidden"
+      >
+        <Send className="h-5 w-5" />
+      </Button>
     </div>
   )
 }
