@@ -172,6 +172,11 @@ export function ThreadDetailPanel({
       if (!el) return
       el.focus()
       el.setSelectionRange(mention.length, mention.length)
+      // Wait for the mobile keyboard to resize the visual viewport before scrolling.
+      window.setTimeout(() => {
+        if (!el.isConnected) return
+        el.scrollIntoView({ behavior: "smooth", block: "center" })
+      }, 300)
     })
   }
 
