@@ -350,13 +350,13 @@ export default function ForumPage() {
     return (
       <Card
         key={thread.id}
-        className={`bg-card shadow-none transition-colors ${
+        className={`rounded-none border-x-0 border-t-0 border-b border-border/50 bg-transparent shadow-none ring-0 transition-colors lg:rounded-2xl lg:border lg:bg-card lg:ring-1 ${
           isSelected
-            ? "border-border/60 lg:border-primary/60 lg:bg-primary/[0.03]"
-            : "border-border/60 hover:border-primary/40"
+            ? "lg:border-primary/60 lg:bg-primary/[0.03]"
+            : "lg:hover:border-primary/40"
         }`}
       >
-        <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
+        <CardContent className="flex flex-col gap-3 px-0 py-4 lg:p-4 xl:p-5">
           {/* Meta row */}
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -432,6 +432,16 @@ export default function ForumPage() {
                 )}
               </div>
             )}
+            <div className="flex shrink-0 items-center">
+              <ThreadDetailPanel
+                threadId={thread.id}
+                menuOnly
+                initialThread={thread}
+                initialCurrentUserId={currentUserId}
+                initialIsAdmin={data?.isAdmin ?? false}
+                onDeleted={() => void queryClient.invalidateQueries({ queryKey: ["forum-threads"] })}
+              />
+            </div>
           </div>
 
           {/* Content */}
@@ -455,7 +465,7 @@ export default function ForumPage() {
           )}
 
           {/* Footer actions */}
-          <div className="flex items-center justify-between gap-3 border-t border-border/50 pt-3">
+          <div className="flex items-center justify-between gap-3 pt-3 lg:border-t lg:border-border/50">
             <div className="flex items-center gap-4">
               <button
                 type="button"
@@ -610,9 +620,9 @@ export default function ForumPage() {
       </div>
 
       {/* 2-panel desktop split view / 1-column mobile */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(380px,0.85fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1.15fr)_minmax(380px,0.85fr)] lg:items-start lg:gap-6">
         {/* Left panel */}
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-0 lg:gap-3">
           {isLoading ? (
             <div className="flex flex-col gap-3">
               {[0, 1, 2].map((idx) => (

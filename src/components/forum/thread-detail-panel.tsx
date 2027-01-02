@@ -18,6 +18,7 @@ import {
   Lock,
   MessageCircle,
   MoreHorizontal,
+  SendHorizontal,
   Pencil,
   Pin,
   Trash2,
@@ -68,11 +69,19 @@ export function ThreadDetailPanel({
   threadId,
   embedded = false,
   repliesOnly = false,
+  menuOnly = false,
+  initialThread,
+  initialCurrentUserId,
+  initialIsAdmin = false,
   onDeleted,
 }: {
   threadId: string
   embedded?: boolean
   repliesOnly?: boolean
+  menuOnly?: boolean
+  initialThread?: NonNullable<Awaited<ReturnType<typeof fetchForumThreadDetail>>>["thread"]
+  initialCurrentUserId?: string | null
+  initialIsAdmin?: boolean
   onDeleted?: () => void
 }) {
   const router = useRouter()
@@ -128,14 +137,14 @@ export function ThreadDetailPanel({
   const { data, isLoading, isError } = useQuery({
     queryKey: ["forum-thread", threadId],
     queryFn: () => fetchForumThreadDetail(threadId),
-    enabled: Boolean(threadId),
+    enabled: Boolean(threadId) && !initialThread,
     staleTime: 15_000,
   })
 
-  const thread = data?.thread ?? null
+  const thread = data?.thread ?? initialThread ?? null
   const replies = data?.replies ?? []
-  const currentUserId = data?.currentUserId ?? null
-  const isAdmin = data?.isAdmin ?? false
+  const currentUserId = data?.currentUserId ?? initialCurrentUserId ?? null
+  const isAdmin = data?.isAdmin ?? initialIsAdmin
 
   const repliesById = React.useMemo(() => {
     const map = new Map<string, ForumReply>()
@@ -267,7 +276,7 @@ export function ThreadDetailPanel({
       await deleteForumThread(thread.id)
       await queryClient.invalidateQueries({ queryKey: ["forum-threads"] })
       setConfirmDeleteThread(false)
-      if (embedded || repliesOnly) onDeleted?.()
+      if (embedded || repliesOnly || menuOnly) onDeleted?.()
       else router.replace("/dashboard/forum")
     } catch (err) {
       setActionMessage(err instanceof Error ? err.message : "Gagal menghapus topik")
@@ -543,8 +552,8 @@ export function ThreadDetailPanel({
           maxLength={3000}
           className="min-h-[40px] max-h-36 flex-1 resize-none rounded-xl border-border/60 bg-muted/25 px-3.5 py-2 text-sm leading-snug"
         />
-        <Button type="submit" size="sm" disabled={!replyBody.trim() || sendingReply} className="h-9 shrink-0 rounded-full px-4 text-xs">
-          {sendingReply ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Kirim"}
+        <Button type="submit" size="icon-sm" aria-label="Kirim balasan" disabled={!replyBody.trim() || sendingReply} className="h-9 w-9 shrink-0 rounded-full">
+          {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
         </Button>
       </div>
       {replyError && <p className="text-xs text-destructive">{replyError}</p>}
@@ -638,12 +647,15 @@ export function ThreadDetailPanel({
     />
   )
 
+  if (menuOnly) {
+    return <>{threadMenuNode}{dialogsNode}</>
+  }
+
   if (repliesOnly) {
     return (
-      <div className="flex flex-col gap-3 border-t border-border/50 pt-3">
+      <div className="flex flex-col gap-3 border-t border-border/50 px-1.5 pt-3">
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span className="font-medium tabular-nums">Balasan ({replies.length})</span>
-          {threadMenuNode}
         </div>
         {actionMessage && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-foreground">
